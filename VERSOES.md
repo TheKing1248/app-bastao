@@ -2,6 +2,10 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.9.1 (22/12/2026)
+
+- **Correção:** a aba Contagem aparecia cortada em telas estreitas. As cinco abas agora cabem na largura do celular.
+
 ## 0.9 (22/12/2026)
 
 - **Sincronizar por Bluetooth**, direto com o computador e nos dois sentidos, sem mandar arquivo. Um código de 4 números confirma que é o computador certo, e nada sai sem tocar em **Permitir**.

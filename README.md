@@ -4,7 +4,7 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.9.** Só foi testada em simulação. A versão 0.5 já leu brincos com o bastão de verdade, num celular realme. Falta testar as tarefas novas, a troca com o computador e o apagamento da memória do bastão nos aparelhos de verdade.
+**Versão atual: 0.9.1.** Só foi testada em simulação. A versão 0.5 já leu brincos com o bastão de verdade, num celular realme. Falta testar as tarefas novas, a troca com o computador e o apagamento da memória do bastão nos aparelhos de verdade.
 
 | Documento | Conteúdo |
 |---|---|

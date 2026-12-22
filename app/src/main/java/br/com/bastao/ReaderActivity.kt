@@ -22,6 +22,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
 import android.text.InputType
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.View
@@ -46,6 +47,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.ceil
 
 /** O que as tarefas têm em comum: bastão, painel, teclado e troca de arquivos. */
 abstract class ReaderActivity : Activity(), BastaoApp.Listener {
@@ -121,10 +123,24 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
                 ConnectionState.CONNECTED -> showReaderMenu()
             }
         }
+        findViewById<View>(R.id.tabs).addOnLayoutChangeListener { tabs, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) tabs.post { fitTabs(tabs.width - tabs.paddingLeft - tabs.paddingRight) }
+        }
         for ((id, target) in TABS) findViewById<View>(id).setOnClickListener { if (target != mode) open(target) }
         findViewById<View>(R.id.more).setOnClickListener { anchor ->
             PopupMenu(this, anchor).apply { fillMenu(menu); show() }
         }
+    }
+
+    /** Diminui a letra das abas até as cinco caberem em [width]. Com letra muito grande no Android, a fileira rola. */
+    private fun fitTabs(width: Int) {
+        val tabs = TABS.map { findViewById<Button>(it.first) }
+        val padding = tabs.sumOf { it.paddingLeft + it.paddingRight }
+        val text = tabs.sumOf { ceil(it.paint.measureText(it.text.toString())).toInt() + 1 }
+        if (padding + text <= width) return
+        val smallest = MIN_TAB_TEXT_DP * resources.displayMetrics.density
+        val size = (tabs[0].textSize * (width - padding) / text).coerceAtLeast(smallest)
+        if (size < tabs[0].textSize) tabs.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_PX, size) }
     }
 
     private fun showReaderMenu() {
@@ -806,6 +822,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             R.id.mode_entry to Mode.ENTRY, R.id.mode_exit to Mode.EXIT, R.id.mode_check to Mode.CHECK,
             R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING
         )
+        const val MIN_TAB_TEXT_DP = 11
         const val REQUEST_BLUETOOTH = 1
         const val REQUEST_SAVE = 2
         const val REQUEST_ENABLE = 3
