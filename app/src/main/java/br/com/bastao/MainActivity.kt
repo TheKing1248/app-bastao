@@ -140,7 +140,8 @@ class MainActivity : ReaderActivity() {
 
     override fun fillMenu(menu: Menu) {
         menu.item(R.string.find_animal, ::findAnimal)
-        menu.item(R.string.transfer, ::sendToComputer)
+        menu.item(R.string.sync, ::syncByBluetooth)
+        menu.item(R.string.transfer, ::sendFile)
         menu.item(R.string.receive, ::chooseComputerFile)
         menu.item(R.string.save_file, ::saveFile)
         menu.item(R.string.spreadsheet, ::sendSpreadsheet)

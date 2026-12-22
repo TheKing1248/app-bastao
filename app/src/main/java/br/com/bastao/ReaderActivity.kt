@@ -10,6 +10,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -40,6 +41,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.io.IOException
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -75,6 +77,9 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     protected lateinit var mainAction: Button
         private set
     private var searchDialog: AlertDialog? = null
+
+    /** A troca por Bluetooth em andamento; existe enquanto a janela do código está aberta. */
+    private var syncLink: ComputerLink? = null
 
     /** O que um bastão em modo teclado (HID) já digitou; Enter termina a leitura. */
     private val typed = StringBuilder()
@@ -158,6 +163,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     override fun onStop() {
         searchDialog?.dismiss() // encerra a busca, que gasta bateria
         searchDialog = null
+        syncLink?.cancel()
         if (app.listener === this) app.listener = null
         super.onStop()
     }
@@ -484,6 +490,105 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         search.start()
     }
 
+    // --- troca direta com o computador
+
+    private val syncPermissions = if (Build.VERSION.SDK_INT >= 31) {
+        arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT)
+    } else {
+        emptyArray()
+    }
+
+    /** Mostra o código e espera o computador. Primeiro o celular manda, depois recebe. */
+    protected fun syncByBluetooth() {
+        if (syncPermissions.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
+            requestPermissions(syncPermissions, REQUEST_SYNC)
+            return
+        }
+        val bluetooth = (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+        if (bluetooth == null) return toast(R.string.no_bluetooth)
+        if (!bluetooth.isEnabled) {
+            @Suppress("DEPRECATION", "MissingPermission")
+            startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQUEST_ENABLE_SYNC)
+            return
+        }
+        if (app.herd.openCounting() != null) return toast(R.string.sync_open_count)
+        withSessionsFinished(::openSync)
+    }
+
+    private fun openSync() {
+        val code = "%04d".format(Locale.ROOT, SecureRandom().nextInt(10_000))
+        val view = layoutInflater.inflate(R.layout.dialog_sync, null)
+        val status = view.findViewById<TextView>(R.id.sync_status)
+        view.findViewById<TextView>(R.id.sync_code).text = code
+        // Girar a tela fecharia a janela no meio da troca.
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.sync)
+            .setView(view)
+            .setCancelable(false)
+            .setPositiveButton(R.string.allow, null)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        val allow = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        allow.visibility = View.GONE
+
+        fun close(notice: Notice?) {
+            syncLink?.close()
+            syncLink = null
+            dialog.dismiss()
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            notice?.let(app::show)
+            refresh()
+        }
+
+        var received: Notice? = null
+        var canceled = false
+        val host = object : ComputerSync.Host {
+            override fun askPermission() {
+                status.setText(R.string.sync_ask)
+                allow.visibility = View.VISIBLE
+            }
+
+            override fun fileForComputer() = this@ReaderActivity.fileForComputer(evenIfEmpty = true)!!
+
+            override fun receive(file: String): String? {
+                val notice = takeFile(file)
+                received = notice
+                return if (notice.tone == Tone.OK) null else notice.detail
+            }
+
+            override fun onProgress(percent: Int) {
+                status.text = getString(R.string.sync_progress, percent)
+            }
+
+            override fun onFinished(result: SyncResult) = close(
+                when {
+                    canceled -> null
+                    result == SyncResult.Done -> received?.copy(phrase = getString(R.string.sync_done))
+                    received != null -> received
+                    result is SyncResult.Corrupted -> refusal(R.string.sync_failed, R.string.corrupted, result.reason)
+                    result is SyncResult.Refused -> refusal(R.string.sync_failed, R.string.file_refused, result.reason)
+                    else -> refusal(R.string.sync_failed, R.string.sync_dropped, getString(R.string.sync_try_again))
+                }
+            )
+        }
+        val link = ComputerLink(applicationContext, code, host) {
+            close(null)
+            toast(R.string.sync_unavailable)
+        }
+        syncLink = link
+        allow.setOnClickListener {
+            allow.visibility = View.GONE
+            status.text = getString(R.string.sync_progress, 0)
+            link.allow()
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+            canceled = true
+            link.cancel()
+        }
+        link.open()
+    }
+
     private fun openBluetoothSettings() {
         try {
             startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
@@ -493,12 +598,24 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
-        if (code != REQUEST_BLUETOOTH || results.isEmpty()) return
-        if (results.all { it == PackageManager.PERMISSION_GRANTED }) chooseReader()
-        else toast(R.string.permission_needed)
+        if (results.isEmpty()) return
+        val granted = results.all { it == PackageManager.PERMISSION_GRANTED }
+        when (code) {
+            REQUEST_BLUETOOTH -> if (granted) chooseReader() else toast(R.string.permission_needed)
+            REQUEST_SYNC -> if (granted) syncByBluetooth() else toast(R.string.sync_permission_needed)
+        }
     }
 
     // --- arquivos
+
+    /** Direto por Bluetooth, que também traz o que há de novo no computador, ou por um arquivo. */
+    protected fun sendToComputer() {
+        val ways = arrayOf(getString(R.string.sync), getString(R.string.send_file))
+        AlertDialog.Builder(this)
+            .setItems(ways) { _, i -> if (i == 0) syncByBluetooth() else sendFile() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
 
     protected fun chooseComputerFile() {
         // Qualquer tipo: cada aplicativo dá um tipo diferente a um arquivo .json.
@@ -514,19 +631,27 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     /** A resposta toma a tela, como na página Celular do programa do computador. */
     protected fun receiveFile(uri: Uri) {
         if (app.herd.openCounting() != null) return toast(R.string.receive_open_count)
-        val file = try {
-            val stream = contentResolver.openInputStream(uri) ?: throw IOException("sem acesso")
-            ComputerFile.parse(stream.use { it.readBytes() }.decodeToString())
+        val text = try {
+            contentResolver.openInputStream(uri)?.use { it.readBytes() }?.decodeToString()
         } catch (_: IOException) {
-            return refuse(R.string.receive_unreadable)
+            null
         } catch (_: SecurityException) {
-            return refuse(R.string.receive_unreadable)
+            null
+        }
+        app.show(if (text == null) refusal(R.string.receive_unreadable) else takeFile(text))
+        refresh()
+    }
+
+    /** Confere e grava o que veio do computador, por arquivo ou por Bluetooth. Devolve o que mostrar. */
+    private fun takeFile(text: String): Notice {
+        val file = try {
+            ComputerFile.parse(text)
         } catch (e: RejectedFile) {
             return when (e.problem) {
-                FileProblem.NOT_OURS -> refuse(R.string.receive_wrong_file)
-                FileProblem.OLD_PROGRAM -> refuse(R.string.receive_old_program)
-                FileProblem.NEWER_PROGRAM -> refuse(R.string.receive_newer_program)
-                FileProblem.CORRUPTED -> refuse(R.string.receive_corrupted, R.string.corrupted)
+                FileProblem.NOT_OURS -> refusal(R.string.receive_wrong_file)
+                FileProblem.OLD_PROGRAM -> refusal(R.string.receive_old_program)
+                FileProblem.NEWER_PROGRAM -> refusal(R.string.receive_newer_program)
+                FileProblem.CORRUPTED -> refusal(R.string.receive_corrupted, R.string.corrupted)
             }
         }
         app.receive(file)
@@ -535,21 +660,22 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val inStock = file.tags.count { it.status == TagStatus.IN_STOCK }
         val tags = resources.getQuantityString(R.plurals.tags_in_stock, inStock, inStock)
         val (title, rest) = if (total > 0) animals to tags else tags to animals
-        app.show(Notice(Tone.OK, getString(R.string.file_checked), title, getString(R.string.and_more, rest)))
-        refresh()
+        return Notice(Tone.OK, getString(R.string.file_checked), title, getString(R.string.and_more, rest))
     }
 
-    private fun refuse(reason: Int, title: Int = R.string.file_refused) {
-        app.show(Notice(Tone.ERROR, getString(R.string.file_did_not_enter), getString(title), getString(reason)))
-        refresh()
-    }
+    private fun refusal(reason: Int, title: Int = R.string.file_refused) =
+        refusal(R.string.file_did_not_enter, title, getString(reason))
+
+    private fun refusal(phrase: Int, title: Int, reason: String) =
+        Notice(Tone.ERROR, getString(phrase), getString(title), reason)
 
     /** O que o computador ainda não confirmou que recebeu. Nulo se não há nada. */
-    private fun fileForComputer(): String? {
+    private fun fileForComputer(evenIfEmpty: Boolean = false): String? {
         val sessions = app.stock.sessionsToSend()
         val edits = app.stock.edits()
         val countings = app.herd.countingsToSend()
-        if (sessions.isEmpty() && edits.isEmpty() && countings.isEmpty()) return null
+        if (!evenIfEmpty && sessions.isEmpty() && edits.isEmpty() && countings.isEmpty()) return null
+        // Antes de sair: se a confirmação se perder, uma sessão que já chegou lá não pode ser continuada aqui.
         app.stock.markSent(sessions)
         return TransferFile.forComputer(
             sessions.map { it to app.stock.readings(it.id) }, edits, countings.map { it to app.herd.items(it.id) },
@@ -581,7 +707,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     private fun fileName(extension: String) =
         SimpleDateFormat("'bastao-'yyyy-MM-dd-HHmm", Locale.US).format(Date()) + extension
 
-    protected fun sendToComputer() = withSessionsFinished {
+    protected fun sendFile() = withSessionsFinished {
         val text = fileForComputer() ?: return@withSessionsFinished toast(R.string.nothing_to_export)
         // text/plain, e não application/json: o Bluetooth do Android só aceita alguns tipos de arquivo.
         shareFile(fileName(".json"), "text/plain", text)
@@ -641,6 +767,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         if (resultCode != RESULT_OK) return
         when (requestCode) {
             REQUEST_ENABLE -> chooseReader()
+            REQUEST_ENABLE_SYNC -> syncByBluetooth()
             REQUEST_SAVE -> data?.data?.let(::writeTo)
             REQUEST_RECEIVE -> data?.data?.let(::receiveFile)
         }
@@ -683,5 +810,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         const val REQUEST_SAVE = 2
         const val REQUEST_ENABLE = 3
         const val REQUEST_RECEIVE = 4
+        const val REQUEST_SYNC = 5
+        const val REQUEST_ENABLE_SYNC = 6
     }
 }

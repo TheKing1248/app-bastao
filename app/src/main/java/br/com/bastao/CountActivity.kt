@@ -91,7 +91,8 @@ class CountActivity : ReaderActivity() {
     override fun fillMenu(menu: Menu) {
         val counting = app.herd.openCounting()
         if (counting != null) menu.item(R.string.find_animal, ::findAnimal)
-        menu.item(R.string.transfer, ::sendToComputer)
+        menu.item(R.string.sync, ::syncByBluetooth)
+        menu.item(R.string.transfer, ::sendFile)
         menu.item(R.string.receive, ::chooseComputerFile)
         menu.item(R.string.save_file, ::saveFile)
         menu.item(R.string.set_clock, ::setClock)

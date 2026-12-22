@@ -1,6 +1,6 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.8, 22 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.9, 22 de dezembro de 2026.
 
 ## Resumo
 
@@ -46,6 +46,8 @@ O aplicativo precisa, portanto:
 | `Herd.kt` | Animal e fazenda |
 | `ComputerFile.kt` | Lê o arquivo que vem do computador |
 | `Counting.kt` | Regras da contagem |
+| `ComputerSync.kt` | Conversa com o computador por Bluetooth: passos, pedaços e recusas |
+| `ComputerLink.kt` | O celular como servidor Bluetooth LE |
 | `Envelope.kt` | Verificação dos arquivos trocados com o computador |
 | `TransferFile.kt` | Gera o arquivo para o computador |
 | `Palette.kt`, `Label.kt`, `CardAdapter.kt` | Cores, forma de mostrar um brinco e cartões das leituras |
@@ -208,9 +210,12 @@ As regras são as mesmas de `inventario/contagem.py`, no programa do computador.
 
 ## 7. Troca de dados com o computador
 
-### Por que um arquivo
+### Dois caminhos, os mesmos dados
 
-O arquivo funciona sem internet, pode ir por Bluetooth, WhatsApp, e-mail ou Drive, e serve de cópia de segurança. Uma conexão direta entre os dois programas exigiria os dois abertos ao mesmo tempo e um protocolo próprio, sem ganho para o uso no curral.
+- **Bluetooth direto:** com o celular perto do computador, um sincronismo só manda e recebe. É o mais prático.
+- **Arquivo:** vai por WhatsApp, e-mail ou Drive, com os dois longe um do outro, e serve de cópia de segurança.
+
+O que passa é o mesmo arquivo, com a mesma verificação e as mesmas regras.
 
 ### Verificação
 
@@ -236,7 +241,7 @@ Os dois arquivos têm o mesmo envelope, em JSON e UTF-8. O conteúdo vai dentro 
 
 ### Do computador para o celular
 
-Formato `rebanho-para-o-celular`, gerado na tela **Celular**, em **Levar o rebanho**. O conteúdo:
+Formato `rebanho-para-o-celular`, gerado na tela **Celular**. O conteúdo:
 
 ```json
 {"gerado_em": "2026-12-22 10:00:00",
@@ -282,6 +287,29 @@ Formato `celular-para-o-computador`, com as sessões finalizadas, as informaçõ
 
 **••• → Enviar planilha** gera um CSV para o Excel, só com as leituras: separado por `;`, com BOM e com um apóstrofo antes de textos que começam com `=`, `+`, `-` ou `@`, para não virarem fórmula. Para o computador, use **Enviar ao computador**.
 
+### Sincronizar por Bluetooth
+
+O celular se anuncia e serve (GATT), por Bluetooth LE; o computador procura e conecta. A conexão com o bastão é outra e continua aberta.
+
+| O quê | UUID |
+|---|---|
+| Serviço | `7b1e0001-5c3a-4f0e-9d52-6a1f0c8e2b10` |
+| Controle: um JSON por mensagem, até 180 bytes | `7b1e0002-…` |
+| Dados: posição (4 bytes, big-endian) e conteúdo, até 512 bytes no total | `7b1e0003-…` |
+
+1. O celular mostra um código de 4 números, sorteado a cada vez, e o leva no anúncio. O computador mostra o mesmo código.
+2. O computador manda `ola`, com a versão do formato e o código. O celular mostra **Permitir**. Só depois do toque responde `permitido`.
+3. O computador pede com `trazer`. O celular manda `inicio`, com o tamanho, e o arquivo em gzip.
+4. O computador confere, grava e responde `recebido`, com o SHA-256 do que gravou.
+5. O computador manda o arquivo dele, já atualizado. O celular confere, grava e responde `recebido`.
+
+Qualquer lado pode parar com `recusado` e um motivo pronto para mostrar.
+
+- **Queda, pedaço fora de ordem, sobra ou 20 segundos sem dados** encerram a troca. O que estava chegando não é gravado, e o próximo sincronismo repete tudo sem duplicar.
+- **A sessão é marcada como enviada antes de sair.** Se a confirmação do passo 4 se perder, o computador já a tem, e continuá-la no celular faria as leituras novas serem ignoradas lá.
+- **O código não é senha.** Ele vai aberto no anúncio e serve para não ligar no aparelho errado. O programa também não cifra o conteúdo: quem captar o sinal de perto pode lê-lo.
+- O celular atende um computador por vez, e só com a janela do código aberta.
+
 ### Regras da importação
 
 Ficam em `inventario/armazenamento/celular.py`, no repositório do Inventário de Brincos:
@@ -307,15 +335,15 @@ Mudou uma cor ou uma frase em um dos programas? Mude no outro também.
 
 ## 9. Segurança e privacidade
 
-- O aplicativo não tem permissão de internet. Os dados só saem do celular quando alguém os envia.
+- O aplicativo não tem permissão de internet. Os dados só saem do celular quando alguém os envia ou toca em Permitir.
 - O arquivo é entregue apenas ao aplicativo escolhido na lista de compartilhar.
-- O arquivo não é cifrado: quem o receber pode ler tudo.
+- O arquivo e a troca por Bluetooth não são cifrados pelo aplicativo.
 - O Android pode incluir o banco no backup da conta Google do aparelho, se esse backup estiver ligado.
 - A permissão de localização só é pedida até o Android 11, onde o sistema a exige para procurar aparelhos Bluetooth LE. O aplicativo não usa a localização.
 
 ## 10. Testes
 
-Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras do estoque e da contagem, os comandos do bastão e os arquivos nos dois sentidos.
+Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras do estoque e da contagem, os comandos do bastão, os arquivos nos dois sentidos e a conversa por Bluetooth.
 
 Também foram simulados, fora do repositório:
 
@@ -326,14 +354,15 @@ Também foram simulados, fora do repositório:
 - a contagem inteira, no Android 15: animal de fora, repetido, sem cadastro, contado na mão e tirado da lista;
 - arquivos do rebanho com um dado trocado e de outro tipo;
 - apagar a memória do bastão, com número que muda no meio, resposta ausente e leituras que restam, no Android 11 e no 15;
-- o ciclo completo: entrada, saída, conferência e contagem num celular vazio, importação, duas vezes, no programa do computador, volta do estoque para o celular e um segundo envio.
+- o ciclo completo: entrada, saída, conferência e contagem num celular vazio, importação, duas vezes, no programa do computador, volta do estoque para o celular e um segundo envio;
+- a sincronização por Bluetooth entre o aplicativo e o código do programa do computador, com o rádio simulado, no Android 11 e no 15: dois sincronismos seguidos, cancelamento, recusa, queda no meio, um bit trocado e um segundo computador.
 
 ## 11. Limites conhecidos
 
-- **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo na 0.8, só foi testado em simulação.
+- **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo na 0.8 e na 0.9, só foi testado em simulação.
 - No Android 7, só a posição dos elementos da tela foi conferida: o simulador não desenha essa versão corretamente.
 - A fórmula do código foi confirmada com três brincos.
-- O envio por Bluetooth ainda não foi testado num aparelho real.
+- Nem o envio de arquivo nem a sincronização por Bluetooth foram testados em aparelhos reais. Alguns celulares não conseguem se anunciar por Bluetooth LE: neles, o aplicativo avisa, e resta o arquivo.
 - O cadastro de animais só é alterado no computador. Um animal sem chip, brinco e marca de fogo não é reconhecido na volta: ele entra no aviso de linhas ignoradas.
 - O aplicativo não busca as leituras guardadas na memória do bastão. **Apagá-las sem copiar antes é perdê-las.**
 - O APK usa uma chave de teste e não serve para a Play Store.

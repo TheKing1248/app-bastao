@@ -2,6 +2,12 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.9 (22/12/2026)
+
+- **Sincronizar por Bluetooth**, direto com o computador e nos dois sentidos, sem mandar arquivo. Um código de 4 números confirma que é o computador certo, e nada sai sem tocar em **Permitir**.
+- Os dados passam pela mesma verificação do arquivo (SHA-256). Se a conexão cair ou algo se corromper, nada é gravado pela metade.
+- A troca por arquivo continua em **•••**.
+
 ## 0.8 (22/12/2026)
 
 - **As tarefas do programa do computador:** Entrada, Saída, Conferência e Brincos, com os mesmos nomes, ordem e regras. Elas substituem a tela Leitura e os lotes. Cada lote antigo vira uma Entrada finalizada, sem perder leituras.

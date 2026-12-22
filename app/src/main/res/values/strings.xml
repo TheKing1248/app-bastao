@@ -41,7 +41,7 @@
     <string name="origin_typed">Número digitado, sem código de verificação</string>
     <string name="save">Salvar</string>
     <string name="send">Enviar</string>
-    <string name="transfer">Enviar ao computador</string>
+    <string name="transfer">Enviar arquivo ao computador</string>
     <string name="save_file">Salvar arquivo no celular</string>
     <string name="saved">Arquivo salvo</string>
     <string name="save_failed">Não foi possível gravar o arquivo</string>
@@ -51,7 +51,7 @@
     <string name="spreadsheet">Enviar planilha</string>
 
     <string name="mode_counting">Contagem</string>
-    <string name="receive">Receber do computador</string>
+    <string name="receive">Receber arquivo do computador</string>
     <plurals name="animals">
         <item quantity="one">%1$d animal</item>
         <item quantity="many">%1$d animais</item>
@@ -218,4 +218,19 @@
         <item quantity="many">Apagar %1$d leituras</item>
         <item quantity="other">Apagar %1$d leituras</item>
     </plurals>
+
+    <!-- Troca direta com o computador -->
+    <string name="sync">Sincronizar por Bluetooth</string>
+    <string name="send_file">Mandar um arquivo</string>
+    <string name="sync_waiting">No computador, clique no ícone do celular e em Sincronizar</string>
+    <string name="sync_ask">O computador mostra este mesmo código?</string>
+    <string name="allow">Permitir</string>
+    <string name="sync_progress">Sincronizando… %1$d%%</string>
+    <string name="sync_done">Tudo conferido nos dois lados</string>
+    <string name="sync_failed">Não sincronizou</string>
+    <string name="sync_dropped">A conexão caiu</string>
+    <string name="sync_try_again">Nada se perdeu e nada será duplicado. Sincronize de novo.</string>
+    <string name="sync_open_count">Finalize a contagem antes de sincronizar</string>
+    <string name="sync_unavailable">Este celular não consegue sincronizar por Bluetooth. Mande um arquivo.</string>
+    <string name="sync_permission_needed">Sem a permissão de Bluetooth o app não consegue falar com o computador</string>
 </resources>

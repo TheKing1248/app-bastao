@@ -4,7 +4,7 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.8.** Só foi testada em simulação. A versão 0.5 já leu brincos com o bastão de verdade, num celular realme. Falta testar as tarefas novas, a troca com o computador e o apagamento da memória do bastão nos aparelhos de verdade.
+**Versão atual: 0.9.** Só foi testada em simulação. A versão 0.5 já leu brincos com o bastão de verdade, num celular realme. Falta testar as tarefas novas, a troca com o computador e o apagamento da memória do bastão nos aparelhos de verdade.
 
 | Documento | Conteúdo |
 |---|---|
@@ -23,7 +23,7 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 - Aceita **informações extras** por brinco: número visual, descrição, local ou pasto e observação.
 - **Conta o rebanho** por fazenda ou lote e mostra quem falta. Também conta **do zero**, sem ter recebido nada do computador, e cadastra os animais novos.
 - **Recebe do computador** o estoque de brincos e o rebanho, e mostra de quem é cada chip lido.
-- **Envia tudo ao computador** num arquivo: sessões, informações extras e contagens. O computador confere e decide o que muda no banco dele.
+- **Sincroniza com o computador por Bluetooth**, direto, ou por um arquivo: sessões, informações extras e contagens. O computador confere e decide o que muda no banco dele.
 - **Confere todo arquivo trocado com o computador.** Se um byte mudar no caminho, o arquivo é recusado, e nada muda.
 - **Apaga as leituras guardadas no bastão**, se você pedir e confirmar.
 - Usa as mesmas cores, letra e frases do programa do computador.
@@ -73,23 +73,33 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 4. Leitura por engano: toque nela na lista para tirar.
 5. Toque em **Finalizar**. O app guarda a lista de quem faltou e oferece o envio ao computador.
 
-### Mandar para o computador
+### Sincronizar por Bluetooth
 
-1. Toque em **Enviar** ou em **••• → Enviar ao computador** e escolha Bluetooth, WhatsApp, e-mail ou Drive. O que estiver em andamento é finalizado, depois de você confirmar.
-2. No computador, abra o Inventário de Brincos, clique no **ícone do celular** e em **Trazer do celular**.
+É o jeito mais prático: manda o que foi feito no campo e traz o que há de novo no computador, de uma vez.
+
+1. No celular, toque em **••• → Sincronizar por Bluetooth**. Aparece um código de 4 números.
+2. No computador, clique no **ícone do celular** e em **Sincronizar**. Confira se o código é o mesmo e clique em **É este**.
+3. No celular, toque em **Permitir** e deixe os dois perto até a tela mudar de cor.
+
+Se a conexão cair, sincronize de novo: nada se perde e nada é duplicado. O bastão pode continuar conectado.
+
+### Mandar por arquivo
+
+1. Toque em **••• → Enviar arquivo ao computador** e escolha Bluetooth, WhatsApp, e-mail ou Drive. O que estiver em andamento é finalizado, depois de você confirmar.
+2. No computador, abra o Inventário de Brincos, clique no **ícone do celular** e em **Trazer arquivo**.
 
 Para receber por Bluetooth no Mac, ligue antes **Ajustes do Sistema → Geral → Compartilhamento → Compartilhamento Bluetooth**.
 
 Pode enviar quantas vezes quiser: nada é duplicado. Se um brinco mudou no computador depois da leitura no campo, vale o que está no computador, e ele avisa.
 
-### Trazer do computador
+### Trazer por arquivo
 
-1. No computador, clique no **ícone do celular** e em **Levar o rebanho**. Mande o arquivo por WhatsApp, e-mail ou Drive.
-2. No celular, toque em **••• → Receber do computador** e escolha o arquivo. A tela verde diz que ele foi conferido. A vermelha diz que foi recusado, e nada muda.
+1. No computador, clique no **ícone do celular** e em **Levar arquivo**. Mande o arquivo por WhatsApp, e-mail ou Drive.
+2. No celular, toque em **••• → Receber arquivo do computador** e escolha o arquivo. A tela verde diz que ele foi conferido. A vermelha diz que foi recusado, e nada muda.
 
 O que foi feito no celular e ainda não chegou ao computador continua no celular.
 
-**Atualize os dois programas juntos:** o app 0.8 só troca arquivos com o Inventário de Brincos que usa a versão 3 do formato, no [PR 5](https://github.com/TheKing1248/inventario-brincos/pull/5). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
+**Atualize os dois programas juntos:** o app só troca arquivos com o Inventário de Brincos que usa a versão 3 do formato, no [PR 5](https://github.com/TheKing1248/inventario-brincos/pull/5). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
 
 ### Apagar as leituras do bastão
 
