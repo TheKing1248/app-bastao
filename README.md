@@ -2,9 +2,13 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Tem as mesmas tarefas, com os mesmos nomes: **Entrada, Saída, Conferência, Brincos e Contagem**. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
+## ⬇️ [Baixar o aplicativo (versão 0.9.1)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.9.1.apk)
+
+Abra este link no celular Android, já com a sua conta do GitHub. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
+
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.9.1.** Só foi testada em simulação. A versão 0.5 já leu brincos com o bastão de verdade, num celular realme. Falta testar as tarefas novas, a troca com o computador e o apagamento da memória do bastão nos aparelhos de verdade.
+**Versão atual: 0.9.1.** A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
 | Documento | Conteúdo |
 |---|---|
