@@ -4,11 +4,13 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 
 ## ⬇️ [Baixar o aplicativo (versão 0.9.1)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.9.1.apk)
 
-Abra este link no celular Android, já com a sua conta do GitHub. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
+Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.9.1.** A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
+**Versão atual: 0.9.1.** A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+
+**Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
 | Documento | Conteúdo |
 |---|---|

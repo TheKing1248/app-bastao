@@ -62,11 +62,14 @@ Fora o próprio Android, a única biblioteca é a `androidx.core`, usada para en
 
 | Item | Valor |
 |---|---|
-| Identificação na tela | "LF RFID Reader", versão 4.55, sem marca |
+| Marca e modelo | PecFort CT, azul e branco |
+| Identificação na tela | "LF RFID Reader", versão 4.55 |
 | Nome no Bluetooth | `RFID_UART` (módulo MUYU MY-BT102) |
 | Modos | BLE, SPP e HID; o recomendado é o BLE |
 | Serviço e característica (BLE) | FFE0 e FFE1, por notificação, sem pareamento |
 | Chips | ISO 11784/11785, FDX-B e HDX, 134,2 kHz |
+
+A marca foi informada pelo dono do bastão. É provável, mas não confirmado, que o fabricante seja a Cronos-Tech e o modelo, o CT-002: o [manual do CT-002](https://manuals.plus/cronos-tech/ct-002-low-frequency-microchips-stick-reader-manual) descreve um bastão com nome Bluetooth quase igual, e a [lista de leitores do Fertili](https://fertili.com.br/docs/leitor-de-brinco) traz "PecFort: CT, CT002". Falta conferir a etiqueta.
 
 Cada leitura é uma linha de texto:
 
