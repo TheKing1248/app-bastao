@@ -128,7 +128,11 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         }
         for ((id, target) in TABS) findViewById<View>(id).setOnClickListener { if (target != mode) open(target) }
         findViewById<View>(R.id.more).setOnClickListener { anchor ->
-            PopupMenu(this, anchor).apply { fillMenu(menu); show() }
+            PopupMenu(this, anchor).apply {
+                fillMenu(menu)
+                menu.add(getString(R.string.version, packageManager.getPackageInfo(packageName, 0).versionName)).isEnabled = false
+                show()
+            }
         }
     }
 

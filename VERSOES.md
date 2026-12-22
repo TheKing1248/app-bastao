@@ -2,6 +2,10 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.9.2 (22/12/2026)
+
+- **A versão do aplicativo** aparece na última linha do **•••**, em todas as abas.
+
 ## 0.9.1 (22/12/2026)
 
 - **Correção:** a aba Contagem aparecia cortada em telas estreitas. As cinco abas agora cabem na largura do celular.

@@ -1,6 +1,6 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.9.1, 22 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.9.2, 22 de dezembro de 2026.
 
 ## Resumo
 

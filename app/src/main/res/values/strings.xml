@@ -233,4 +233,5 @@
     <string name="sync_open_count">Finalize a contagem antes de sincronizar</string>
     <string name="sync_unavailable">Este celular não consegue sincronizar por Bluetooth. Mande um arquivo.</string>
     <string name="sync_permission_needed">Sem a permissão de Bluetooth o app não consegue falar com o computador</string>
+    <string name="version">Versão %1$s</string>
 </resources>

@@ -2,13 +2,13 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Tem as mesmas tarefas, com os mesmos nomes: **Entrada, Saída, Conferência, Brincos e Contagem**. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.9.1)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.9.1.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.9.2)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.9.2.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.9.1.** A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.9.2.** A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -62,7 +62,7 @@ A cor da tela é a resposta:
 5. **Digitar** serve para o brinco sem chip ou quando o chip não lê.
 6. Toque em **Finalizar** quando terminar. A sessão fica na lista: toque nela para ver o resultado, continuar lendo ou apagar.
 
-O chip que mede temperatura mostra o valor junto com o número. O que se usa menos fica no **•••**.
+O chip que mede temperatura mostra o valor junto com o número. O que se usa menos fica no **•••**, e a última linha dele diz a versão do aplicativo.
 
 ### Contar o rebanho
 
