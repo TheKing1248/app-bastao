@@ -2,6 +2,12 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.5 (22/12/2026)
+
+- **Hora do bastão** acertada pela do celular a cada conexão.
+- **Bateria do bastão** na parte de cima da tela.
+- **Temperatura do animal** no painel, na lista e no arquivo para o computador, quando o chip mede.
+
 ## 0.4 (22/12/2026)
 
 - **Contagem do rebanho** no curral, por fazenda ou lote, com as regras do programa do computador: quem passou, quem falta e quem é de outro lugar.

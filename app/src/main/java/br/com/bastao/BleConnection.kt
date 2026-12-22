@@ -12,12 +12,14 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import java.util.Calendar
 import java.util.UUID
 
 /**
  * Conexão Bluetooth LE com o bastão, sem pareamento. O bastão RFID_UART (módulo
  * MUYU MY-BT102) manda o texto da leitura por notificações na característica FFE1.
  * Em outros aparelhos, escuta todas as características que notificam.
+ * Ao conectar no RFID_UART, acerta a hora dele e pergunta a bateria.
  * Se a conexão cair, tenta de novo até [disconnect]. Tudo roda na thread principal.
  */
 @SuppressLint("MissingPermission") // a tela pede as permissões antes de conectar
@@ -26,13 +28,16 @@ class BleConnection(
     private val onState: (ConnectionState) -> Unit,
     private val onLine: (String) -> Unit,
     private val onUnsupported: () -> Unit,
+    private val onBattery: (Int) -> Unit,
+    private val onClockFailed: () -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var link: Link? = null
 
-    fun connect(device: BluetoothDevice) {
+    /** [name] é o da busca: o sistema nem sempre guarda o nome de um aparelho não pareado. */
+    fun connect(device: BluetoothDevice, name: String) {
         link?.cancel()
-        link = Link(device).also { it.open() }
+        link = Link(device, name).also { it.open() }
     }
 
     fun disconnect() {
@@ -40,20 +45,30 @@ class BleConnection(
         link = null
     }
 
-    private inner class Link(private val device: BluetoothDevice) : BluetoothGattCallback() {
+    private inner class Link(private val device: BluetoothDevice, private val name: String) : BluetoothGattCallback() {
         private var cancelled = false
         private var gatt: BluetoothGatt? = null
         private val framer = LineFramer()
+        private val splitter = ResponseSplitter()
+        private val commands = ArrayDeque<ReaderCommand>()
+        private var waiting: ReaderCommand? = null
+        private var written = false
+        private var response: ByteArray? = null
         private val pending = ArrayDeque<BluetoothGattCharacteristic>()
 
-        private val flush = Runnable { framer.flushIfComplete()?.let(onLine) }
+        private val flush = Runnable { splitter.reset(); framer.flushIfComplete()?.let(onLine) }
         private val open = Runnable { open() }
         private val timeout = Runnable { retry() }
+        private val noAnswer = Runnable { finishCommand(null) }
+        private val askBattery = Runnable { send(ReaderCommand.BATTERY) }
 
         fun open() {
             onState(ConnectionState.CONNECTING)
             framer.reset()
+            splitter.reset()
             pending.clear()
+            commands.clear()
+            waiting = null
             main.postDelayed(timeout, SETUP_TIMEOUT_MS)
             gatt = device.connectGatt(context, false, this, BluetoothDevice.TRANSPORT_LE)
         }
@@ -67,6 +82,8 @@ class BleConnection(
         private fun closeGatt() {
             main.removeCallbacks(timeout)
             main.removeCallbacks(flush)
+            main.removeCallbacks(noAnswer)
+            main.removeCallbacks(askBattery)
             gatt?.disconnect()
             gatt?.close()
             gatt = null
@@ -119,6 +136,11 @@ class BleConnection(
                 if (c == null) {
                     main.removeCallbacks(timeout)
                     onState(ConnectionState.CONNECTED)
+                    // Outros bastões não conhecem estes comandos.
+                    if (name == RFID_UART) {
+                        send(ReaderCommand.SET_CLOCK)
+                        send(ReaderCommand.BATTERY)
+                    }
                     return
                 }
                 if (!g.setCharacteristicNotification(c, true)) return retry()
@@ -139,6 +161,75 @@ class BleConnection(
             return g.writeDescriptor(config)
         }
 
+        // --- comandos: um por vez, porque a resposta não diz a qual deles pertence
+
+        private fun send(command: ReaderCommand) {
+            commands.addLast(command)
+            sendNext()
+        }
+
+        private fun sendNext() {
+            if (waiting != null) return
+            val command = commands.removeFirstOrNull() ?: return
+            waiting = command
+            written = false
+            response = null
+            main.postDelayed(noAnswer, ANSWER_TIMEOUT_MS)
+            if (!write(command.request(Calendar.getInstance()))) finishCommand(null)
+        }
+
+        @Suppress("DEPRECATION")
+        private fun write(bytes: ByteArray): Boolean {
+            val g = gatt ?: return false
+            val c = g.getService(SERVICE)?.getCharacteristic(DATA) ?: return false
+            val type = when {
+                c.has(BluetoothGattCharacteristic.PROPERTY_WRITE) -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                c.has(BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) ->
+                    BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                else -> return false
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                return g.writeCharacteristic(c, bytes, type) == BluetoothStatusCodes.SUCCESS
+            }
+            c.writeType = type
+            c.value = bytes
+            return g.writeCharacteristic(c)
+        }
+
+        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) = on(g) {
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                written = true
+                finishIfAnswered()
+            } else {
+                finishCommand(null)
+            }
+        }
+
+        private fun answered(data: ByteArray) {
+            if (waiting?.accepts(data) != true) return
+            response = data
+            finishIfAnswered()
+        }
+
+        /** A resposta pode chegar antes do aviso de que a escrita terminou; o próximo comando espera os dois. */
+        private fun finishIfAnswered() {
+            if (written) response?.let(::finishCommand)
+        }
+
+        private fun finishCommand(data: ByteArray?) {
+            val command = waiting ?: return
+            main.removeCallbacks(noAnswer)
+            waiting = null
+            when (command) {
+                ReaderCommand.SET_CLOCK -> if (data == null) onClockFailed()
+                ReaderCommand.BATTERY -> {
+                    data?.let { onBattery(it[1].toInt().coerceIn(0, 100)) }
+                    main.postDelayed(askBattery, BATTERY_INTERVAL_MS)
+                }
+            }
+            sendNext()
+        }
+
         // Android 13 ou mais novo
         override fun onCharacteristicChanged(
             g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray
@@ -153,7 +244,9 @@ class BleConnection(
 
         private fun received(g: BluetoothGatt, bytes: ByteArray) = on(g) {
             main.removeCallbacks(flush)
-            framer.feed(bytes, bytes.size).forEach(onLine)
+            val split = splitter.feed(bytes)
+            split.responses.forEach(::answered)
+            framer.feed(split.text, split.text.size).forEach(onLine)
             main.postDelayed(flush, FLUSH_MS)
         }
     }
@@ -162,6 +255,9 @@ class BleConnection(
         val SERVICE: UUID = UUID.fromString("0000ffe0-0000-1000-8000-00805f9b34fb")
         val DATA: UUID = UUID.fromString("0000ffe1-0000-1000-8000-00805f9b34fb")
         val CLIENT_CONFIG: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+        private const val RFID_UART = "RFID_UART"
+        private const val ANSWER_TIMEOUT_MS = 2000L
+        private const val BATTERY_INTERVAL_MS = 5 * 60_000L
         private const val RETRY_MS = 2000L
         private const val FLUSH_MS = 400L
         private const val SETUP_TIMEOUT_MS = 35_000L

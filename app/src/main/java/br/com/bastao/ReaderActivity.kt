@@ -249,7 +249,8 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         status.text = when (app.connectionState) {
             ConnectionState.DISCONNECTED -> getString(R.string.status_disconnected)
             ConnectionState.CONNECTING -> getString(R.string.status_connecting, app.readerName)
-            ConnectionState.CONNECTED -> getString(R.string.status_connected, app.readerName)
+            ConnectionState.CONNECTED -> app.battery?.let { getString(R.string.status_battery, it) }
+                ?: getString(R.string.status_connected, app.readerName)
         }
         connectButton.setText(
             if (app.connectionState == ConnectionState.DISCONNECTED) R.string.connect else R.string.disconnect
@@ -257,6 +258,8 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     override fun onUnsupportedReader() = toast(R.string.unsupported_reader)
+
+    override fun onClockFailed() = toast(R.string.clock_failed)
 
     private val bluetoothPermissions = if (Build.VERSION.SDK_INT >= 31) {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)

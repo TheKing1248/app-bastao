@@ -4,7 +4,7 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.4.** Os testes usam um bastão simulado, com o formato registrado do bastão real. Ainda falta testar com o bastão de verdade.
+**Versão atual: 0.5.** Os testes usam um bastão simulado, com o formato registrado do bastão real. Ainda falta testar com o bastão de verdade.
 
 | Documento | Conteúdo |
 |---|---|
@@ -15,6 +15,8 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 ## O que faz
 
 - Conecta ao bastão por Bluetooth e reconecta sozinho.
+- A cada conexão, **acerta a hora do bastão** pela do celular e mostra a **bateria** dele.
+- Mostra e guarda a **temperatura** do animal, quando o chip mede.
 - Confere o **código de verificação** de cada leitura e recusa as que chegaram com erro.
 - Guarda cada chip uma vez por lote, com data e hora.
 - Aceita **informações extras** por chip: número visual, descrição, local ou pasto e observação.
@@ -34,6 +36,8 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 | Verde | Gravado |
 | Amarelo | Já está neste lote |
 | Vermelho | Leitura com erro; leia de novo |
+
+O chip que mede temperatura mostra o valor no painel e na lista, junto com o número.
 
 4. Toque no painel ou em uma leitura da lista para preencher as informações extras ou apagar.
 5. Em **Lotes**, crie ou troque de lote.

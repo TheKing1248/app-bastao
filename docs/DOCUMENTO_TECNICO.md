@@ -1,6 +1,6 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.4, 22 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.5, 22 de dezembro de 2026.
 
 ## Resumo
 
@@ -36,6 +36,7 @@ O aplicativo precisa, portanto:
 | `BleConnection.kt` | Conexão Bluetooth LE |
 | `ReaderConnection.kt` | Conexão Bluetooth clássica (SPP) |
 | `LineFramer.kt` | Junta os pedaços recebidos em linhas inteiras |
+| `ReaderCommands.kt` | Comandos de hora e bateria, e separação das respostas do bastão |
 | `VerificationCode.kt` | Calcula e confere o código de verificação |
 | `TagParser.kt` | Extrai o número do chip da linha |
 | `ReadingStore.kt` | Banco SQLite: criação, lotes e leituras |
@@ -71,9 +72,28 @@ UFDXB    901 025000195597*BBC5\r
 
 O Bluetooth LE pode partir a linha em pedaços, e por isso o aplicativo só a processa no fim (`\r`). Se o fim não chegar em 0,4 segundo, a linha é aceita só se já estiver completa. Uma linha do `RFID_UART` sem o código nunca é considerada completa.
 
+Um chip que mede temperatura manda o valor depois do número: `UFDXB    900 000000000001 38.5*CCCC` (número fictício). O código de verificação cobre a temperatura também. Ela é mostrada em °C na leitura e não ocupa coluna no banco, porque já está na linha original. Um chip entra uma vez por lote: numa releitura, o painel mostra a temperatura nova, mas a gravada continua sendo a primeira. Ainda não se sabe com que precisão o chip mede, e por isso o valor não deve ser usado como diagnóstico.
+
 O bastão pode mandar uma linha `ERROR` depois de uma leitura boa. Ela é ignorada.
 
 Também são aceitos bastões de Bluetooth clássico, bastões em modo teclado e os formatos `985 155000012939`, `985155000012939`, `0982 000123456789`, `1000000985155000012939` e `8000F66416B8808B` (hexadecimal).
+
+### Comandos enviados ao bastão
+
+Ao conectar no `RFID_UART` por Bluetooth LE, o aplicativo manda dois comandos pela característica FFE1. A bateria é perguntada de novo a cada 5 minutos.
+
+| Função | Pedido | Resposta |
+|---|---|---|
+| Acertar a hora | `0A FF 08 20 AA MM DD hh mm ss CONF` | `0B 00 02 00 F3` |
+| Ler a bateria | `0A FF 02 25 D0` | `0B 00 03 00 PP CONF`, com a porcentagem em `PP` |
+
+- `CONF` é o complemento de dois da soma dos bytes anteriores. A hora é a do celular, com ano de dois dígitos.
+- A resposta não diz a que pedido pertence. Por isso vai um comando por vez, com espera de até 2 segundos, e o tamanho da resposta é conferido.
+- As respostas são binárias e chegam pelo mesmo caminho das leituras. Elas são separadas antes da montagem das linhas, porque uma bateria em 13% é o byte `0D`, igual ao fim de linha.
+- Se o bastão não aceitar a hora, o aplicativo avisa uma vez e continua lendo normalmente.
+- Outros bastões e a conexão SPP não recebem nenhum comando.
+
+Os comandos foram descobertos e confirmados numa gravação do bastão real, descrita em [DATA_E_HORA_DO_BASTAO.md](https://github.com/TheKing1248/inventario-brincos/blob/claude/project-thread-bruvie/docs/DATA_E_HORA_DO_BASTAO.md). **O aplicativo não tem, e não deve ter, o comando `42`, que apaga as leituras guardadas, nem o `23`, que grava ajustes de função desconhecida.** Um teste garante que só existem os dois da tabela.
 
 ## 4. Código de verificação
 
@@ -182,6 +202,7 @@ JSON em UTF-8 com todas as leituras e as contagens finalizadas:
                            "linha_do_bastao": "UFDXB    901 025000195597*BBC5"}]}]}
 ```
 
+- `temperatura`, em °C, aparece na leitura quando o chip mede. O valor também está em `linha_do_bastao`.
 - Nas leituras, um campo sem dado não aparece. `descricao`, `local` e `observacao` completam as informações extras.
 - As datas estão no fuso do celular. `alterado_em` é a mais recente entre a leitura e a edição das informações extras.
 - `linha_do_bastao` fica vazia quando o número foi digitado ou o animal foi contado na mão.
@@ -220,12 +241,15 @@ Também foram simulados, fora do repositório:
 - conexão, queda, reconexão e espera esgotada com um bastão Bluetooth LE simulado, no Android 11 e no 15;
 - leitura, repetição, recusa, ficha, número digitado e modo teclado, no Android 7 e no 15;
 - atualização do banco da versão 0.2;
+- acerto da hora, bateria, respostas atrasadas ou ausentes e leitura com temperatura, no Android 11 e no 15;
 - a contagem inteira, no Android 15: animal de fora, repetido, sem cadastro, contado na mão e tirado da lista;
 - a ida e volta: rebanho gerado pelo programa do computador, contagem no aplicativo e importação, duas vezes, no programa.
 
 ## 10. Limites conhecidos
 
 - **Nada foi testado ainda com o bastão real ligado ao celular.** O formato vem dos registros feitos no computador.
+- Os comandos de hora e bateria ainda não foram enviados por este aplicativo ao bastão real.
+- O programa do computador ainda não mostra a temperatura.
 - A fórmula do código foi confirmada com três brincos.
 - O envio por Bluetooth ainda não foi testado num aparelho real.
 - O cadastro de animais só é alterado no computador. Um animal sem chip, brinco e marca de fogo não é reconhecido na volta: ele entra no aviso de linhas ignoradas.

@@ -2,6 +2,7 @@ package br.com.bastao
 
 import android.app.Application
 import android.content.Context
+import java.util.Locale
 
 enum class Mode { READING, COUNTING }
 
@@ -28,6 +29,7 @@ class BastaoApp : Application() {
         fun onConnectionChanged()
         fun onUnsupportedReader()
         fun onScan(scan: Scan)
+        fun onClockFailed()
     }
 
     lateinit var store: ReadingStore
@@ -47,6 +49,11 @@ class BastaoApp : Application() {
     var readerName = ""
         private set
 
+    /** Porcentagem da bateria do bastão; nulo enquanto ele não informa. */
+    var battery: Int? = null
+        private set
+    private var clockFailureShown = false
+
     var lastScan: Scan? = null
         private set
 
@@ -57,7 +64,16 @@ class BastaoApp : Application() {
 
     private val serial = ReaderConnection(::stateChanged, ::receive)
     private val ble by lazy {
-        BleConnection(this, ::stateChanged, ::receive) { listener?.onUnsupportedReader() }
+        BleConnection(
+            this, ::stateChanged, ::receive,
+            onUnsupported = { listener?.onUnsupportedReader() },
+            onBattery = { battery = it; listener?.onConnectionChanged() },
+            onClockFailed = {
+                // Uma vez só: a conexão pode cair e voltar muitas vezes no curral.
+                if (!clockFailureShown) listener?.onClockFailed()
+                clockFailureShown = true
+            }
+        )
     }
 
     var batchId: Long
@@ -83,7 +99,8 @@ class BastaoApp : Application() {
     fun connect(reader: FoundReader) {
         disconnect()
         readerName = reader.name
-        if (reader.ble) ble.connect(reader.device) else serial.connect(reader.device)
+        clockFailureShown = false
+        if (reader.ble) ble.connect(reader.device, reader.name) else serial.connect(reader.device)
     }
 
     fun disconnect() {
@@ -93,6 +110,7 @@ class BastaoApp : Application() {
 
     private fun stateChanged(state: ConnectionState) {
         connectionState = state
+        if (state != ConnectionState.CONNECTED) battery = null
         listener?.onConnectionChanged()
     }
 
@@ -122,14 +140,16 @@ class BastaoApp : Application() {
         if (mode == Mode.COUNTING) return count(tag, animal, rawLine)
         val added = store.add(batchId, tag, System.currentTimeMillis(), chipType, rawLine)
         val detail = if (animal == null) "" else animal.label + " · " + herd.describe(animal)
-        publish(Scan(if (added) ScanResult.ADDED else ScanResult.DUPLICATE, tag.formatted, detail, tag))
+        val result = if (added) ScanResult.ADDED else ScanResult.DUPLICATE
+        publish(Scan(result, tag.formatted, withTemperature(rawLine, detail), tag))
     }
 
     private fun count(tag: Tag, animal: Animal?, rawLine: String) {
         if (animal != null) return count(animal, rawLine)
         val counting = herd.openCounting() ?: return publish(Scan(ScanResult.NO_COUNTING, tag.formatted))
         val item = herd.countUnknownChip(counting, tag.number, rawLine, System.currentTimeMillis())
-        publish(Scan(if (item == null) ScanResult.ALREADY_COUNTED else ScanResult.NO_ANIMAL, tag.formatted))
+        val result = if (item == null) ScanResult.ALREADY_COUNTED else ScanResult.NO_ANIMAL
+        publish(Scan(result, tag.formatted, withTemperature(rawLine)))
     }
 
     /** Conta um animal, lido pelo bastão ou escolhido na mão. */
@@ -145,8 +165,12 @@ class BastaoApp : Application() {
             CountResult.COUNTED -> ScanResult.COUNTED
             else -> ScanResult.OTHER_PLACE
         }
-        publish(Scan(result, animal.label, item?.detail.orEmpty()))
+        publish(Scan(result, animal.label, withTemperature(rawLine, item?.detail.orEmpty())))
     }
+
+    private fun withTemperature(rawLine: String, detail: String = "") =
+        listOf(TagParser.temperature(rawLine)?.let(::formatTemperature).orEmpty(), detail)
+            .filter { it.isNotEmpty() }.joinToString("\n")
 
     private fun publish(scan: Scan) {
         lastScan = scan
@@ -158,3 +182,5 @@ class BastaoApp : Application() {
         lastScan = null
     }
 }
+
+fun formatTemperature(celsius: Double) = String.format(Locale("pt", "BR"), "%.1f °C", celsius)

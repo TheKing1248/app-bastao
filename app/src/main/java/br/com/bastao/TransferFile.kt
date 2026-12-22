@@ -22,6 +22,7 @@ object TransferFile {
         Column("observacao") { it.reading.info.note },
         Column("lido_em") { date(it.reading.readAt) },
         Column("alterado_em") { date(maxOf(it.reading.readAt, it.reading.info.updatedAt)) },
+        Column("temperatura") { it.reading.temperature?.toString().orEmpty() },
         Column("tipo_chip") { it.reading.chipType },
         Column("codigo") { VerificationCode.received(it.reading.rawLine) },
         Column("linha_do_bastao") { it.reading.rawLine },

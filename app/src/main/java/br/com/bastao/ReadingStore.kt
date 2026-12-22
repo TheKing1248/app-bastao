@@ -25,7 +25,9 @@ data class Reading(
     /** A linha como o bastão mandou; vazia quando o número foi digitado. */
     val rawLine: String = "",
     val info: TagInfo = TagInfo(),
-)
+) {
+    val temperature: Double? get() = TagParser.temperature(rawLine)
+}
 
 data class ExportRow(val batch: String, val reading: Reading)
 

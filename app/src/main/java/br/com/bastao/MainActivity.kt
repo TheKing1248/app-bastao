@@ -177,7 +177,9 @@ class MainActivity : ReaderActivity() {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val view = convertView ?: layoutInflater.inflate(R.layout.row_reading, parent, false)
             val item = items[position]
-            val extra = with(item.info) { listOf(visualNumber, description, place, note) }.filter { it.isNotEmpty() }
+            val temperature = item.temperature?.let(::formatTemperature).orEmpty()
+            val extra = with(item.info) { listOf(temperature, visualNumber, description, place, note) }
+                .filter { it.isNotEmpty() }
             view.findViewById<TextView>(R.id.number).text = item.tag.formatted
             view.findViewById<TextView>(R.id.time).text = time.format(Date(item.readAt))
             view.findViewById<TextView>(R.id.extra).apply {
