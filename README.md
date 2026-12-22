@@ -1,10 +1,10 @@
 # Bastão
 
-Aplicativo Android que lê chips de gado com o bastão, confere cada número, guarda tudo no celular e passa os dados para o [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador.
+Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Lê os chips com o bastão, confere cada número, **conta o rebanho no curral** e leva tudo de volta para o computador.
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.3.** Os testes usam um bastão simulado, com o formato registrado do bastão real. Ainda falta testar com o bastão de verdade.
+**Versão atual: 0.4.** Os testes usam um bastão simulado, com o formato registrado do bastão real. Ainda falta testar com o bastão de verdade.
 
 | Documento | Conteúdo |
 |---|---|
@@ -18,7 +18,9 @@ Aplicativo Android que lê chips de gado com o bastão, confere cada número, gu
 - Confere o **código de verificação** de cada leitura e recusa as que chegaram com erro.
 - Guarda cada chip uma vez por lote, com data e hora.
 - Aceita **informações extras** por chip: número visual, descrição, local ou pasto e observação.
-- **Envia tudo ao computador** num arquivo.
+- **Recebe o rebanho do computador** e mostra de quem é cada chip lido: brinco, categoria, fazenda e lote.
+- **Conta o rebanho** por fazenda ou lote, com as mesmas regras do programa do computador, e mostra quem falta.
+- **Envia tudo ao computador** num arquivo: leituras, informações extras e contagens.
 - Funciona sem internet.
 
 ## Como usar
@@ -36,16 +38,36 @@ Aplicativo Android que lê chips de gado com o bastão, confere cada número, gu
 4. Toque no painel ou em uma leitura da lista para preencher as informações extras ou apagar.
 5. Em **Lotes**, crie ou troque de lote.
 
-No botão **•••** ficam: digitar um número, salvar o arquivo no celular, enviar só a lista de números e ver os dados que o bastão mandou.
+No botão **•••** fica o que se usa menos: digitar um número, procurar um animal, receber o rebanho, salvar o arquivo no celular, enviar planilha ou lista de números e ver os dados que o bastão mandou.
+
+### Trazer o rebanho do computador
+
+1. No computador, abra o **•••** e toque em **Levar o rebanho para o celular…**. Mande o arquivo para o celular por WhatsApp, e-mail ou Drive.
+2. No celular, toque em **Contagem → Receber do computador** e escolha o arquivo. Um rebanho novo substitui o anterior.
+
+### Contar o rebanho
+
+1. Em **Contagem**, toque em **Nova contagem** e escolha a fazenda e, se quiser, o lote.
+2. Passe o bastão. O contador mostra quantos já passaram e quantos faltam.
+
+| Cor | Significado |
+|---|---|
+| Verde | Contado |
+| Amarelo | Já foi contado, consta em outro lote ou fazenda, ou o chip não tem animal cadastrado |
+| Vermelho | Leitura com erro, ou o animal consta como vendido, morto ou desaparecido |
+
+3. Animal sem chip: toque em **Digitar** e informe o brinco numerado ou a marca de fogo. Ou abra **Faltam** e toque no animal.
+4. Leitura por engano: toque nela na lista para tirar.
+5. Toque em **Finalizar**. O app guarda a lista de quem faltou e oferece o envio ao computador.
 
 ### Passar para o computador
 
 1. No celular, toque em **Enviar ao computador** e escolha como mandar: Bluetooth, WhatsApp, e-mail ou Drive.
-2. No computador, abra o Inventário de Brincos, vá em **Brincos → ••• → Importar de uma planilha…** e escolha o arquivo.
+2. No computador, abra o Inventário de Brincos, abra o **•••** e toque em **Trazer do celular…**.
 
 Para receber por Bluetooth no Mac, ligue antes **Ajustes do Sistema → Geral → Compartilhamento → Compartilhamento Bluetooth**.
 
-Pode enviar tudo quantas vezes quiser: o computador não duplica leituras. A importação completa depende da versão do Inventário de Brincos com suporte ao celular. A [seção 6 do documento técnico](docs/DOCUMENTO_TECNICO.md#6-transferência-para-o-computador) explica o que acontece nas versões anteriores.
+Pode enviar tudo quantas vezes quiser: o computador não duplica leituras nem contagens. Os dois itens do menu só existem na versão do Inventário de Brincos com suporte ao celular ([PR 5](https://github.com/TheKing1248/inventario-brincos/pull/5)). As anteriores não abrem o arquivo.
 
 ## Gerar o APK
 

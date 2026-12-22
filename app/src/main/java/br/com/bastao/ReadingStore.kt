@@ -30,7 +30,7 @@ data class Reading(
 data class ExportRow(val batch: String, val reading: Reading)
 
 /** Leituras gravadas no aparelho, separadas por lote. Cada chip entra uma vez por lote. */
-class ReadingStore(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 2) {
+class ReadingStore(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 3) {
 
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
@@ -42,10 +42,36 @@ class ReadingStore(context: Context) : SQLiteOpenHelper(context, "leituras.db", 
                 "number TEXT NOT NULL, read_at INTEGER NOT NULL, UNIQUE(batch_id, number))"
         )
         addVersion2(db)
+        addVersion3(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) addVersion2(db)
+        if (oldVersion < 3) addVersion3(db)
+    }
+
+    /** Rebanho e contagens; quem usa estas tabelas é [HerdStore]. */
+    private fun addVersion3(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE farm (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
+        db.execSQL(
+            "CREATE TABLE animal (id INTEGER PRIMARY KEY, chip TEXT NOT NULL, visual TEXT NOT NULL, " +
+                "brand TEXT NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL, farm_id INTEGER NOT NULL, " +
+                "lot TEXT NOT NULL, paddock TEXT NOT NULL, status TEXT NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX animal_chip ON animal(chip)")
+        db.execSQL(
+            "CREATE TABLE counting (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, " +
+                "farm_id INTEGER NOT NULL, farm_name TEXT NOT NULL, lot TEXT NOT NULL, responsible TEXT NOT NULL, " +
+                "started_at INTEGER NOT NULL, finished_at INTEGER)"
+        )
+        // Sem ligação com a tabela animal: o resultado não pode mudar quando chega um rebanho novo.
+        db.execSQL(
+            "CREATE TABLE count_item (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "counting_id INTEGER NOT NULL REFERENCES counting(id) ON DELETE CASCADE, animal_id INTEGER, " +
+                "chip TEXT NOT NULL, visual TEXT NOT NULL, brand TEXT NOT NULL, label TEXT NOT NULL, " +
+                "read_at INTEGER NOT NULL, result TEXT NOT NULL, detail TEXT NOT NULL, raw_line TEXT NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX count_item_counting ON count_item(counting_id, animal_id)")
     }
 
     private fun addVersion2(db: SQLiteDatabase) {

@@ -3,10 +3,23 @@ package br.com.bastao
 import android.app.Application
 import android.content.Context
 
-/** CORRUPTED: o código de verificação não confere; a leitura não é gravada. */
-enum class ScanResult { ADDED, DUPLICATE, CORRUPTED, UNRECOGNIZED }
+enum class Mode { READING, COUNTING }
 
-data class Scan(val result: ScanResult, val tag: Tag?)
+enum class ScanResult {
+    ADDED, DUPLICATE,
+    /** O código de verificação não confere; nada é gravado. */
+    CORRUPTED,
+    UNRECOGNIZED,
+
+    // só na contagem
+    COUNTED, OTHER_PLACE, NO_ANIMAL, ALREADY_COUNTED,
+    /** O animal consta como vendido, morto ou desaparecido; nada é gravado. */
+    NOT_IN_HERD,
+    NO_COUNTING,
+}
+
+/** [title] é o que aparece grande no painel; vazio quando a leitura não serviu. */
+data class Scan(val result: ScanResult, val title: String = "", val detail: String = "", val tag: Tag? = null)
 
 /** Estado que precisa sobreviver a uma rotação de tela: conexão, lote atual e leituras. */
 class BastaoApp : Application() {
@@ -19,6 +32,15 @@ class BastaoApp : Application() {
 
     lateinit var store: ReadingStore
         private set
+    lateinit var herd: HerdStore
+        private set
+
+    /** Para onde vai a próxima leitura: a tela aberta por último decide. */
+    var mode = Mode.READING
+        set(value) {
+            if (field != value) clearLastScan()
+            field = value
+        }
     var listener: Listener? = null
     var connectionState = ConnectionState.DISCONNECTED
         private set
@@ -45,6 +67,7 @@ class BastaoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         store = ReadingStore(this)
+        herd = HerdStore(store)
         ensureBatch()
     }
 
@@ -81,13 +104,13 @@ class BastaoApp : Application() {
 
         val tag = TagParser.parse(line)
         when {
-            VerificationCode.check(line) == Verification.INVALID -> publish(Scan(ScanResult.CORRUPTED, null))
-            tag == null -> publish(Scan(ScanResult.UNRECOGNIZED, null))
+            VerificationCode.check(line) == Verification.INVALID -> publish(Scan(ScanResult.CORRUPTED))
+            tag == null -> publish(Scan(ScanResult.UNRECOGNIZED))
             else -> record(tag, TagParser.chipType(line), line)
         }
     }
 
-    /** Um número digitado. Devolve false se ele não for um número de chip. */
+    /** Um número de chip digitado. Devolve false se não for um. */
     fun type(text: String): Boolean {
         val tag = TagParser.parse(text) ?: return false
         record(tag, "", "")
@@ -95,8 +118,34 @@ class BastaoApp : Application() {
     }
 
     private fun record(tag: Tag, chipType: String, rawLine: String) {
+        val animal = herd.animalByChip(tag.number)
+        if (mode == Mode.COUNTING) return count(tag, animal, rawLine)
         val added = store.add(batchId, tag, System.currentTimeMillis(), chipType, rawLine)
-        publish(Scan(if (added) ScanResult.ADDED else ScanResult.DUPLICATE, tag))
+        val detail = if (animal == null) "" else animal.label + " · " + herd.describe(animal)
+        publish(Scan(if (added) ScanResult.ADDED else ScanResult.DUPLICATE, tag.formatted, detail, tag))
+    }
+
+    private fun count(tag: Tag, animal: Animal?, rawLine: String) {
+        if (animal != null) return count(animal, rawLine)
+        val counting = herd.openCounting() ?: return publish(Scan(ScanResult.NO_COUNTING, tag.formatted))
+        val item = herd.countUnknownChip(counting, tag.number, rawLine, System.currentTimeMillis())
+        publish(Scan(if (item == null) ScanResult.ALREADY_COUNTED else ScanResult.NO_ANIMAL, tag.formatted))
+    }
+
+    /** Conta um animal, lido pelo bastão ou escolhido na mão. */
+    fun count(animal: Animal, rawLine: String = "") {
+        val counting = herd.openCounting()
+            ?: return publish(Scan(ScanResult.NO_COUNTING, animal.label, herd.describe(animal)))
+        if (animal.status != Animal.IN_HERD) {
+            return publish(Scan(ScanResult.NOT_IN_HERD, animal.label, "consta como ${animal.status}"))
+        }
+        val item = herd.countAnimal(counting, animal, rawLine, System.currentTimeMillis())
+        val result = when (item?.result) {
+            null -> ScanResult.ALREADY_COUNTED
+            CountResult.COUNTED -> ScanResult.COUNTED
+            else -> ScanResult.OTHER_PLACE
+        }
+        publish(Scan(result, animal.label, item?.detail.orEmpty()))
     }
 
     private fun publish(scan: Scan) {

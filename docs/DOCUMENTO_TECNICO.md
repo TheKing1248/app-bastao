@@ -1,10 +1,10 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.3, 22 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.4, 22 de dezembro de 2026.
 
 ## Resumo
 
-O aplicativo transforma um celular Android em coletor de campo para um bastão leitor de chips bovinos. Cada leitura chega por Bluetooth LE com um código de verificação. O aplicativo recalcula esse código, recusa a leitura que não confere e grava as demais num banco local. As leituras, com informações extras por animal, seguem para o programa do computador num arquivo CSV, que pode ser importado várias vezes sem duplicar dados.
+O aplicativo transforma um celular Android em coletor de campo para um bastão leitor de chips bovinos. Cada leitura chega por Bluetooth LE com um código de verificação. O aplicativo recalcula esse código, recusa a leitura que não confere e grava as demais num banco local. O rebanho cadastrado no computador vai para o celular num arquivo, e com ele o aplicativo identifica cada animal e faz a contagem do rebanho no curral. Leituras, informações extras e contagens voltam noutro arquivo, que pode ser importado várias vezes sem duplicar dados.
 
 ## 1. Problema
 
@@ -15,12 +15,15 @@ O aplicativo precisa, portanto:
 1. receber o número direto do bastão;
 2. provar que ele chegou como o bastão mandou;
 3. guardar tudo sem depender de internet;
-4. entregar os dados ao Inventário de Brincos, que é onde fica o cadastro definitivo.
+4. dizer, na hora, de que animal é o chip e quem ainda falta contar;
+5. entregar os dados ao Inventário de Brincos, que é onde fica o cadastro definitivo.
 
 ## 2. Visão geral
 
 ```
- chip ──134,2 kHz──▶ bastão ──Bluetooth LE──▶ aplicativo ──arquivo CSV──▶ Inventário de Brincos
+ chip ──134,2 kHz──▶ bastão ──Bluetooth LE──▶ aplicativo ◀──rebanho────── Inventário de Brincos
+                                               │  │  ──leituras e──▶
+                                               │  │    contagens
                                                │  confere
                                                │  o código
                                                ▼
@@ -35,10 +38,15 @@ O aplicativo precisa, portanto:
 | `LineFramer.kt` | Junta os pedaços recebidos em linhas inteiras |
 | `VerificationCode.kt` | Calcula e confere o código de verificação |
 | `TagParser.kt` | Extrai o número do chip da linha |
-| `ReadingStore.kt` | Banco SQLite |
+| `ReadingStore.kt` | Banco SQLite: criação, lotes e leituras |
+| `HerdStore.kt` | Rebanho e contagens, no mesmo banco |
+| `Herd.kt` | Animal, fazenda e leitura do arquivo do rebanho |
+| `Counting.kt` | Regras da contagem |
 | `TransferFile.kt` | Gera o arquivo para o computador |
-| `BastaoApp.kt` | Estado que sobrevive à rotação da tela: conexão, lote, última leitura |
-| `MainActivity.kt` | Tela |
+| `BastaoApp.kt` | Estado que sobrevive à rotação da tela: conexão, modo, lote, última leitura |
+| `ReaderActivity.kt` | O que as duas telas têm em comum: bastão, painel, arquivos |
+| `MainActivity.kt` | Tela Leitura |
+| `CountActivity.kt` | Tela Contagem |
 
 Fora o próprio Android, a única biblioteca é a `androidx.core`, usada para entregar o arquivo a outros aplicativos com segurança.
 
@@ -108,35 +116,78 @@ SQLite, no arquivo `leituras.db`, dentro da área privada do aplicativo.
 | `batch` (lote) | `id`, `name` |
 | `reading` (leitura) | `id`, `batch_id`, `number`, `read_at`, `chip_type`, `raw_line` |
 | `tag_info` (informações extras) | `number`, `visual_number`, `description`, `place`, `note`, `updated_at` |
+| `farm` (fazenda) | `id`, `name` |
+| `animal` | `id`, `chip`, `visual`, `brand`, `name`, `category`, `farm_id`, `lot`, `paddock`, `status` |
+| `counting` (contagem) | `id`, `name`, `farm_id`, `farm_name`, `lot`, `responsible`, `started_at`, `finished_at` |
+| `count_item` (item da contagem) | `id`, `counting_id`, `animal_id`, `chip`, `visual`, `brand`, `label`, `read_at`, `result`, `detail`, `raw_line` |
 
 - Um chip entra **uma vez por lote**, por regra do próprio banco (`UNIQUE(batch_id, number)`).
 - As informações extras pertencem ao chip, e não à leitura: valem em qualquer lote.
 - `raw_line` guarda a linha original com o código, e por isso a conferência pode ser refeita a qualquer momento, inclusive no computador.
 - Uma leitura recusada não entra no banco. As últimas 100 linhas recebidas, boas ou não, ficam na memória até o aplicativo fechar, em **••• → Dados recebidos do bastão**.
+- `farm` e `animal` são uma cópia do computador, trocada inteira a cada recebimento. O celular não altera o cadastro de animais.
+- `count_item` guarda a identificação do animal, e não só o número interno. Assim, um rebanho novo não muda contagens antigas.
 - Apagar um lote ou uma leitura não apaga as informações extras do chip.
 
-## 6. Transferência para o computador
+## 6. Contagem do rebanho
+
+As regras são as mesmas de `inventario/contagem.py`, no programa do computador. **Esperados** são os animais com situação "rebanho" na fazenda e, se escolhido, no lote. O nome do lote não diferencia maiúsculas.
+
+| Resultado | Quando | Cor |
+|---|---|---|
+| `contado` | O animal é esperado ali | Verde |
+| `outro_lote` / `outra_fazenda` | O animal consta em outro lugar; o lugar aparece no painel | Amarelo |
+| `sem_animal` | O chip não está em nenhum animal | Amarelo |
+| `faltando` | Gravado ao finalizar, para cada esperado que não passou | |
+
+- Um animal conta uma vez só. A segunda leitura avisa "Já foi contado".
+- Animal vendido, morto ou desaparecido não é contado, e o painel mostra a situação dele.
+- O animal sem chip é contado pelo brinco numerado ou pela marca de fogo. Se o número existir em mais de um animal, o aplicativo pergunta qual é.
+- Só há uma contagem aberta por vez, e ela continua aberta se o aplicativo fechar. Não é possível receber outro rebanho enquanto ela estiver aberta, porque a lista de quem falta mudaria no meio.
+- Finalizar grava a lista de quem faltou, que não muda mais.
+
+## 7. Troca de dados com o computador
 
 ### Por que um arquivo
 
-O arquivo funciona sem internet, pode ir por Bluetooth, WhatsApp, e-mail ou Drive, serve de cópia de segurança e abre no Excel. Uma conexão direta entre os dois programas exigiria os dois abertos ao mesmo tempo e um protocolo próprio, sem ganho para o uso no curral.
+O arquivo funciona sem internet, pode ir por Bluetooth, WhatsApp, e-mail ou Drive, e serve de cópia de segurança. Uma conexão direta entre os dois programas exigiria os dois abertos ao mesmo tempo e um protocolo próprio, sem ganho para o uso no curral.
 
-### Formato
+### Do computador para o celular
 
-CSV em UTF-8 com BOM, separado por `;`, com uma linha por leitura, na ordem em que foram feitas.
+JSON em UTF-8, gerado em **••• → Levar o rebanho para o celular…**:
 
-| Coluna | Conteúdo |
-|---|---|
-| `chip` | 15 dígitos |
-| `numero_visual`, `descricao`, `local`, `observacao` | Informações extras. A coluna sai do arquivo quando nenhum chip a usa |
-| `lote` | Lote no celular |
-| `lido_em` | Data e hora da leitura, `AAAA-MM-DD HH:MM:SS`, no fuso do celular |
-| `alterado_em` | A mais recente entre a leitura e a edição das informações extras |
-| `tipo_chip` | `FDXB`, `HDX` ou vazio |
-| `codigo` | Código de verificação recebido |
-| `linha_do_bastao` | Linha original; vazia se o número foi digitado |
+```json
+{"formato": "rebanho-para-o-celular", "versao": 1, "gerado_em": "2026-12-22 10:00:00",
+ "fazendas": [{"id": 1, "nome": "Boa Vista"}],
+ "animais": [{"id": 7, "chip": "901025000195597", "visual": "V-AMARELO-0123", "marca_fogo": "", "nome": "",
+              "sexo": "F", "categoria": "Vaca", "raca": "", "fazenda_id": 1, "lote": "A", "pasto": "",
+              "situacao": "rebanho"}]}
+```
 
-Textos que começam com `=`, `+`, `-` ou `@` recebem um apóstrofo, para o Excel não os tratar como fórmula. O programa do computador retira esse apóstrofo.
+Vão os animais de todas as situações, para o aplicativo avisar quando passa um que consta como vendido. Um arquivo de outro formato ou de outra versão é recusado, e o rebanho anterior fica como estava.
+
+### Do celular para o computador
+
+JSON em UTF-8 com todas as leituras e as contagens finalizadas:
+
+```json
+{"formato": "celular-para-o-computador", "versao": 1, "gerado_em": "2026-12-22 18:12:52",
+ "leituras": [{"chip": "901025000195597", "numero_visual": "0123", "lote": "Curral",
+               "lido_em": "2026-12-22 08:00:00", "alterado_em": "2026-12-22 08:03:10", "tipo_chip": "FDXB",
+               "codigo": "BBC5", "linha_do_bastao": "UFDXB    901 025000195597*BBC5"}],
+ "contagens": [{"nome": "Balanço 2026", "fazenda": "Boa Vista", "lote": "A", "responsavel": "Ana",
+                "inicio": "2026-12-22 07:50:00", "fim": "2026-12-22 09:00:00",
+                "itens": [{"animal": 7, "chip": "901025000195597", "visual": "V-AMARELO-0123", "marca_fogo": "",
+                           "lido_em": "2026-12-22 08:00:00", "resultado": "contado", "detalhe": "",
+                           "linha_do_bastao": "UFDXB    901 025000195597*BBC5"}]}]}
+```
+
+- Nas leituras, um campo sem dado não aparece. `descricao`, `local` e `observacao` completam as informações extras.
+- As datas estão no fuso do celular. `alterado_em` é a mais recente entre a leitura e a edição das informações extras.
+- `linha_do_bastao` fica vazia quando o número foi digitado ou o animal foi contado na mão.
+- O arquivo é compartilhado com o tipo `text/plain`, porque o Bluetooth do Android só aceita uma lista fixa de tipos, que não inclui JSON nem CSV.
+
+**••• → Enviar planilha** gera um CSV para o Excel, só com as leituras: separado por `;`, com BOM e com um apóstrofo antes de textos que começam com `=`, `+`, `-` ou `@`, para não virarem fórmula. Para o computador, use **Enviar ao computador**.
 
 ### Regras da importação
 
@@ -147,14 +198,12 @@ Ficam em `inventario/armazenamento/celular.py`, no repositório do Inventário d
 - um campo vazio no celular nunca apaga o que está no computador;
 - com valores diferentes dos dois lados, vale o mais recente;
 - cada lote vira uma sessão "Celular: nome do lote", com as datas das leituras;
-- importar de novo não duplica: uma leitura é reconhecida pelo chip, pela data e pela linha original;
+- cada contagem aparece em "Contagens anteriores", com os resultados do dia, e entra no histórico dos animais;
+- o animal é achado pelo brinco ou pela marca de fogo. O número interno só desempata uma marca repetida;
+- importar de novo não duplica leituras nem contagens;
 - é tudo ou nada: um erro no meio não deixa a importação pela metade.
 
-### Versões anteriores do programa do computador
-
-Uma versão sem suporte ao celular também abre o arquivo, com três diferenças: importa só o cadastro, sem as leituras; um campo vazio **apaga** o que já estava preenchido no computador; e o apóstrofo contra fórmulas fica no texto. Use a versão com suporte ao celular.
-
-## 7. Segurança e privacidade
+## 8. Segurança e privacidade
 
 - O aplicativo não tem permissão de internet. Os dados só saem do celular quando alguém os envia.
 - O arquivo é entregue apenas ao aplicativo escolhido na lista de compartilhar.
@@ -162,21 +211,23 @@ Uma versão sem suporte ao celular também abre o arquivo, com três diferenças
 - O Android pode incluir o banco no backup da conta Google do aparelho, se esse backup estiver ligado.
 - A permissão de localização só é pedida até o Android 11, onde o sistema a exige para procurar aparelhos Bluetooth LE. O aplicativo não usa a localização.
 
-## 8. Testes
+## 9. Testes
 
-Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número e o arquivo de transferência.
+Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras da contagem, o arquivo do rebanho e o arquivo de transferência.
 
-Antes da versão 0.3 também foram simulados, fora do repositório:
+Também foram simulados, fora do repositório:
 
 - conexão, queda, reconexão e espera esgotada com um bastão Bluetooth LE simulado, no Android 11 e no 15;
 - leitura, repetição, recusa, ficha, número digitado e modo teclado, no Android 7 e no 15;
 - atualização do banco da versão 0.2;
-- o caminho completo: arquivo gerado pelo aplicativo e importado duas vezes pelo programa do computador.
+- a contagem inteira, no Android 15: animal de fora, repetido, sem cadastro, contado na mão e tirado da lista;
+- a ida e volta: rebanho gerado pelo programa do computador, contagem no aplicativo e importação, duas vezes, no programa.
 
-## 9. Limites conhecidos
+## 10. Limites conhecidos
 
 - **Nada foi testado ainda com o bastão real ligado ao celular.** O formato vem dos registros feitos no computador.
 - A fórmula do código foi confirmada com três brincos.
-- A transferência vai só do celular para o computador.
+- O envio por Bluetooth ainda não foi testado num aparelho real.
+- O cadastro de animais só é alterado no computador. Um animal sem chip, brinco e marca de fogo não é reconhecido na volta: ele entra no aviso de linhas ignoradas.
 - O aplicativo não busca as leituras guardadas na memória do bastão.
 - O APK usa uma chave de teste e não serve para a Play Store.

@@ -34,6 +34,22 @@
     </LinearLayout>
 
     <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/mode_reading"
+            style="@style/ModeTab"
+            android:text="@string/mode_reading" />
+
+        <Button
+            android:id="@+id/mode_counting"
+            style="@style/ModeTab"
+            android:text="@string/mode_counting" />
+    </LinearLayout>
+
+    <LinearLayout
         android:id="@+id/panel"
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -63,16 +79,34 @@
             android:textSize="20sp" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/count"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="16dp"
-        android:paddingBottom="8dp"
-        android:textColor="?android:attr/textColorPrimary"
-        android:textSize="20sp"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="8dp">
+
+        <TextView
+            android:id="@+id/count"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/missing"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="56dp"
+            android:textAllCaps="false"
+            android:textColor="@color/accent"
+            android:textSize="17sp"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <ListView
         android:id="@+id/list"
@@ -89,22 +123,20 @@
         android:padding="8dp">
 
         <Button
-            android:id="@+id/batches"
+            android:id="@+id/side_action"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="56dp"
-            android:text="@string/batches"
             android:textAllCaps="false"
             android:textColor="@color/accent"
             android:textSize="17sp" />
 
         <Button
-            android:id="@+id/transfer"
+            android:id="@+id/main_action"
             android:layout_width="0dp"
             android:layout_height="60dp"
             android:layout_weight="1"
             android:backgroundTint="@color/accent"
-            android:text="@string/transfer"
             android:textAllCaps="false"
             android:textColor="@color/on_accent"
             android:textSize="17sp" />

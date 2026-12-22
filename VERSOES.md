@@ -2,6 +2,14 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.4 (22/12/2026)
+
+- **Contagem do rebanho** no curral, por fazenda ou lote, com as regras do programa do computador: quem passou, quem falta e quem é de outro lugar.
+- **Rebanho no celular:** recebe do computador as fazendas e os animais. Cada chip lido mostra brinco, categoria, fazenda e lote.
+- **Procurar animal** por brinco, marca de fogo ou chip.
+- **Enviar ao computador** passa a levar também as contagens, num arquivo JSON. A planilha ficou em **•••**.
+- **Correção:** na 0.3, o tipo do arquivo impedia o Bluetooth de aparecer na lista de envio.
+
 ## 0.3 (22/12/2026)
 
 - **Conferência do código de verificação** de cada leitura. Se o código não confere, a leitura é recusada e nada é gravado.
