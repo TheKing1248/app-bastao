@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bastão</string>
+    <string name="first_batch">Lote 1</string>
+    <string name="connect">Conectar</string>
+    <string name="disconnect">Desconectar</string>
+    <string name="status_disconnected">Bastão desconectado</string>
+    <string name="status_connecting">Procurando %1$s…</string>
+    <string name="status_connected">Conectado: %1$s</string>
+    <string name="waiting">Aguardando leitura</string>
+    <string name="waiting_hint">Conecte o bastão e leia um chip</string>
+    <string name="scan_added">Gravado no lote</string>
+    <string name="scan_duplicate">Este chip já está no lote</string>
+    <string name="scan_unrecognized">O bastão mandou algo que não é um número de chip. Veja em “Dados”.</string>
+    <string name="unknown_tag">Não reconhecido</string>
+    <string name="input_hint">Digitar número do chip</string>
+    <string name="add">Incluir</string>
+    <plurals name="batch_count">
+        <item quantity="one">%1$s: %2$d animal</item>
+        <item quantity="many">%1$s: %2$d animais</item>
+        <item quantity="other">%1$s: %2$d animais</item>
+    </plurals>
+    <string name="empty">Nenhum chip lido neste lote</string>
+    <string name="batches">Lotes</string>
+    <string name="new_batch">Novo lote</string>
+    <string name="create">Criar</string>
+    <string name="delete_batch">Apagar atual</string>
+    <string name="delete_batch_confirm">Apagar o lote “%1$s” e as %2$d leituras dele?</string>
+    <string name="delete_reading">Apagar a leitura %1$s?</string>
+    <string name="delete">Apagar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="close">Fechar</string>
+    <string name="share">Compartilhar</string>
+    <string name="share_short">Enviar</string>
+    <string name="save">Planilha</string>
+    <string name="saved">Planilha salva</string>
+    <string name="save_failed">Não foi possível salvar a planilha</string>
+    <string name="nothing_to_export">Este lote ainda não tem leituras</string>
+    <string name="raw">Dados</string>
+    <string name="raw_title">Dados recebidos do bastão</string>
+    <string name="no_raw">Nada recebido ainda.</string>
+    <string name="bluetooth_settings">Parear outro</string>
+    <string name="no_bluetooth">Este aparelho não tem Bluetooth</string>
+    <string name="permission_needed">Sem a permissão de Bluetooth o app não consegue falar com o bastão</string>
+    <string name="searching">Ligue o bastão e toque nele na lista</string>
+    <string name="likely_reader">%1$s (bastão)</string>
+    <string name="unsupported_reader">Este aparelho não envia leituras. Escolha outro na lista.</string>
+</resources>

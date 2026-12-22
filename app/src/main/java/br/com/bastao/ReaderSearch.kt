@@ -1,0 +1,73 @@
+package br.com.bastao
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult as BleResult
+import android.bluetooth.le.ScanSettings
+import android.os.ParcelUuid
+
+data class FoundReader(
+    val device: BluetoothDevice,
+    val name: String,
+    val ble: Boolean,
+    val likelyReader: Boolean,
+)
+
+/** Junta os aparelhos já pareados (Bluetooth clássico) com os Bluetooth LE por perto. */
+@SuppressLint("MissingPermission") // a tela pede as permissões antes de procurar
+class ReaderSearch(
+    private val adapter: BluetoothAdapter,
+    private val onChange: (List<FoundReader>) -> Unit,
+) {
+    private val found = LinkedHashMap<String, FoundReader>()
+
+    private val callback = object : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: BleResult) {
+            val services = result.scanRecord?.serviceUuids.orEmpty()
+            val hasService = ParcelUuid(BleConnection.SERVICE) in services
+            val name = result.scanRecord?.deviceName ?: result.device.name
+            if (name == null && !hasService) return
+            add(FoundReader(result.device, name ?: result.device.address, true, hasService || looksLikeReader(name)))
+        }
+    }
+
+    fun start() {
+        for (d in adapter.bondedDevices) {
+            val name = d.name ?: d.address
+            found[d.address] =
+                FoundReader(d, name, d.type == BluetoothDevice.DEVICE_TYPE_LE, looksLikeReader(name))
+        }
+        publish()
+        val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        adapter.bluetoothLeScanner?.startScan(null, settings, callback)
+    }
+
+    fun stop() {
+        // Com o Bluetooth desligado no meio da busca, o Android lança IllegalStateException.
+        try {
+            adapter.bluetoothLeScanner?.stopScan(callback)
+        } catch (_: IllegalStateException) {
+        }
+    }
+
+    private fun add(reader: FoundReader) {
+        val known = found[reader.device.address]
+        if (known == reader || known?.ble == false) return
+        found[reader.device.address] = reader
+        publish()
+    }
+
+    private fun publish() = onChange(found.values.sortedByDescending { it.likelyReader })
+
+    companion object {
+        private val NAMES = listOf(
+            "rfid", "uart", "eid", "fdx", "hdx", "reader", "stick", "allflex", "rs420", "awr",
+            "tru-test", "xrs", "srs", "gallagher", "agrident", "datamars"
+        )
+
+        fun looksLikeReader(name: String?): Boolean =
+            name != null && NAMES.any { name.contains(it, ignoreCase = true) }
+    }
+}
