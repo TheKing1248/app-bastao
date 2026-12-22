@@ -49,13 +49,28 @@ class BleConnection(
     /** Acerta a hora agora; o resultado chega em onClock. Devolve false se este bastão não tem o comando. */
     fun setClock(): Boolean = link?.setClock() ?: false
 
+    /** Este bastão conhece os comandos e está conectado. */
+    val hasCommands: Boolean get() = link?.hasCommands ?: false
+
+    /** Quantas leituras o bastão tem guardadas; nulo se ele não respondeu. */
+    fun countStored(onCount: (Long?) -> Unit) = link?.countStored(onCount) ?: onCount(null)
+
+    /**
+     * Apaga as leituras guardadas no bastão, o que não dá para desfazer. Só depois de a pessoa confirmar
+     * que quer apagar [expected] leituras: se já não são essas, nada é apagado. Não repete o comando.
+     */
+    fun eraseStored(expected: Long, onResult: (EraseResult) -> Unit) =
+        link?.eraseStored(expected, onResult) ?: onResult(EraseResult.NotSent)
+
+    private class Request(val command: ReaderCommand, val onAnswer: (ByteArray?) -> Unit)
+
     private inner class Link(private val device: BluetoothDevice, private val name: String) : BluetoothGattCallback() {
         private var cancelled = false
         private var gatt: BluetoothGatt? = null
         private val framer = LineFramer()
         private val splitter = ResponseSplitter()
-        private val commands = ArrayDeque<ReaderCommand>()
-        private var waiting: ReaderCommand? = null
+        private val commands = ArrayDeque<Request>()
+        private var waiting: Request? = null
         private var written = false
         private var sentAt = Calendar.getInstance()
         private var response: ByteArray? = null
@@ -65,15 +80,15 @@ class BleConnection(
         private val open = Runnable { open() }
         private val timeout = Runnable { retry() }
         private val noAnswer = Runnable { finishCommand(null) }
-        private val askBattery = Runnable { send(ReaderCommand.BATTERY) }
+        private val batteryTimer = Runnable { askBattery() }
+        private var ready = false
+        val hasCommands get() = ready && name == RFID_UART
 
         fun open() {
             onState(ConnectionState.CONNECTING)
             framer.reset()
             splitter.reset()
             pending.clear()
-            commands.clear()
-            waiting = null
             main.postDelayed(timeout, SETUP_TIMEOUT_MS)
             gatt = device.connectGatt(context, false, this, BluetoothDevice.TRANSPORT_LE)
         }
@@ -88,10 +103,16 @@ class BleConnection(
             main.removeCallbacks(timeout)
             main.removeCallbacks(flush)
             main.removeCallbacks(noAnswer)
-            main.removeCallbacks(askBattery)
+            main.removeCallbacks(batteryTimer)
             gatt?.disconnect()
             gatt?.close()
             gatt = null
+            ready = false
+            // Um pedido não passa para a próxima conexão.
+            val unanswered = listOfNotNull(waiting) + commands
+            waiting = null
+            commands.clear()
+            unanswered.forEach { it.onAnswer(null) }
         }
 
         private fun retry() {
@@ -140,11 +161,12 @@ class BleConnection(
                 val c = pending.removeFirstOrNull()
                 if (c == null) {
                     main.removeCallbacks(timeout)
+                    ready = true
                     onState(ConnectionState.CONNECTED)
                     // Outros bastões não conhecem estes comandos.
                     if (name == RFID_UART) {
-                        send(ReaderCommand.SET_CLOCK)
-                        send(ReaderCommand.BATTERY)
+                        setClock()
+                        askBattery()
                     }
                     return
                 }
@@ -169,24 +191,56 @@ class BleConnection(
         // --- comandos: um por vez, porque a resposta não diz a qual deles pertence
 
         fun setClock(): Boolean {
-            if (name == RFID_UART) send(ReaderCommand.SET_CLOCK)
-            return name == RFID_UART
+            if (!hasCommands) return false
+            send(ReaderCommand.SET_CLOCK) { data -> onClock(sentAt.takeIf { data != null }) }
+            return true
         }
 
-        private fun send(command: ReaderCommand) {
-            commands.addLast(command)
+        private fun askBattery() {
+            send(ReaderCommand.BATTERY) { data ->
+                data?.let { onBattery(it[1].toInt().coerceIn(0, 100)) }
+                if (ready) main.postDelayed(batteryTimer, BATTERY_INTERVAL_MS)
+            }
+        }
+
+        fun countStored(onCount: (Long?) -> Unit) {
+            if (!hasCommands) return onCount(null)
+            send(ReaderCommand.COUNT_STORED) { data -> onCount(data?.let(ReaderCommand::storedCount)) }
+        }
+
+        fun eraseStored(expected: Long, onResult: (EraseResult) -> Unit) = countStored { before ->
+            when (before) {
+                null -> onResult(EraseResult.NotSent)
+                expected -> send(ReaderCommand.ERASE_STORED) { answer ->
+                    if (answer == null) onResult(EraseResult.Unconfirmed)
+                    else countStored { after ->
+                        onResult(
+                            when (after) {
+                                null -> EraseResult.Unconfirmed
+                                0L -> EraseResult.Erased
+                                else -> EraseResult.Remaining(after)
+                            }
+                        )
+                    }
+                }
+                else -> onResult(EraseResult.Changed(before))
+            }
+        }
+
+        private fun send(command: ReaderCommand, onAnswer: (ByteArray?) -> Unit) {
+            commands.addLast(Request(command, onAnswer))
             sendNext()
         }
 
         private fun sendNext() {
             if (waiting != null) return
-            val command = commands.removeFirstOrNull() ?: return
-            waiting = command
+            val request = commands.removeFirstOrNull() ?: return
+            waiting = request
             written = false
             response = null
-            main.postDelayed(noAnswer, ANSWER_TIMEOUT_MS)
+            main.postDelayed(noAnswer, request.command.timeoutMs)
             sentAt = Calendar.getInstance()
-            if (!write(command.request(sentAt))) finishCommand(null)
+            if (!write(request.command.request(sentAt))) finishCommand(null)
         }
 
         @Suppress("DEPRECATION")
@@ -217,7 +271,7 @@ class BleConnection(
         }
 
         private fun answered(data: ByteArray) {
-            if (waiting?.accepts(data) != true) return
+            if (waiting?.command?.accepts(data) != true) return
             response = data
             finishIfAnswered()
         }
@@ -228,16 +282,10 @@ class BleConnection(
         }
 
         private fun finishCommand(data: ByteArray?) {
-            val command = waiting ?: return
+            val request = waiting ?: return
             main.removeCallbacks(noAnswer)
             waiting = null
-            when (command) {
-                ReaderCommand.SET_CLOCK -> onClock(sentAt.takeIf { data != null })
-                ReaderCommand.BATTERY -> {
-                    data?.let { onBattery(it[1].toInt().coerceIn(0, 100)) }
-                    main.postDelayed(askBattery, BATTERY_INTERVAL_MS)
-                }
-            }
+            request.onAnswer(data)
             sendNext()
         }
 
@@ -267,7 +315,6 @@ class BleConnection(
         val DATA: UUID = UUID.fromString("0000ffe1-0000-1000-8000-00805f9b34fb")
         val CLIENT_CONFIG: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         private const val RFID_UART = "RFID_UART"
-        private const val ANSWER_TIMEOUT_MS = 2000L
         private const val BATTERY_INTERVAL_MS = 5 * 60_000L
         private const val RETRY_MS = 2000L
         private const val FLUSH_MS = 400L

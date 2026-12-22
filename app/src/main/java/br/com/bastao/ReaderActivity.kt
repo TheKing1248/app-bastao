@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -30,6 +31,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ListView
 import android.widget.PopupMenu
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
@@ -43,7 +45,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** O que as telas de Leitura e de Contagem têm em comum: bastão, painel, teclado e troca de arquivos. */
+/** O que as tarefas têm em comum: bastão, painel, teclado e troca de arquivos. */
 abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     protected val app get() = application as BastaoApp
@@ -60,12 +62,15 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     private lateinit var phrase: TextView
     private lateinit var prefix: TextView
     private lateinit var lastTag: TextView
-    private var tone = Tone.READING
+    private var tone = Tone.ENTRY
     private var shown: Scan? = null
     private lateinit var lastInfo: TextView
     private lateinit var count: TextView
     private lateinit var countLabel: TextView
     protected lateinit var sideAction: Button
+        private set
+    /** O segundo botão do rodapé; escondido quando a tarefa não precisa dele. */
+    protected lateinit var optionAction: Button
         private set
     protected lateinit var mainAction: Button
         private set
@@ -90,6 +95,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         count = findViewById(R.id.count)
         countLabel = findViewById(R.id.count_label)
         sideAction = findViewById(R.id.side_action)
+        optionAction = findViewById(R.id.option_action)
         mainAction = findViewById(R.id.main_action)
         findViewById<ListView>(R.id.list).adapter = cards
 
@@ -110,8 +116,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
                 ConnectionState.CONNECTED -> showReaderMenu()
             }
         }
-        bindTab(R.id.mode_reading, Mode.READING, MainActivity::class.java)
-        bindTab(R.id.mode_counting, Mode.COUNTING, CountActivity::class.java)
+        for ((id, target) in TABS) findViewById<View>(id).setOnClickListener { if (target != mode) open(target) }
         findViewById<View>(R.id.more).setOnClickListener { anchor ->
             PopupMenu(this, anchor).apply { fillMenu(menu); show() }
         }
@@ -120,30 +125,34 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     private fun showReaderMenu() {
         PopupMenu(this, connectButton).apply {
             menu.item(R.string.set_clock, ::setClock)
+            if (app.readerHasCommands) menu.item(R.string.erase_reader, ::eraseReader)
             menu.item(R.string.disconnect, app::disconnect)
             show()
         }
     }
 
-    private fun bindTab(id: Int, target: Mode, screen: Class<out Activity>) {
-        findViewById<View>(id).apply {
-            isSelected = target == mode
-            setOnClickListener {
-                if (target == mode) return@setOnClickListener
-                startActivity(
-                    Intent(this@ReaderActivity, screen)
-                        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                )
-            }
-        }
+    private fun open(target: Mode) {
+        if (target != Mode.COUNTING) app.stockMode = target
+        val screen = if (target == Mode.COUNTING) CountActivity::class.java else MainActivity::class.java
+        if (screen == javaClass) return modeChanged()
+        startActivity(
+            Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        )
+    }
+
+    protected fun modeChanged() {
+        app.mode = mode
+        refresh()
+        onConnectionChanged()
+        // Na tela estreita, a tarefa aberta pode estar fora da vista.
+        val tab = findViewById<View>(TABS.first { it.second == mode }.first)
+        tab.post { tab.requestRectangleOnScreen(Rect(0, 0, tab.width, tab.height)) }
     }
 
     override fun onStart() {
         super.onStart()
-        app.mode = mode
         app.listener = this
-        refresh()
-        onConnectionChanged()
+        modeChanged()
     }
 
     override fun onStop() {
@@ -184,8 +193,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     override fun onScan(scan: Scan) {
         refresh()
-        val good = scan.result == ScanResult.ADDED || scan.result == ScanResult.COUNTED
-        vibrate(if (good) longArrayOf(0, 80) else longArrayOf(0, 200, 120, 200))
+        vibrate(if (scan.result.good) longArrayOf(0, 80) else longArrayOf(0, 200, 120, 200))
     }
 
     /** O número grande no canto: quantos já foram. */
@@ -194,26 +202,16 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         countLabel.text = label
     }
 
-    /** A tela inteira muda de cor, para dar para ver de longe. Cores e frases são as do programa do computador. */
-    protected fun showPanel(idle: Int) {
+    /**
+     * A tela inteira muda de cor, para dar para ver de longe. Antes da primeira leitura, [task] diz numa linha
+     * o que a tarefa faz e [idle] é o que fazer agora.
+     */
+    protected fun showPanel(task: String, idle: Int) {
         val scan = app.lastScan
         app.notice?.let { return showNotice(it) }
-        val (scanTone, message) = when (scan?.result) {
-            null -> idleTone to null
-            ScanResult.ADDED -> Tone.OK to R.string.scan_added
-            ScanResult.DUPLICATE -> Tone.REPEATED to R.string.scan_duplicate
-            ScanResult.CORRUPTED -> Tone.ERROR to R.string.scan_corrupted
-            ScanResult.UNRECOGNIZED -> Tone.ERROR to R.string.scan_unrecognized
-            ScanResult.COUNTED -> Tone.OK to R.string.scan_counted
-            ScanResult.OTHER_LOT -> Tone.REPEATED to R.string.scan_other_lot
-            ScanResult.OTHER_FARM -> Tone.REPEATED to R.string.scan_other_farm
-            ScanResult.NO_ANIMAL -> Tone.ERROR to R.string.scan_no_animal
-            ScanResult.ALREADY_COUNTED -> Tone.REPEATED to R.string.scan_already_counted
-            ScanResult.NOT_IN_HERD -> Tone.ERROR to R.string.scan_not_in_herd
-            ScanResult.NO_COUNTING -> Tone.ERROR to R.string.scan_no_counting
-        }
+        val scanTone = scan?.result?.tone ?: idleTone
         paint(scanTone)
-        phrase.text = message?.let(::getString).orEmpty()
+        phrase.text = scan?.let { getString(it.result.phrase) } ?: task
         showIcon(scanTone)
         val label = scan?.label
         prefix.text = label?.prefix.orEmpty()
@@ -242,7 +240,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     private fun showIcon(tone: Tone) {
         val icon = when (tone) {
             idleTone -> 0
-            Tone.OK -> R.drawable.ic_ok
+            Tone.OK, Tone.REMOVED -> R.drawable.ic_ok
             else -> R.drawable.ic_attention
         }
         phrase.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
@@ -257,8 +255,11 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         for (view in listOf(lastInfo, countLabel)) view.setTextColor(tone.soft)
         prefix.setTextColor(tone.faint)
         cards.paint(tone)
-        for (id in intArrayOf(R.id.mode_reading, R.id.mode_counting)) {
-            findViewById<Button>(id).apply { paintPill(this, isSelected, tone.text, tone.background) }
+        for ((id, target) in TABS) {
+            findViewById<Button>(id).apply {
+                isSelected = target == mode
+                paintPill(this, isSelected, tone.text, tone.background)
+            }
         }
         findViewById<Button>(R.id.more).let { paintPill(it, false, tone.text, tone.background) }
         paintConnect()
@@ -293,6 +294,31 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     protected fun newField() = EditText(this).apply { setSingleLine() }
+
+    protected fun options(labels: List<String>) =
+        ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+
+    /** Pede um brinco: 15 dígitos são um chip; qualquer outro número é um brinco numerado, na cor escolhida. */
+    protected fun askTag(action: Int, onKey: (String) -> Unit) {
+        val view = layoutInflater.inflate(R.layout.dialog_type, null)
+        val number = view.findViewById<EditText>(R.id.tag_number)
+        val color = view.findViewById<Spinner>(R.id.tag_color)
+        color.adapter = options(NumberedTag.COLORS)
+        color.setSelection(NumberedTag.COLORS.indexOf(app.tagColor).coerceAtLeast(0))
+        AlertDialog.Builder(this)
+            .setTitle(R.string.type_number)
+            .setView(view)
+            .setPositiveButton(action) { _, _ ->
+                val chip = TagParser.parse(number.value())?.number
+                val key = chip ?: NumberedTag.key(NumberedTag.COLORS[color.selectedItemPosition], number.value())
+                if (chip == null) app.tagColor = NumberedTag.COLORS[color.selectedItemPosition]
+                if (key == null) toast(R.string.invalid_number) else onKey(key)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
 
     /** Pede um brinco, marca de fogo ou chip. */
     protected fun askAnimal(title: Int, action: Int, onText: (String) -> Unit) {
@@ -375,6 +401,47 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         if (!app.setClock()) toast(R.string.clock_unavailable)
     }
 
+    // --- leituras guardadas no bastão
+
+    /** Conta o que há na memória do bastão e pergunta antes de apagar. As mesmas etapas do programa do computador. */
+    protected fun eraseReader() {
+        if (!app.readerHasCommands) return toast(R.string.erase_unavailable)
+        app.countStored { count ->
+            when {
+                app.listener !== this -> Unit // a pessoa já saiu desta tela
+                count == null -> toast(R.string.erase_no_answer)
+                count == 0L -> toast(R.string.erase_empty)
+                else -> confirmErase(count)
+            }
+        }
+    }
+
+    private fun confirmErase(count: Long) {
+        val quantity = count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        AlertDialog.Builder(this)
+            .setTitle(resources.getQuantityString(R.plurals.erase_title, quantity, quantity))
+            .setMessage(R.string.erase_warning)
+            .setPositiveButton(resources.getQuantityString(R.plurals.erase_confirm, quantity, quantity)) { _, _ ->
+                app.eraseStored(count, ::eraseDone)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+            .getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Tone.ERROR.background)
+    }
+
+    private fun eraseDone(result: EraseResult) {
+        when (result) {
+            EraseResult.Erased -> toast(R.string.erase_done)
+            EraseResult.NotSent -> toast(R.string.erase_no_answer)
+            EraseResult.Unconfirmed -> toast(R.string.erase_unconfirmed)
+            is EraseResult.Remaining -> toast(getString(R.string.erase_remaining, result.count))
+            is EraseResult.Changed -> when {
+                result.count == 0L -> toast(R.string.erase_empty)
+                app.listener === this -> confirmErase(result.count)
+            }
+        }
+    }
+
     private val bluetoothPermissions = if (Build.VERSION.SDK_INT >= 31) {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     } else {
@@ -433,7 +500,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     // --- arquivos
 
-    protected fun chooseHerdFile() {
+    protected fun chooseComputerFile() {
         // Qualquer tipo: cada aplicativo dá um tipo diferente a um arquivo .json.
         val open = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
         try {
@@ -445,11 +512,11 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     /** A resposta toma a tela, como na página Celular do programa do computador. */
-    protected fun receiveHerd(uri: Uri) {
+    protected fun receiveFile(uri: Uri) {
         if (app.herd.openCounting() != null) return toast(R.string.receive_open_count)
-        val herd = try {
+        val file = try {
             val stream = contentResolver.openInputStream(uri) ?: throw IOException("sem acesso")
-            HerdFile.parse(stream.use { it.readBytes() }.decodeToString())
+            ComputerFile.parse(stream.use { it.readBytes() }.decodeToString())
         } catch (_: IOException) {
             return refuse(R.string.receive_unreadable)
         } catch (_: SecurityException) {
@@ -462,10 +529,13 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
                 FileProblem.CORRUPTED -> refuse(R.string.receive_corrupted, R.string.corrupted)
             }
         }
-        app.herd.replaceHerd(herd)
-        val total = herd.animals.count { it.status == Animal.IN_HERD }
+        app.receive(file)
+        val total = file.herd.animals.count { it.status == Animal.IN_HERD }
         val animals = resources.getQuantityString(R.plurals.animals, total, total)
-        app.show(Notice(Tone.OK, getString(R.string.file_checked), animals))
+        val inStock = file.tags.count { it.status == TagStatus.IN_STOCK }
+        val tags = resources.getQuantityString(R.plurals.tags_in_stock, inStock, inStock)
+        val (title, rest) = if (total > 0) animals to tags else tags to animals
+        app.show(Notice(Tone.OK, getString(R.string.file_checked), title, getString(R.string.and_more, rest)))
         refresh()
     }
 
@@ -474,27 +544,55 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         refresh()
     }
 
-    /** Tudo o que há no celular; o computador ignora o que já recebeu antes. Nulo se não há nada. */
+    /** O que o computador ainda não confirmou que recebeu. Nulo se não há nada. */
     private fun fileForComputer(): String? {
-        val rows = app.store.exportRows(null)
-        val countings = app.herd.finishedCountings().reversed().map { it to app.herd.items(it.id) }
-        if (rows.isEmpty() && countings.isEmpty()) return null
-        return TransferFile.forComputer(rows, countings, System.currentTimeMillis())
+        val sessions = app.stock.sessionsToSend()
+        val edits = app.stock.edits()
+        val countings = app.herd.countingsToSend()
+        if (sessions.isEmpty() && edits.isEmpty() && countings.isEmpty()) return null
+        app.stock.markSent(sessions)
+        return TransferFile.forComputer(
+            sessions.map { it to app.stock.readings(it.id) }, edits, countings.map { it to app.herd.items(it.id) },
+            System.currentTimeMillis()
+        )
+    }
+
+    /** Só sessão finalizada vai para o computador: pergunta antes de fechar a que está em andamento. */
+    private fun withSessionsFinished(then: () -> Unit) {
+        val open = app.stock.openSessions()
+        if (open.isEmpty()) return then()
+        val names = open.reversed().joinToString(" e ") { getString(it.mode.title) }
+        confirm(getString(R.string.finish_and_send, names), R.string.finish_and_send_yes) {
+            open.forEach { app.stock.finish(it, System.currentTimeMillis()) }
+            app.clearLastScan()
+            refresh()
+            then()
+        }
+    }
+
+    protected fun confirm(question: String, action: Int, onYes: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setMessage(question)
+            .setPositiveButton(action) { _, _ -> onYes() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun fileName(extension: String) =
         SimpleDateFormat("'bastao-'yyyy-MM-dd-HHmm", Locale.US).format(Date()) + extension
 
-    protected fun sendToComputer() {
-        val text = fileForComputer() ?: return toast(R.string.nothing_to_export)
+    protected fun sendToComputer() = withSessionsFinished {
+        val text = fileForComputer() ?: return@withSessionsFinished toast(R.string.nothing_to_export)
         // text/plain, e não application/json: o Bluetooth do Android só aceita alguns tipos de arquivo.
         shareFile(fileName(".json"), "text/plain", text)
+        refresh()
     }
 
     protected fun sendSpreadsheet() {
-        val rows = app.store.exportRows(null)
-        if (rows.isEmpty()) return toast(R.string.nothing_to_export)
-        shareFile(fileName(".csv"), "text/plain", TransferFile.spreadsheet(rows))
+        val sessions = Mode.entries.filter { it.hasSessions }.flatMap(app.stock::finishedSessions) + app.stock.openSessions()
+        if (sessions.isEmpty()) return toast(R.string.nothing_to_export)
+        val rows = sessions.sortedBy { it.startedAt }.map { it to app.stock.readings(it.id) }
+        shareFile(fileName(".csv"), "text/plain", TransferFile.spreadsheet(rows, app.stock::info))
     }
 
     /** Abre a lista do Android: Bluetooth, WhatsApp, e-mail, Drive... */
@@ -514,8 +612,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         startActivity(Intent.createChooser(send, getString(R.string.transfer)))
     }
 
-    protected fun saveFile() {
-        if (fileForComputer() == null) return toast(R.string.nothing_to_export)
+    protected fun saveFile() = withSessionsFinished {
         val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/json")
@@ -531,8 +628,9 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     private fun writeTo(uri: Uri) {
         try {
             val out = contentResolver.openOutputStream(uri, "wt") ?: throw IOException("sem acesso")
-            out.use { it.write(fileForComputer().orEmpty().toByteArray()) }
-            toast(R.string.saved)
+            val text = fileForComputer()
+            out.use { it.write(text.orEmpty().toByteArray()) }
+            toast(if (text == null) R.string.nothing_to_export else R.string.saved)
         } catch (_: IOException) {
             toast(R.string.save_failed)
         }
@@ -544,7 +642,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         when (requestCode) {
             REQUEST_ENABLE -> chooseReader()
             REQUEST_SAVE -> data?.data?.let(::writeTo)
-            REQUEST_RECEIVE -> data?.data?.let(::receiveHerd)
+            REQUEST_RECEIVE -> data?.data?.let(::receiveFile)
         }
     }
 
@@ -563,9 +661,24 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         dialog.show()
     }
 
+    /** O nome da tarefa, como na aba. */
+    protected val Mode.title: Int
+        get() = when (this) {
+            Mode.ENTRY -> R.string.mode_entry
+            Mode.EXIT -> R.string.mode_exit
+            Mode.CHECK -> R.string.mode_check
+            Mode.TAGS -> R.string.mode_tags
+            Mode.COUNTING -> R.string.mode_counting
+        }
+
+    protected fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     protected fun toast(message: Int) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
     private companion object {
+        val TABS = listOf(
+            R.id.mode_entry to Mode.ENTRY, R.id.mode_exit to Mode.EXIT, R.id.mode_check to Mode.CHECK,
+            R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING
+        )
         const val REQUEST_BLUETOOTH = 1
         const val REQUEST_SAVE = 2
         const val REQUEST_ENABLE = 3

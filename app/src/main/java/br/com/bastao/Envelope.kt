@@ -17,7 +17,7 @@ class RejectedFile(val problem: FileProblem) : Exception(problem.name)
  * e atualize os dois programas juntos.
  */
 object Envelope {
-    const val VERSION = 2
+    const val VERSION = 3
 
     fun wrap(format: String, content: JSONObject): String {
         val text = content.toString()
@@ -38,7 +38,7 @@ object Envelope {
         }
         if (envelope.optString("formato") != format) throw RejectedFile(FileProblem.NOT_OURS)
         val version = envelope.optInt("versao")
-        if (version == 1) throw RejectedFile(FileProblem.OLD_PROGRAM)
+        if (version in 1 until VERSION) throw RejectedFile(FileProblem.OLD_PROGRAM)
         if (version != VERSION) throw RejectedFile(FileProblem.NEWER_PROGRAM)
         val text = envelope.optString("conteudo")
         if (checksum(format, version, text) != envelope.optString("sha256")) throw RejectedFile(FileProblem.CORRUPTED)

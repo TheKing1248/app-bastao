@@ -8,12 +8,15 @@ import java.util.Calendar
  *
  * Pedido: 0A FF TAMANHO COMANDO [dados] CONFERÊNCIA. Resposta: 0B 00 TAMANHO [dados] CONFERÊNCIA.
  *
- * Só entram aqui comandos que não mexem nas leituras guardadas nem na configuração. Nunca inclua
- * o 0x42, que apaga a memória do bastão, nem o 0x23, que grava campos ainda desconhecidos.
+ * O 0x42 apaga a memória do bastão: só sai por [BleConnection.eraseStored], depois de a pessoa confirmar.
+ * Nunca inclua o 0x23, que grava campos ainda desconhecidos.
  */
-enum class ReaderCommand(private val code: Int, private val responseSize: Int) {
+enum class ReaderCommand(private val code: Int, private val responseSize: Int?, val timeoutMs: Long = 2000) {
     SET_CLOCK(0x20, 1),
-    BATTERY(0x25, 2);
+    BATTERY(0x25, 2),
+    COUNT_STORED(0x40, 5),
+    /** A resposta deste nunca foi vista: qualquer uma serve, e quem diz se apagou é a contagem seguinte. */
+    ERASE_STORED(0x42, null, 10_000);
 
     fun request(now: Calendar): ByteArray {
         val data = if (this == SET_CLOCK) {
@@ -29,7 +32,26 @@ enum class ReaderCommand(private val code: Int, private val responseSize: Int) {
     }
 
     /** A resposta não diz a que comando pertence; o tamanho evita aceitar a de outro que chegou atrasada. */
-    fun accepts(response: ByteArray) = response.size == responseSize && response[0].toInt() == 0
+    fun accepts(response: ByteArray) =
+        responseSize == null || response.size == responseSize && response[0].toInt() == 0
+
+    companion object {
+        /** Quantas leituras estão guardadas: 4 bytes, o mais alto primeiro. */
+        fun storedCount(response: ByteArray): Long =
+            response.drop(1).fold(0L) { total, byte -> total * 256 + (byte.toInt() and 0xFF) }
+    }
+}
+
+/** No que deu o pedido de apagar as leituras guardadas no bastão. */
+sealed interface EraseResult {
+    data object Erased : EraseResult
+    /** Nada foi apagado: a quantidade mudou depois da pergunta. */
+    data class Changed(val count: Long) : EraseResult
+    data class Remaining(val count: Long) : EraseResult
+    /** Nada foi enviado. */
+    data object NotSent : EraseResult
+    /** O comando saiu, e o bastão não respondeu. */
+    data object Unconfirmed : EraseResult
 }
 
 /** Separa as respostas do bastão, que são binárias, do texto das leituras. */

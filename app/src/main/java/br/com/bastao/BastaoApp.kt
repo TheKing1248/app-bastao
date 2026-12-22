@@ -5,28 +5,53 @@ import android.content.Context
 import java.util.Calendar
 import java.util.Locale
 
-enum class Mode { READING, COUNTING }
+/** A cor, a frase e o tipo de vibração de cada resposta. As frases são as de inventario/interface/textos.py. */
+enum class ScanResult(val tone: Tone, val phrase: Int, val good: Boolean = false) {
+    // Entrada, Saída e Conferência
+    ADDED(Tone.OK, R.string.scan_added, true),
+    READDED(Tone.OK, R.string.scan_readded, true),
+    ALREADY_IN(Tone.REPEATED, R.string.scan_already_in),
+    REMOVED(Tone.REMOVED, R.string.scan_removed, true),
+    ALREADY_OUT(Tone.REPEATED, R.string.scan_already_out),
+    FOUND(Tone.OK, R.string.scan_found, true),
+    INACTIVE(Tone.ERROR, R.string.scan_inactive),
+    NOT_REGISTERED(Tone.NEW, R.string.scan_not_registered),
+    ON_ANIMAL(Tone.ERROR, R.string.scan_on_animal),
+    NOTED(Tone.OK, R.string.scan_noted, true),
+    ALREADY_READ(Tone.REPEATED, R.string.scan_already_read),
 
-enum class ScanResult {
-    ADDED, DUPLICATE,
+    // Brincos: só consulta
+    SHOWN(Tone.OK, R.string.status_in_stock, true),
+    SHOWN_ON_ANIMAL(Tone.OK, R.string.status_on_animal, true),
+    SHOWN_OUT(Tone.REPEATED, R.string.status_out),
+
     /** O código de verificação não confere; nada é gravado. */
-    CORRUPTED,
-    UNRECOGNIZED,
+    CORRUPTED(Tone.ERROR, R.string.scan_corrupted),
+    UNRECOGNIZED(Tone.ERROR, R.string.scan_unrecognized),
 
-    // só na contagem
-    COUNTED, OTHER_LOT, OTHER_FARM, NO_ANIMAL, ALREADY_COUNTED,
+    // Contagem
+    COUNTED(Tone.OK, R.string.scan_counted, true),
+    REGISTERED(Tone.OK, R.string.scan_registered, true),
+    OTHER_LOT(Tone.REPEATED, R.string.scan_other_lot),
+    OTHER_FARM(Tone.REPEATED, R.string.scan_other_farm),
+    NO_ANIMAL(Tone.ERROR, R.string.scan_no_animal),
+    ALREADY_COUNTED(Tone.REPEATED, R.string.scan_already_counted),
     /** O animal consta como vendido, morto ou desaparecido; nada é gravado. */
-    NOT_IN_HERD,
-    NO_COUNTING,
+    NOT_IN_HERD(Tone.ERROR, R.string.scan_not_in_herd),
+    NO_COUNTING(Tone.ERROR, R.string.scan_no_counting);
+
+    companion object {
+        fun of(result: StockResult) = valueOf(result.name)
+    }
 }
 
-/** [label] é o que aparece grande no painel; nulo quando a leitura não serviu. */
-data class Scan(val result: ScanResult, val label: Label? = null, val detail: String = "", val tag: Tag? = null)
+/** [label] é o que aparece grande no painel; nulo quando a leitura não serviu. [key] é a chave do brinco. */
+data class Scan(val result: ScanResult, val label: Label? = null, val detail: String = "", val key: String? = null)
 
 /** Um resultado que toma a tela como uma leitura, mas não veio do bastão: a troca com o computador. */
 data class Notice(val tone: Tone, val phrase: String, val title: String, val detail: String = "")
 
-/** Estado que precisa sobreviver a uma rotação de tela: conexão, lote atual e leituras. */
+/** Estado que precisa sobreviver a uma rotação de tela: conexão, tarefa atual e última leitura. */
 class BastaoApp : Application() {
 
     interface Listener {
@@ -38,13 +63,13 @@ class BastaoApp : Application() {
         fun onClockSet(time: Calendar?)
     }
 
-    lateinit var store: ReadingStore
+    lateinit var stock: StockStore
         private set
     lateinit var herd: HerdStore
         private set
 
     /** Para onde vai a próxima leitura: a tela aberta por último decide. */
-    var mode = Mode.READING
+    var mode = Mode.ENTRY
         set(value) {
             if (field != value) clearLastScan()
             field = value
@@ -82,24 +107,40 @@ class BastaoApp : Application() {
         )
     }
 
-    var batchId: Long
-        get() = prefs.getLong("batch", -1)
-        set(value) = prefs.edit().putLong("batch", value).apply()
+    /** A última tarefa aberta entre Entrada, Saída, Conferência e Brincos. */
+    var stockMode: Mode
+        get() = Mode.entries.firstOrNull { it.name == prefs.getString("mode", "") } ?: Mode.ENTRY
+        set(value) = prefs.edit().putString("mode", value.name).apply()
+
+    /** Valem para os próximos brincos que entrarem. */
+    var entryLot: String
+        get() = prefs.getString("entry_lot", "").orEmpty()
+        set(value) = prefs.edit().putString("entry_lot", value).apply()
+    var entryPlace: String
+        get() = prefs.getString("entry_place", "").orEmpty()
+        set(value) = prefs.edit().putString("entry_place", value).apply()
+
+    /** Motivo da próxima saída. */
+    var exitReason: String
+        get() = prefs.getString("exit_reason", null) ?: TagStatus.REASONS.first()
+        set(value) = prefs.edit().putString("exit_reason", value).apply()
+
+    /** Cor do último brinco numerado digitado. */
+    var tagColor: String
+        get() = prefs.getString("tag_color", null) ?: NumberedTag.COLORS.first()
+        set(value) = prefs.edit().putString("tag_color", value).apply()
 
     override fun onCreate() {
         super.onCreate()
-        store = ReadingStore(this)
-        herd = HerdStore(store)
-        ensureBatch()
+        val database = Database(this)
+        stock = StockStore(database)
+        herd = HerdStore(database)
     }
 
-    fun currentBatch(): Batch = store.batches().first { it.id == batchId }
-
-    fun ensureBatch() {
-        val batches = store.batches()
-        if (batches.none { it.id == batchId }) {
-            batchId = batches.firstOrNull()?.id ?: store.createBatch(getString(R.string.first_batch))
-        }
+    /** O estoque e o rebanho que vieram do computador. */
+    fun receive(file: ComputerFile) {
+        stock.replaceStock(file)
+        herd.replaceHerd(file)
     }
 
     fun connect(reader: FoundReader) {
@@ -119,6 +160,10 @@ class BastaoApp : Application() {
         clockAsked = connectionState == ConnectionState.CONNECTED && ble.setClock()
         return clockAsked
     }
+
+    val readerHasCommands get() = ble.hasCommands
+    fun countStored(onCount: (Long?) -> Unit) = ble.countStored(onCount)
+    fun eraseStored(expected: Long, onResult: (EraseResult) -> Unit) = ble.eraseStored(expected, onResult)
 
     /** O acerto automático só aparece se falhar, e uma vez só: a conexão cai e volta muitas vezes no curral. */
     private fun clockDone(time: Calendar?) {
@@ -146,32 +191,68 @@ class BastaoApp : Application() {
         when {
             VerificationCode.check(line) == Verification.INVALID -> publish(Scan(ScanResult.CORRUPTED))
             tag == null -> publish(Scan(ScanResult.UNRECOGNIZED))
-            else -> record(tag, TagParser.chipType(line), line)
+            else -> record(tag.number, TagParser.chipType(line), line)
         }
     }
 
-    /** Um número de chip digitado. Devolve false se não for um. */
-    fun type(text: String): Boolean {
-        val tag = TagParser.parse(text) ?: return false
-        record(tag, "", "")
-        return true
+    /** Um brinco digitado: 15 dígitos ou V-COR-NÚMERO. */
+    fun type(key: String) = record(key, "", "")
+
+    private fun record(key: String, chipType: String, rawLine: String) = when (mode) {
+        Mode.COUNTING -> count(key, rawLine)
+        Mode.TAGS -> look(key, rawLine)
+        else -> recordInSession(key, chipType, rawLine)
     }
 
-    private fun record(tag: Tag, chipType: String, rawLine: String) {
-        val animal = herd.animalByChip(tag.number)
-        if (mode == Mode.COUNTING) return count(tag, animal, rawLine)
-        val added = store.add(batchId, tag, System.currentTimeMillis(), chipType, rawLine)
-        val detail = if (animal == null) "" else animal.label.oneLine + " · " + herd.describe(animal)
-        val result = if (added) ScanResult.ADDED else ScanResult.DUPLICATE
-        publish(Scan(result, tag.label, withTemperature(rawLine, detail), tag))
+    private fun recordInSession(key: String, chipType: String, rawLine: String) {
+        val animal = herd.animalByTag(key)
+        val entry = mode == Mode.ENTRY
+        val reading = stock.record(
+            mode, key, animal != null, System.currentTimeMillis(),
+            lot = if (entry) entryLot else "", place = if (entry) entryPlace else "",
+            reason = if (mode == Mode.EXIT) exitReason else "", chipType = chipType, rawLine = rawLine
+        )
+        val result = reading?.let { ScanResult.of(it.result) } ?: ScanResult.ALREADY_READ
+        publish(Scan(result, Label.ofTag(key), withTemperature(rawLine, describe(key, animal)), key))
     }
 
-    private fun count(tag: Tag, animal: Animal?, rawLine: String) {
-        if (animal != null) return count(animal, rawLine)
-        val counting = herd.openCounting() ?: return publish(Scan(ScanResult.NO_COUNTING, tag.label))
-        val item = herd.countUnknownChip(counting, tag.number, rawLine, System.currentTimeMillis())
+    private fun look(key: String, rawLine: String) {
+        val tag = stock.tag(key)
+        val animal = herd.animalByTag(key)
+        val result = when {
+            animal != null || tag?.status == TagStatus.ON_ANIMAL -> ScanResult.SHOWN_ON_ANIMAL
+            tag == null -> ScanResult.NOT_REGISTERED
+            tag.status == TagStatus.IN_STOCK -> ScanResult.SHOWN
+            else -> ScanResult.SHOWN_OUT
+        }
+        publish(Scan(result, Label.ofTag(key), withTemperature(rawLine, describe(key, animal)), key))
+    }
+
+    /** O que se sabe do brinco: o animal que está com ele ou o cadastro do estoque. */
+    private fun describe(key: String, animal: Animal?): String {
+        if (animal != null) return animal.label.oneLine + " · " + herd.describe(animal)
+        val details = stock.tag(key)?.details().orEmpty()
+        // Entrada, Saída e Conferência já dizem a situação na frase.
+        return (if (mode == Mode.TAGS) details else details.drop(1)).joinToString(" · ").replaceFirstChar(Char::uppercase)
+    }
+
+    private fun count(key: String, rawLine: String) {
+        herd.animalByTag(key)?.let { return count(it, rawLine) }
+        val counting = herd.openCounting() ?: return publish(Scan(ScanResult.NO_COUNTING, Label.ofTag(key)))
+        val numbered = key.startsWith("V-")
+        if (counting.registers) {
+            return countNew(counting, if (numbered) "" else key, if (numbered) key else "", "", rawLine)
+        }
+        val item = herd.countUnknownChip(counting, key, rawLine, System.currentTimeMillis())
         val result = if (item == null) ScanResult.ALREADY_COUNTED else ScanResult.NO_ANIMAL
-        publish(Scan(result, tag.label, withTemperature(rawLine)))
+        publish(Scan(result, Label.ofTag(key), withTemperature(rawLine)))
+    }
+
+    /** Cadastra um animal na fazenda da contagem e já o conta. */
+    fun countNew(counting: Counting, chip: String, visual: String, brand: String, rawLine: String = "") {
+        val animal = herd.register(counting, chip, visual, brand)
+        herd.countAnimal(counting, animal, rawLine, System.currentTimeMillis())
+        publish(Scan(ScanResult.REGISTERED, animal.label, withTemperature(rawLine)))
     }
 
     /** Conta um animal, lido pelo bastão ou escolhido na mão. */
@@ -206,7 +287,7 @@ class BastaoApp : Application() {
         this.notice = notice
     }
 
-    /** O painel deixa de mostrar a última leitura (troca de lote, leitura apagada). */
+    /** O painel deixa de mostrar a última leitura (troca de tarefa, leitura apagada). */
     fun clearLastScan() {
         lastScan = null
         notice = null
@@ -214,3 +295,9 @@ class BastaoApp : Application() {
 }
 
 fun formatTemperature(celsius: Double) = String.format(Locale("pt", "BR"), "%.1f °C", celsius)
+
+/** Situação, lote e o que mais houver no cadastro do brinco. */
+fun StockTag.details(): List<String> = listOf(
+    TagStatus.describe(status), if (lot.isEmpty()) "" else lotLabel(lot), info.place,
+    if (info.visualNumber.isEmpty() || key.startsWith("V-")) "" else "nº ${info.visualNumber}", info.description, info.note
+).filter { it.isNotEmpty() }

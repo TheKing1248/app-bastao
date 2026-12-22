@@ -20,8 +20,19 @@ class ReaderCommandsTest {
         assertArrayEquals(hex("0A FF 02 25 D0"), ReaderCommand.BATTERY.request(now))
     }
 
-    @Test fun soExistemComandosQueNaoApagamNemConfiguram() =
-        assertEquals(listOf(0x20, 0x25), ReaderCommand.entries.map { it.request(now)[3].toInt() })
+    /** O 0x23, que grava campos desconhecidos, não pode aparecer aqui. */
+    @Test fun soExistemOsComandosConhecidos() =
+        assertEquals(listOf(0x20, 0x25, 0x40, 0x42), ReaderCommand.entries.map { it.request(now)[3].toInt() })
+
+    @Test fun leiturasGuardadas() {
+        assertArrayEquals(hex("0A FF 02 40 B5"), ReaderCommand.COUNT_STORED.request(now))
+        assertArrayEquals(hex("0A FF 02 42 B3"), ReaderCommand.ERASE_STORED.request(now))
+        val response = hex("00 00 00 02 E1")
+        assertTrue(ReaderCommand.COUNT_STORED.accepts(response))
+        assertFalse(ReaderCommand.COUNT_STORED.accepts(hex("00 64")))
+        assertEquals(737L, ReaderCommand.storedCount(response))
+        assertEquals(4294967295L, ReaderCommand.storedCount(hex("00 FF FF FF FF")))
+    }
 
     @Test fun respostas() {
         val clock = splitter.feed(hex("0B 00 02 00 F3")).responses.single()

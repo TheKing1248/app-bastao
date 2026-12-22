@@ -7,26 +7,11 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="52dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="8dp"
         android:paddingEnd="4dp">
-
-        <Button
-            android:id="@+id/mode_reading"
-            style="@style/Pill"
-            android:text="@string/mode_reading" />
-
-        <Button
-            android:id="@+id/mode_counting"
-            style="@style/Pill"
-            android:text="@string/mode_counting" />
-
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
 
         <Button
             android:id="@+id/connect"
@@ -34,14 +19,59 @@
             android:drawablePadding="4dp"
             android:ellipsize="end" />
 
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
         <Button
             android:id="@+id/more"
             style="@style/Pill"
-            android:layout_width="44dp"
+            android:layout_width="52dp"
             android:contentDescription="@string/more"
             android:paddingHorizontal="0dp"
             android:text="•••" />
     </LinearLayout>
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:paddingHorizontal="8dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/mode_entry"
+                style="@style/Tab"
+                android:text="@string/mode_entry" />
+
+            <Button
+                android:id="@+id/mode_exit"
+                style="@style/Tab"
+                android:text="@string/mode_exit" />
+
+            <Button
+                android:id="@+id/mode_check"
+                style="@style/Tab"
+                android:text="@string/mode_check" />
+
+            <Button
+                android:id="@+id/mode_tags"
+                style="@style/Tab"
+                android:text="@string/mode_tags" />
+
+            <Button
+                android:id="@+id/mode_counting"
+                style="@style/Tab"
+                android:text="@string/mode_counting" />
+        </LinearLayout>
+    </HorizontalScrollView>
 
     <LinearLayout
         android:id="@+id/panel"
@@ -159,9 +189,11 @@
             android:layout_marginEnd="8dp" />
 
         <Button
-            android:id="@+id/missing"
+            android:id="@+id/option_action"
             style="@style/FootButton"
             android:layout_marginEnd="8dp"
+            android:ellipsize="end"
+            android:maxWidth="120dp"
             android:visibility="gone" />
 
         <Button

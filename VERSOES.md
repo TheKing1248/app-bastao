@@ -2,6 +2,15 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.8 (22/12/2026)
+
+- **As tarefas do programa do computador:** Entrada, Saída, Conferência e Brincos, com os mesmos nomes, ordem e regras. Elas substituem a tela Leitura e os lotes. Cada lote antigo vira uma Entrada finalizada, sem perder leituras.
+- **Contagem do zero:** conta sem ter recebido o rebanho e cadastra a fazenda, o lote e os animais novos.
+- **O computador decide:** o celular manda o que foi feito, e o banco do computador aplica as regras dele. O que mudou lá depois da leitura no campo prevalece.
+- **O celular recebe também o estoque de brincos** e fica sabendo o que já chegou ao computador.
+- **Apagar as leituras guardadas no bastão**, no **•••**, com a quantidade e uma confirmação antes.
+- Arquivo de troca na versão 3. Atualize os dois programas juntos.
+
 ## 0.7 (22/12/2026)
 
 - **Visual do programa do computador:** a tela inteira muda de cor a cada leitura, com o número gigante, a mesma letra e as mesmas frases.

@@ -20,6 +20,16 @@
             android:layout_width="match_parent"
             android:layout_height="52dp" />
 
+        <EditText
+            android:id="@+id/new_farm"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="6dp"
+            android:hint="@string/farm_name"
+            android:imeOptions="actionNext"
+            android:importantForAutofill="no"
+            android:inputType="text|textCapWords" />
+
         <TextView
             style="@style/FieldLabel"
             android:labelFor="@+id/lot"
@@ -29,6 +39,16 @@
             android:id="@+id/lot"
             android:layout_width="match_parent"
             android:layout_height="52dp" />
+
+        <EditText
+            android:id="@+id/new_lot"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="6dp"
+            android:hint="@string/lot_name"
+            android:imeOptions="actionNext"
+            android:importantForAutofill="no"
+            android:inputType="text|textCapWords" />
 
         <TextView
             style="@style/FieldLabel"
@@ -55,5 +75,14 @@
             android:imeOptions="actionNext"
             android:importantForAutofill="no"
             android:inputType="text|textCapWords" />
+
+        <CheckBox
+            android:id="@+id/registers"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:text="@string/registers"
+            android:textColor="@color/ink"
+            android:textSize="17sp" />
     </LinearLayout>
 </ScrollView>

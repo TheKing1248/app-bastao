@@ -19,7 +19,7 @@ class Card(
 /** As leituras, como as da fita do programa do computador, uma embaixo da outra. */
 class CardAdapter(private val inflater: LayoutInflater) : BaseAdapter() {
     private var items: List<Card> = emptyList()
-    private var screen = Tone.READING
+    private var screen = Tone.ENTRY
 
     fun show(items: List<Card>) {
         this.items = items

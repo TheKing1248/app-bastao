@@ -20,6 +20,7 @@
             android:textSize="15sp" />
 
         <TextView
+            android:id="@+id/visual_number_label"
             style="@style/FieldLabel"
             android:labelFor="@+id/visual_number"
             android:text="@string/visual_number" />

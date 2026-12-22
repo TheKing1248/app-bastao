@@ -6,29 +6,43 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class HerdFileTest {
+class ComputerFileTest {
     private val file = Envelope.wrap("rebanho-para-o-celular", JSONObject("""{"gerado_em":"2026-12-22 10:00:00",
         "fazendas":[{"id":1,"nome":"Boa Vista"}],
         "animais":[{"id":7,"chip":"076000012345678","visual":"V-AMARELO-0123","marca_fogo":"","nome":"Mimosa",
         "sexo":"F","categoria":"Vaca","raca":"","fazenda_id":1,"lote":"A","pasto":"","situacao":"vendido"},
-        {"id":8,"fazenda_id":""}]}"""))
+        {"id":8,"fazenda_id":""}],
+        "brincos":[{"tag":"V-AZUL-9","numero_visual":"9","descricao":"Mimosa","lote":"L1","local":"Sede","observacao":"",
+        "status":"ativo","atualizado_em":"2026-12-22 09:00:00"}],
+        "sessoes_recebidas":[{"modo":"saida","inicio":"2026-12-21 08:00:05"}],
+        "contagens_recebidas":[{"nome":"Balanço","inicio":"2026-12-21 08:00:05"}]}"""))
 
     @Test
     fun `le fazendas e animais`() {
-        val herd = HerdFile.parse("\uFEFF$file")
+        val herd = ComputerFile.parse("\uFEFF$file").herd
         assertEquals(listOf(Farm(1, "Boa Vista")), herd.farms)
         val animal = Animal(7, "076000012345678", "V-AMARELO-0123", "", "Mimosa", "Vaca", 1, "A", "", "vendido")
         assertEquals(listOf(animal, Animal(8)), herd.animals)
     }
 
-    private fun problem(text: String) = assertThrows(RejectedFile::class.java) { HerdFile.parse(text) }.problem
+    @Test
+    fun `le o estoque e o que o computador ja recebeu`() {
+        val read = ComputerFile.parse(file)
+        val info = TagInfo("9", "Mimosa", "Sede", "", parseDate("2026-12-22 09:00:00"))
+        assertEquals(listOf(StockTag("V-AZUL-9", "ativo", "L1", info)), read.tags)
+        val start = parseDate("2026-12-21 08:00:05").toSeconds()
+        assertEquals(setOf("saida" to start), read.receivedSessions)
+        assertEquals(setOf("Balanço" to start), read.receivedCountings)
+    }
+
+    private fun problem(text: String) = assertThrows(RejectedFile::class.java) { ComputerFile.parse(text) }.problem
 
     @Test
     fun `recusa outros arquivos`() {
         assertEquals(FileProblem.NOT_OURS, problem("chip;lido_em"))
         assertEquals(FileProblem.NOT_OURS, problem(file.replace("rebanho-para-o-celular", "celular-para-o-computador")))
-        assertEquals(FileProblem.OLD_PROGRAM, problem(file.replace("\"versao\": 2", "\"versao\": 1")))
-        assertEquals(FileProblem.NEWER_PROGRAM, problem(file.replace("\"versao\": 2", "\"versao\": 3")))
+        assertEquals(FileProblem.OLD_PROGRAM, problem(file.replace("\"versao\": 3", "\"versao\": 2")))
+        assertEquals(FileProblem.NEWER_PROGRAM, problem(file.replace("\"versao\": 3", "\"versao\": 4")))
         assertEquals(FileProblem.CORRUPTED, problem(file.take(300)))
         assertEquals(FileProblem.CORRUPTED, problem(file.replace("Boa Vista", "Boa Vesta")))
     }
@@ -36,13 +50,13 @@ class HerdFileTest {
     @Test
     fun `nenhum byte trocado muda os dados`() {
         val bytes = file.toByteArray()
-        val original = HerdFile.parse(file)
+        val original = ComputerFile.parse(file).herd
         var rejected = 0
         for (i in bytes.indices) {
             val changed = bytes.copyOf().also { it[i] = (it[i].toInt() xor 1).toByte() }
             try {
                 // Um espaço trocado fora do conteúdo não faz diferença.
-                assertEquals(original, HerdFile.parse(changed.decodeToString()))
+                assertEquals(original, ComputerFile.parse(changed.decodeToString()).herd)
             } catch (_: RejectedFile) {
                 rejected++
             }

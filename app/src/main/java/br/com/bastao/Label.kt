@@ -9,6 +9,9 @@ data class Label(val prefix: String, val number: String, val earTagColor: String
     val oneLine: String get() = "$prefix $number".trim()
 
     companion object {
+        /** A partir da chave do brinco: 15 dígitos ou V-COR-NÚMERO. */
+        fun ofTag(key: String) = if (key.startsWith("V-")) of(key, "", "") else of("", "", key)
+
         /** O que se enxerga no animal: o brinco numerado; sem ele, a marca de fogo; sem ela, o chip. */
         fun of(visual: String, brand: String, chip: String): Label {
             val parts = visual.split('-', limit = 3)

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Bastão</string>
-    <string name="first_batch">Lote 1</string>
     <string name="connect">Conectar</string>
     <string name="disconnect">Desconectar</string>
     <string name="status_connecting">Procurando…</string>
@@ -13,17 +12,7 @@
     <string name="battery_description">Bastão %1$s conectado, bateria em %2$d%%</string>
     <string name="clock_failed">Não foi possível acertar a hora do bastão</string>
     <string name="add">Incluir</string>
-    <plurals name="batch_count">
-        <item quantity="one">%1$s: %2$d animal</item>
-        <item quantity="many">%1$s: %2$d animais</item>
-        <item quantity="other">%1$s: %2$d animais</item>
-    </plurals>
-    <string name="batches">Lotes</string>
-    <string name="new_batch">Novo lote</string>
-    <string name="create">Criar</string>
-    <string name="delete_batch">Apagar atual</string>
-    <string name="delete_batch_confirm">Apagar o lote “%1$s” e as %2$d leituras dele?</string>
-    <string name="delete_reading">Apagar a leitura %1$s?</string>
+    <string name="delete_reading">Apagar a leitura de %1$s? O que ela mudou é desfeito.</string>
     <string name="delete">Apagar</string>
     <string name="cancel">Cancelar</string>
     <string name="close">Fechar</string>
@@ -37,14 +26,12 @@
     <string name="likely_reader">%1$s (bastão)</string>
     <string name="unsupported_reader">Este aparelho não envia leituras. Escolha outro na lista.</string>
     <string name="waiting">Passe o bastão</string>
-    <string name="scan_added">Gravado</string>
-    <string name="scan_duplicate">Já está no lote</string>
+    <string name="scan_added">Entrou no estoque</string>
     <string name="scan_corrupted">O código de verificação não confere</string>
     <string name="scan_unrecognized">Não é um número de chip</string>
     <string name="read_again">Leia de novo</string>
     <string name="type_number">Digitar número</string>
-    <string name="input_hint">15 dígitos</string>
-    <string name="invalid_number">Não é um número de chip válido</string>
+    <string name="invalid_number">Use só letras e números, até 20</string>
     <string name="visual_number">Número visual</string>
     <string name="description">Descrição</string>
     <string name="place">Local ou pasto</string>
@@ -63,7 +50,6 @@
     <string name="more">Mais opções</string>
     <string name="spreadsheet">Enviar planilha</string>
 
-    <string name="mode_reading">Leitura</string>
     <string name="mode_counting">Contagem</string>
     <string name="receive">Receber do computador</string>
     <plurals name="animals">
@@ -71,17 +57,16 @@
         <item quantity="many">%1$d animais</item>
         <item quantity="other">%1$d animais</item>
     </plurals>
-    <string name="receive_wrong_file">Este arquivo não é o rebanho do computador.</string>
+    <string name="receive_wrong_file">Este arquivo não veio do programa do computador.</string>
     <string name="file_checked">Arquivo conferido</string>
     <string name="file_did_not_enter">O arquivo não entrou</string>
     <string name="file_refused">Recusado</string>
     <string name="corrupted">Corrompido</string>
-    <string name="receive_corrupted">O arquivo chegou corrompido ou incompleto. O rebanho do celular não mudou. Envie de novo do computador.</string>
-    <string name="receive_old_program">O arquivo é de uma versão antiga do programa, sem verificação. Atualize o programa do computador e envie de novo.</string>
+    <string name="receive_corrupted">O arquivo chegou corrompido ou incompleto. Nada mudou no celular. Envie de novo do computador.</string>
+    <string name="receive_old_program">O arquivo é de uma versão antiga do programa. Atualize o programa do computador e envie de novo.</string>
     <string name="receive_newer_program">O programa do computador é mais novo que este app. Atualize o app.</string>
     <string name="receive_unreadable">Não foi possível abrir o arquivo.</string>
-    <string name="receive_open_count">Finalize a contagem antes de receber outro rebanho</string>
-    <string name="no_herd">Traga o rebanho</string>
+    <string name="receive_open_count">Finalize a contagem antes de receber do computador</string>
     <string name="find_animal">Procurar animal</string>
     <string name="find">Procurar</string>
     <string name="animal_hint">Brinco, marca de fogo ou chip</string>
@@ -97,7 +82,7 @@
     <string name="default_count_name">Balanço %1$s</string>
     <string name="responsible">Responsável</string>
     <string name="nobody_expected">Nenhum animal consta neste lugar</string>
-    <string name="count_what">Contar o quê?</string>
+    <string name="count_what">Contar animais</string>
     <string name="count_of">de %1$d</string>
     <string name="count_of_others">de %1$d, mais %2$d de fora</string>
     <string name="count_progress">%1$d de %2$d</string>
@@ -127,4 +112,110 @@
     <string name="scan_already_counted">Já contado</string>
     <string name="scan_not_in_herd">Fora do rebanho</string>
     <string name="scan_no_counting">Nenhuma contagem em andamento</string>
+
+    <!-- Tarefas; nomes e frases do programa do computador (inventario/interface/textos.py). -->
+    <string name="mode_entry">Entrada</string>
+    <string name="mode_exit">Saída</string>
+    <string name="mode_check">Conferência</string>
+    <string name="mode_tags">Brincos</string>
+    <string name="task_entry">Põe brincos no estoque</string>
+    <string name="task_exit">Tira brincos do estoque</string>
+    <string name="task_check">Confere os brincos do estoque</string>
+    <string name="task_tags">Consulta um brinco</string>
+    <string name="task_counting">Conta os animais do rebanho</string>
+    <string name="scan_readded">Voltou ao estoque</string>
+    <string name="scan_already_in">Já estava no estoque</string>
+    <string name="scan_removed">Saiu do estoque</string>
+    <string name="scan_already_out">Já estava fora do estoque</string>
+    <string name="scan_found">Está no estoque</string>
+    <string name="scan_inactive">Consta fora do estoque</string>
+    <string name="scan_not_registered">Não cadastrado</string>
+    <string name="scan_on_animal">Está num animal, nada mudou</string>
+    <string name="scan_noted">Anotado</string>
+    <string name="scan_already_read">Já lido nesta sessão</string>
+    <string name="scan_registered">Contado, animal novo</string>
+    <string name="status_in_stock">Em estoque</string>
+    <string name="status_on_animal">Num animal</string>
+    <string name="status_out">Fora do estoque</string>
+    <string name="count_added">adicionados</string>
+    <string name="count_removed">removidos</string>
+    <string name="count_checked">conferidos</string>
+    <string name="count_animals">animais</string>
+    <string name="lot_and_place">Lote e local</string>
+    <string name="exit_reason">Motivo da saída</string>
+    <string name="number">Número</string>
+    <string name="tag_hint">Brinco ou 15 dígitos do chip</string>
+    <string name="color_label">Cor do brinco numerado</string>
+    <string name="see_result">Ver resultado</string>
+    <string name="continue_reading">Continuar lendo</string>
+    <string name="delete_session">Apagar sessão</string>
+    <string name="on_computer">no computador</string>
+    <string name="on_phone">só no celular</string>
+    <string name="filter_all">Todos</string>
+    <string name="filter_on_animal">Em animais</string>
+    <string name="filter_out">Fora</string>
+    <string name="search">Buscar</string>
+    <string name="clear_search">Limpar busca</string>
+    <string name="search_tag">Buscar brinco</string>
+    <string name="search_hint">Número, lote, local ou descrição</string>
+    <string name="tag_one">brinco</string>
+    <string name="tag_many">brincos</string>
+    <string name="finish_and_send">Finalizar %1$s e enviar?</string>
+    <string name="finish_and_send_yes">Finalizar e enviar</string>
+    <string name="and_more">E mais %1$s</string>
+    <string name="new_farm">Outra fazenda…</string>
+    <string name="new_lot">Outro lote…</string>
+    <string name="farm_name">Nome da fazenda</string>
+    <string name="lot_name">Nome do lote</string>
+    <string name="farm_needed">Escreva o nome da fazenda</string>
+    <string name="registers">Cadastrar animais novos</string>
+    <string name="new_animal">Animal novo: %1$s</string>
+    <string name="new_animal_short">Animal novo</string>
+    <string name="fire_brand">Marca de fogo</string>
+    <string name="tag_of_color">Brinco %1$s</string>
+    <plurals name="added">
+        <item quantity="one">%1$d adicionado</item>
+        <item quantity="many">%1$d adicionados</item>
+        <item quantity="other">%1$d adicionados</item>
+    </plurals>
+    <plurals name="removed">
+        <item quantity="one">%1$d removido</item>
+        <item quantity="many">%1$d removidos</item>
+        <item quantity="other">%1$d removidos</item>
+    </plurals>
+    <plurals name="checked">
+        <item quantity="one">%1$d conferido</item>
+        <item quantity="many">%1$d conferidos</item>
+        <item quantity="other">%1$d conferidos</item>
+    </plurals>
+    <plurals name="tags_in_stock">
+        <item quantity="one">%1$d brinco no estoque</item>
+        <item quantity="many">%1$d brincos no estoque</item>
+        <item quantity="other">%1$d brincos no estoque</item>
+    </plurals>
+    <plurals name="delete_session_confirm">
+        <item quantity="one">Apagar a sessão e a leitura dela do celular?</item>
+        <item quantity="many">Apagar a sessão e as %1$d leituras dela do celular?</item>
+        <item quantity="other">Apagar a sessão e as %1$d leituras dela do celular?</item>
+    </plurals>
+
+    <!-- Memória do bastão; os mesmos textos do programa do computador. -->
+    <string name="erase_reader">Apagar as leituras do bastão…</string>
+    <string name="erase_unavailable">Conecte o bastão RFID_UART no modo BLE para apagar as leituras dele</string>
+    <string name="erase_no_answer">O bastão não respondeu. Nada foi apagado.</string>
+    <string name="erase_empty">Não há leituras guardadas no bastão</string>
+    <string name="erase_warning">Elas saem da memória do bastão e não dá para desfazer. O que já está neste aplicativo continua aqui.</string>
+    <string name="erase_done">As leituras do bastão foram apagadas</string>
+    <string name="erase_unconfirmed">O bastão não confirmou. Veja na tela dele.</string>
+    <string name="erase_remaining">Ainda restam %1$d leituras no bastão</string>
+    <plurals name="erase_title">
+        <item quantity="one">Apagar a leitura guardada no bastão?</item>
+        <item quantity="many">Apagar as %1$d leituras guardadas no bastão?</item>
+        <item quantity="other">Apagar as %1$d leituras guardadas no bastão?</item>
+    </plurals>
+    <plurals name="erase_confirm">
+        <item quantity="one">Apagar %1$d leitura</item>
+        <item quantity="many">Apagar %1$d leituras</item>
+        <item quantity="other">Apagar %1$d leituras</item>
+    </plurals>
 </resources>

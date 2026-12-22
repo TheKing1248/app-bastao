@@ -1,10 +1,10 @@
 # Bastão
 
-Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Lê os chips com o bastão, confere cada número, **conta o rebanho no curral** e leva tudo de volta para o computador.
+Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Tem as mesmas tarefas, com os mesmos nomes: **Entrada, Saída, Conferência, Brincos e Contagem**. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.7.** A versão 0.5 já leu brincos com o bastão de verdade, num celular realme. Ainda falta testar a contagem e a troca de dados com o computador fora da simulação.
+**Versão atual: 0.8.** Só foi testada em simulação. A versão 0.5 já leu brincos com o bastão de verdade, num celular realme. Falta testar as tarefas novas, a troca com o computador e o apagamento da memória do bastão nos aparelhos de verdade.
 
 | Documento | Conteúdo |
 |---|---|
@@ -18,12 +18,14 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 - A cada conexão, **acerta a hora do bastão** pela do celular e mostra a **bateria** dele. Para acertar na hora que quiser e ver o resultado: **••• → Acertar data e hora do bastão**.
 - Mostra e guarda a **temperatura** do animal, quando o chip mede.
 - Confere o **código de verificação** de cada leitura e recusa as que chegaram com erro.
-- Guarda cada chip uma vez por lote, com data e hora.
-- Aceita **informações extras** por chip: número visual, descrição, local ou pasto e observação.
-- **Recebe o rebanho do computador** e mostra de quem é cada chip lido: brinco, categoria, fazenda e lote.
-- **Conta o rebanho** por fazenda ou lote, com as mesmas regras do programa do computador, e mostra quem falta.
-- **Envia tudo ao computador** num arquivo: leituras, informações extras e contagens.
+- **Entrada, Saída e Conferência** de brincos, com as mesmas regras do programa do computador.
+- **Brincos:** consulta por leitura ou busca, com situação, lote e local.
+- Aceita **informações extras** por brinco: número visual, descrição, local ou pasto e observação.
+- **Conta o rebanho** por fazenda ou lote e mostra quem falta. Também conta **do zero**, sem ter recebido nada do computador, e cadastra os animais novos.
+- **Recebe do computador** o estoque de brincos e o rebanho, e mostra de quem é cada chip lido.
+- **Envia tudo ao computador** num arquivo: sessões, informações extras e contagens. O computador confere e decide o que muda no banco dele.
 - **Confere todo arquivo trocado com o computador.** Se um byte mudar no caminho, o arquivo é recusado, e nada muda.
+- **Apaga as leituras guardadas no bastão**, se você pedir e confirmar.
 - Usa as mesmas cores, letra e frases do programa do computador.
 - Funciona sem internet.
 
@@ -31,30 +33,35 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 
 1. Instale o APK da pasta [apk](apk/), que tem sempre a versão atual, e autorize a instalação de fora da Play Store.
 2. Deixe o bastão no modo **BLE** e ligado. Toque em **Conectar** e escolha o bastão na lista. Não precisa parear. Até o Android 11, a localização do celular precisa estar ligada para a busca funcionar.
-3. Leia os chips. O painel mostra o resultado:
+3. Escolha a tarefa no alto e passe o bastão:
+
+| Tarefa | O que faz |
+|---|---|
+| **Entrada** | Põe brincos no estoque. **Lote e local** valem para as próximas leituras. |
+| **Saída** | Tira brincos do estoque, com o motivo: removido, vendido, morto ou perdido. |
+| **Conferência** | Confere os **brincos do estoque**. Não muda nada. |
+| **Brincos** | Consulta um brinco. Não grava nada. |
+| **Contagem** | Conta os **animais do rebanho**, de uma fazenda ou lote. |
+
+A cor da tela é a resposta:
 
 | Cor | Significado |
 |---|---|
-| Verde | Gravado |
-| Amarelo | Já está neste lote |
-| Vermelho | Leitura com erro; leia de novo |
+| Verde | Deu certo |
+| Roxo | Saiu do estoque |
+| Amarelo | Já tinha sido lido, ou nada mudou |
+| Vermelho | Leitura com erro, brinco não cadastrado ou que consta fora do estoque |
 
-O chip que mede temperatura mostra o valor no painel e na lista, junto com o número.
+4. Toque num brinco da lista para preencher as informações extras ou apagar a leitura. Apagar desfaz o que ela mudou.
+5. **Digitar** serve para o brinco sem chip ou quando o chip não lê.
+6. Toque em **Finalizar** quando terminar. A sessão fica na lista: toque nela para ver o resultado, continuar lendo ou apagar.
 
-4. Toque no painel ou em uma leitura da lista para preencher as informações extras ou apagar.
-5. Em **Lotes**, crie ou troque de lote.
-
-No botão **•••** fica o que se usa menos: digitar um número, procurar um animal, receber o rebanho, salvar o arquivo no celular, enviar planilha ou lista de números e ver os dados que o bastão mandou.
-
-### Trazer o rebanho do computador
-
-1. No computador, clique no **ícone do celular**, no alto, e em **Levar o rebanho**. Mande o arquivo para o celular por WhatsApp, e-mail ou Drive.
-2. No celular, toque em **Contagem → Receber do computador** e escolha o arquivo. A tela verde diz que o arquivo foi conferido. A vermelha diz que ele foi recusado, e o rebanho anterior continua. Um rebanho novo substitui o anterior.
+O chip que mede temperatura mostra o valor junto com o número. O que se usa menos fica no **•••**.
 
 ### Contar o rebanho
 
-1. Em **Contagem**, toque em **Nova contagem** e escolha a fazenda e, se quiser, o lote.
-2. Passe o bastão. O contador mostra quantos já passaram e quantos faltam.
+1. Em **Contagem**, toque em **Nova contagem** e escolha a fazenda e, se quiser, o lote. Se ela não estiver no celular, escreva o nome: não precisa receber nada do computador antes.
+2. Passe o bastão. Com **Cadastrar animais novos** marcado, o chip desconhecido vira um animal novo daquele lugar. Desmarcado, ele aparece em vermelho.
 
 | Cor | Significado |
 |---|---|
@@ -66,14 +73,27 @@ No botão **•••** fica o que se usa menos: digitar um número, procurar um
 4. Leitura por engano: toque nela na lista para tirar.
 5. Toque em **Finalizar**. O app guarda a lista de quem faltou e oferece o envio ao computador.
 
-### Passar para o computador
+### Mandar para o computador
 
-1. No celular, toque em **Enviar ao computador** e escolha como mandar: Bluetooth, WhatsApp, e-mail ou Drive.
+1. Toque em **Enviar** ou em **••• → Enviar ao computador** e escolha Bluetooth, WhatsApp, e-mail ou Drive. O que estiver em andamento é finalizado, depois de você confirmar.
 2. No computador, abra o Inventário de Brincos, clique no **ícone do celular** e em **Trazer do celular**.
 
 Para receber por Bluetooth no Mac, ligue antes **Ajustes do Sistema → Geral → Compartilhamento → Compartilhamento Bluetooth**.
 
-Pode enviar tudo quantas vezes quiser: o computador não duplica leituras nem contagens. **Atualize os dois programas juntos:** o app 0.7 só troca arquivos com o Inventário de Brincos a partir do [PR 5](https://github.com/TheKing1248/inventario-brincos/pull/5). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
+Pode enviar quantas vezes quiser: nada é duplicado. Se um brinco mudou no computador depois da leitura no campo, vale o que está no computador, e ele avisa.
+
+### Trazer do computador
+
+1. No computador, clique no **ícone do celular** e em **Levar o rebanho**. Mande o arquivo por WhatsApp, e-mail ou Drive.
+2. No celular, toque em **••• → Receber do computador** e escolha o arquivo. A tela verde diz que ele foi conferido. A vermelha diz que foi recusado, e nada muda.
+
+O que foi feito no celular e ainda não chegou ao computador continua no celular.
+
+**Atualize os dois programas juntos:** o app 0.8 só troca arquivos com o Inventário de Brincos que usa a versão 3 do formato, no [PR 5](https://github.com/TheKing1248/inventario-brincos/pull/5). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
+
+### Apagar as leituras do bastão
+
+**••• → Apagar as leituras do bastão…** mostra quantas leituras estão guardadas na memória do bastão e pede confirmação. **Não dá para desfazer**, e o app não copia essas leituras antes. O que já está no app continua nele.
 
 ## Gerar o APK
 

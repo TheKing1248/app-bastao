@@ -1,29 +1,80 @@
 package br.com.bastao
 
-import android.content.ContentValues
-import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
 
 /** O rebanho trazido do computador e as contagens feitas no celular. */
-class HerdStore(private val helper: SQLiteOpenHelper) {
+class HerdStore(private val helper: Database) {
 
     // --- rebanho
 
-    /** Troca o rebanho inteiro pelo do arquivo. As contagens finalizadas não mudam. */
-    fun replaceHerd(herd: Herd) = transaction { db ->
-        db.delete("farm", null, null)
-        db.delete("animal", null, null)
-        for (f in herd.farms) db.insertOrThrow("farm", null, values("id" to f.id, "name" to f.name))
-        for (a in herd.animals) {
-            db.insertOrThrow(
-                "animal", null, values(
-                    "id" to a.id, "chip" to a.chip, "visual" to a.visual, "brand" to a.brand, "name" to a.name,
-                    "category" to a.category, "farm_id" to a.farmId, "lot" to a.lot, "paddock" to a.paddock,
-                    "status" to a.status
-                )
-            )
+    /**
+     * Troca o rebanho inteiro pelo do arquivo e marca as contagens que o computador já recebeu. Os animais
+     * cadastrados no celular continuam enquanto a contagem deles não chegar lá. As contagens não mudam.
+     */
+    fun replaceHerd(file: ComputerFile) {
+        val herd = file.herd
+        val finished = finishedCountings()
+        helper.transaction { db ->
+            for (c in finished) {
+                val received = (c.name to c.startedAt.toSeconds()) in file.receivedCountings
+                db.update("counting", values("received" to received), "id = ?", arrayOf(c.id.toString()))
+            }
+            val localFarms = farms().filter { it.isLocal }
+            val waiting = animals("id < 0 AND id IN (SELECT i.animal_id FROM count_item i " +
+                "JOIN counting c ON c.id = i.counting_id WHERE c.received = 0)")
+            val known = herd.animals.flatMapTo(HashSet()) { it.identities() }
+            val kept = waiting.filter { a -> a.identities().none { it in known } }
+            db.delete("farm", null, null)
+            db.delete("animal", null, null)
+            for (f in herd.farms) insertFarm(db, f)
+            for (a in herd.animals) insertAnimal(db, a)
+            for (a in kept) {
+                val farm = localFarms.firstOrNull { it.id == a.farmId }
+                val sameFarm = herd.farms.firstOrNull { it.name.equals(farm?.name, ignoreCase = true) }
+                insertAnimal(db, if (sameFarm == null) a else a.copy(farmId = sameFarm.id))
+                if (sameFarm == null && farm != null) insertFarm(db, farm)
+            }
         }
+    }
+
+    private fun Animal.identities() = listOf(chip, visual, brand.uppercase()).filter { it.isNotEmpty() }
+
+    private fun insertFarm(db: SQLiteDatabase, f: Farm) {
+        db.insertWithOnConflict("farm", null, values("id" to f.id, "name" to f.name), SQLiteDatabase.CONFLICT_IGNORE)
+    }
+
+    private fun insertAnimal(db: SQLiteDatabase, a: Animal) {
+        db.insertOrThrow(
+            "animal", null, values(
+                "id" to a.id, "chip" to a.chip, "visual" to a.visual, "brand" to a.brand, "name" to a.name,
+                "category" to a.category, "farm_id" to a.farmId, "lot" to a.lot, "paddock" to a.paddock,
+                "status" to a.status
+            )
+        )
+    }
+
+    /** A fazenda com este nome; se não existe, uma nova, que o computador também vai cadastrar. */
+    fun farmNamed(name: String): Farm =
+        farms().firstOrNull { it.name.equals(name, ignoreCase = true) }
+            ?: Farm(nextLocalId("farm"), name).also { insertFarm(helper.writableDatabase, it) }
+
+    /** Cadastra o animal na fazenda e no lote da contagem. */
+    fun register(counting: Counting, chip: String = "", visual: String = "", brand: String = ""): Animal =
+        Animal(nextLocalId("animal"), chip, visual, brand, farmId = counting.farm.id, lot = counting.lot)
+            .also { insertAnimal(helper.writableDatabase, it) }
+
+    // Os números de contagens antigas não podem voltar a ser usados: elas ainda apontam para eles.
+    private fun nextLocalId(table: String): Long {
+        val used = if (table == "farm") "SELECT farm_id FROM counting" else "SELECT animal_id FROM count_item"
+        return query("SELECT MIN(0, (SELECT MIN(id) FROM (SELECT id FROM $table UNION ALL $used UNION ALL SELECT 0))) - 1") {
+            it.getLong(0)
+        }.single()
+    }
+
+    /** Um animal cadastrado numa contagem some junto com a última leitura dele. */
+    private fun dropOrphans(db: SQLiteDatabase) {
+        db.execSQL("DELETE FROM animal WHERE id < 0 AND id NOT IN (SELECT animal_id FROM count_item WHERE animal_id IS NOT NULL)")
+        db.execSQL("DELETE FROM farm WHERE id < 0 AND id NOT IN (SELECT farm_id FROM counting) AND id NOT IN (SELECT farm_id FROM animal)")
     }
 
     fun farms(): List<Farm> = query("SELECT id, name FROM farm ORDER BY name COLLATE NOCASE") {
@@ -35,7 +86,11 @@ class HerdStore(private val helper: SQLiteOpenHelper) {
         farmId, Animal.IN_HERD
     ) { it.getString(0) }
 
-    fun animalByChip(chip: String): Animal? = animals("chip = ?", chip).firstOrNull()
+    /** O animal que tem este chip ou este brinco numerado. */
+    fun animalByTag(key: String): Animal? =
+        animals(if (key.startsWith("V-")) "visual = ?" else "chip = ?", key).firstOrNull()
+
+    fun hasAnimals(farmId: Long) = animals("farm_id = ?", farmId).isNotEmpty()
 
     /**
      * Animais com este chip, número do brinco (de qualquer cor) ou marca de fogo; os do rebanho primeiro.
@@ -82,22 +137,25 @@ class HerdStore(private val helper: SQLiteOpenHelper) {
     /** A mais recente primeiro. */
     fun finishedCountings(): List<Counting> = countings("finished_at IS NOT NULL")
 
+    /** As que o computador ainda não confirmou, na ordem em que foram feitas. */
+    fun countingsToSend(): List<Counting> = countings("finished_at IS NOT NULL AND received = 0").reversed()
+
     private fun countings(where: String): List<Counting> = query(
-        "SELECT id, name, farm_id, farm_name, lot, responsible, started_at, finished_at " +
+        "SELECT id, name, farm_id, farm_name, lot, responsible, started_at, finished_at, registers " +
             "FROM counting WHERE $where ORDER BY id DESC"
     ) {
         Counting(
             it.getLong(0), it.getString(1), Farm(it.getLong(2), it.getString(3)), it.getString(4), it.getString(5),
-            it.getLong(6), if (it.isNull(7)) null else it.getLong(7)
+            it.getLong(6), if (it.isNull(7)) null else it.getLong(7), it.getInt(8) != 0
         )
     }
 
-    fun start(name: String, farm: Farm, lot: String, responsible: String, now: Long) {
+    fun start(name: String, farm: Farm, lot: String, responsible: String, registers: Boolean, now: Long) {
         check(openCounting() == null)
         helper.writableDatabase.insertOrThrow(
             "counting", null, values(
                 "name" to name, "farm_id" to farm.id, "farm_name" to farm.name, "lot" to lot,
-                "responsible" to responsible, "started_at" to now
+                "responsible" to responsible, "started_at" to now, "registers" to registers
             )
         )
     }
@@ -132,12 +190,14 @@ class HerdStore(private val helper: SQLiteOpenHelper) {
         )
     }
 
-    fun deleteItem(id: Long) {
-        helper.writableDatabase.delete("count_item", "id = ?", arrayOf(id.toString()))
+    fun deleteItem(id: Long) = helper.transaction { db ->
+        db.delete("count_item", "id = ?", arrayOf(id.toString()))
+        dropOrphans(db)
     }
 
-    fun deleteCounting(id: Long) {
-        helper.writableDatabase.delete("counting", "id = ?", arrayOf(id.toString()))
+    fun deleteCounting(id: Long) = helper.transaction { db ->
+        db.delete("counting", "id = ?", arrayOf(id.toString()))
+        dropOrphans(db)
     }
 
     /** Tudo o que foi lido, o mais recente primeiro; numa contagem finalizada, também quem faltou. */
@@ -173,7 +233,7 @@ class HerdStore(private val helper: SQLiteOpenHelper) {
     /** Fecha a contagem e grava a lista de quem faltou, que não muda mais. */
     fun finish(counting: Counting, now: Long) {
         val missing = missing(counting)
-        transaction { db ->
+        helper.transaction { db ->
             for (a in missing) insertItem(db, counting.id, a, a.chip, CountResult.MISSING, "", "", now)
             db.update("counting", values("finished_at" to now), "id = ?", arrayOf(counting.id.toString()))
         }
@@ -181,29 +241,8 @@ class HerdStore(private val helper: SQLiteOpenHelper) {
 
     // --- SQL
 
-    private fun transaction(work: (SQLiteDatabase) -> Unit) {
-        val db = helper.writableDatabase
-        db.beginTransaction()
-        try {
-            work(db)
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
-
     private fun exists(sql: String, vararg args: Any) = query(sql, *args) { true }.isNotEmpty()
 
-    private fun <T> query(sql: String, vararg args: Any, read: (Cursor) -> T): List<T> =
-        helper.readableDatabase.rawQuery(sql, args.map { it.toString() }.toTypedArray()).use { c ->
-            buildList { while (c.moveToNext()) add(read(c)) }
-        }
-
-    private fun values(vararg pairs: Pair<String, Any?>) = ContentValues().apply {
-        for ((column, value) in pairs) when (value) {
-            null -> putNull(column)
-            is Long -> put(column, value)
-            else -> put(column, value.toString())
-        }
-    }
+    private fun <T> query(sql: String, vararg args: Any, read: (android.database.Cursor) -> T): List<T> =
+        helper.query(sql, *args, read = read)
 }

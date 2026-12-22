@@ -1,10 +1,10 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.7, 22 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.8, 22 de dezembro de 2026.
 
 ## Resumo
 
-O aplicativo transforma um celular Android em coletor de campo para um bastão leitor de chips bovinos. Cada leitura chega por Bluetooth LE com um código de verificação. O aplicativo recalcula esse código, recusa a leitura que não confere e grava as demais num banco local. O rebanho cadastrado no computador vai para o celular num arquivo, e com ele o aplicativo identifica cada animal e faz a contagem do rebanho no curral. Leituras, informações extras e contagens voltam noutro arquivo, que pode ser importado várias vezes sem duplicar dados. Cada etapa da troca é conferida: a leitura por um CRC-16, os comandos do bastão por uma soma e os arquivos por um SHA-256.
+O aplicativo transforma um celular Android em coletor de campo para um bastão leitor de chips bovinos. Cada leitura chega por Bluetooth LE com um código de verificação. O aplicativo recalcula esse código, recusa a leitura que não confere e grava as demais num banco local. O aplicativo tem as tarefas do programa do computador: entrada, saída e conferência de brincos, consulta e contagem do rebanho. O estoque e o rebanho vão do computador para o celular num arquivo, mas não são obrigatórios: dá para começar do zero no campo. O que foi feito volta noutro arquivo, que pode ser importado várias vezes sem duplicar dados. O banco do computador é o principal, e é ele que decide o que cada leitura muda. Cada etapa da troca é conferida: a leitura por um CRC-16, os comandos do bastão por uma soma e os arquivos por um SHA-256.
 
 ## 1. Problema
 
@@ -21,8 +21,8 @@ O aplicativo precisa, portanto:
 ## 2. Visão geral
 
 ```
- chip ──134,2 kHz──▶ bastão ──Bluetooth LE──▶ aplicativo ◀──rebanho────── Inventário de Brincos
-                                               │  │  ──leituras e──▶
+ chip ──134,2 kHz──▶ bastão ──Bluetooth LE──▶ aplicativo ◀──estoque, rebanho── Inventário de Brincos
+                                               │  │  ──sessões e──▶
                                                │  │    contagens
                                                │  confere
                                                │  o código
@@ -36,19 +36,22 @@ O aplicativo precisa, portanto:
 | `BleConnection.kt` | Conexão Bluetooth LE |
 | `ReaderConnection.kt` | Conexão Bluetooth clássica (SPP) |
 | `LineFramer.kt` | Junta os pedaços recebidos em linhas inteiras |
-| `ReaderCommands.kt` | Comandos de hora e bateria, e separação das respostas do bastão |
+| `ReaderCommands.kt` | Comandos de hora, bateria e memória, e separação das respostas do bastão |
 | `VerificationCode.kt` | Calcula e confere o código de verificação |
 | `TagParser.kt` | Extrai o número do chip da linha |
-| `ReadingStore.kt` | Banco SQLite: criação, lotes e leituras |
-| `HerdStore.kt` | Rebanho e contagens, no mesmo banco |
-| `Herd.kt` | Animal, fazenda e leitura do arquivo do rebanho |
+| `Database.kt` | Banco SQLite: criação e atualização |
+| `Stock.kt` | Tarefas, situações de um brinco e regras do estoque |
+| `StockStore.kt` | Brincos, sessões e leituras, no banco |
+| `HerdStore.kt` | Rebanho e contagens, no banco |
+| `Herd.kt` | Animal e fazenda |
+| `ComputerFile.kt` | Lê o arquivo que vem do computador |
 | `Counting.kt` | Regras da contagem |
 | `Envelope.kt` | Verificação dos arquivos trocados com o computador |
 | `TransferFile.kt` | Gera o arquivo para o computador |
 | `Palette.kt`, `Label.kt`, `CardAdapter.kt` | Cores, forma de mostrar um brinco e cartões das leituras |
-| `BastaoApp.kt` | Estado que sobrevive à rotação da tela: conexão, modo, lote, última leitura |
+| `BastaoApp.kt` | Estado que sobrevive à rotação da tela: conexão, tarefa, lote e local, última leitura |
 | `ReaderActivity.kt` | O que as duas telas têm em comum: bastão, painel, arquivos |
-| `MainActivity.kt` | Tela Leitura |
+| `MainActivity.kt` | Telas Entrada, Saída, Conferência e Brincos |
 | `CountActivity.kt` | Tela Contagem |
 
 Fora o próprio Android, a única biblioteca é a `androidx.core`, usada para entregar o arquivo a outros aplicativos com segurança.
@@ -74,7 +77,7 @@ UFDXB    901 025000195597*BBC5\r
 
 O Bluetooth LE pode partir a linha em pedaços, e por isso o aplicativo só a processa no fim (`\r`). Se o fim não chegar em 0,4 segundo, a linha é aceita só se já estiver completa. Uma linha do `RFID_UART` sem o código nunca é considerada completa.
 
-Um chip que mede temperatura manda o valor depois do número: `UFDXB    900 000000000001 38.5*CCCC` (número fictício). O código de verificação cobre a temperatura também. Ela é mostrada em °C na leitura e não ocupa coluna no banco, porque já está na linha original. Um chip entra uma vez por lote: numa releitura, o painel mostra a temperatura nova, mas a gravada continua sendo a primeira. Ainda não se sabe com que precisão o chip mede, e por isso o valor não deve ser usado como diagnóstico.
+Um chip que mede temperatura manda o valor depois do número: `UFDXB    900 000000000001 38.5*CCCC` (número fictício). O código de verificação cobre a temperatura também. Ela é mostrada em °C na leitura e não ocupa coluna no banco, porque já está na linha original. Um chip entra uma vez por sessão: numa releitura, o painel mostra a temperatura nova, mas a gravada continua sendo a primeira. Ainda não se sabe com que precisão o chip mede, e por isso o valor não deve ser usado como diagnóstico.
 
 O bastão pode mandar uma linha `ERROR` depois de uma leitura boa. Ela é ignorada.
 
@@ -82,12 +85,14 @@ Também são aceitos bastões de Bluetooth clássico, bastões em modo teclado e
 
 ### Comandos enviados ao bastão
 
-Ao conectar no `RFID_UART` por Bluetooth LE, o aplicativo manda dois comandos pela característica FFE1. A bateria é perguntada de novo a cada 5 minutos.
+Ao conectar no `RFID_UART` por Bluetooth LE, o aplicativo manda dois comandos pela característica FFE1: hora e bateria. Os outros só saem quando alguém pede. A bateria é perguntada de novo a cada 5 minutos.
 
 | Função | Pedido | Resposta |
 |---|---|---|
 | Acertar a hora | `0A FF 08 20 AA MM DD hh mm ss CONF` | `0B 00 02 00 F3` |
 | Ler a bateria | `0A FF 02 25 D0` | `0B 00 03 00 PP CONF`, com a porcentagem em `PP` |
+| Contar as guardadas | `0A FF 02 40 B5` | `0B 00 06 00 NN NN NN NN CONF`, com a quantidade em `NN` |
+| Apagar as guardadas | `0A FF 02 42 B3` | a resposta nunca foi vista; ver abaixo |
 
 - `CONF` é o complemento de dois da soma dos bytes anteriores. A hora é a do celular, com ano de dois dígitos.
 - A resposta não diz a que pedido pertence. Por isso vai um comando por vez, com espera de até 2 segundos, e o tamanho da resposta é conferido.
@@ -96,7 +101,19 @@ Ao conectar no `RFID_UART` por Bluetooth LE, o aplicativo manda dois comandos pe
 - **••• → Acertar data e hora do bastão** repete o acerto e mostra a data e a hora que o bastão aceitou. É sempre a hora do celular: uma hora escolhida à mão seria trocada na conexão seguinte.
 - Outros bastões e a conexão SPP não recebem nenhum comando.
 
-Os comandos foram descobertos e confirmados numa gravação do bastão real, descrita em [DATA_E_HORA_DO_BASTAO.md](https://github.com/TheKing1248/inventario-brincos/blob/claude/project-thread-bruvie/docs/DATA_E_HORA_DO_BASTAO.md). **O aplicativo não tem, e não deve ter, o comando `42`, que apaga as leituras guardadas, nem o `23`, que grava ajustes de função desconhecida.** Um teste garante que só existem os dois da tabela.
+Os comandos foram descobertos e confirmados numa gravação do bastão real, descrita em [DATA_E_HORA_DO_BASTAO.md](https://github.com/TheKing1248/inventario-brincos/blob/claude/project-thread-bruvie/docs/DATA_E_HORA_DO_BASTAO.md). **O aplicativo não tem, e não deve ter, o comando `23`, que grava ajustes de função desconhecida.** Um teste garante que só existem os quatro da tabela.
+
+#### Apagar as leituras guardadas
+
+O comando `42` não tem volta, e por isso só sai depois de um toque e de uma confirmação:
+
+1. **••• → Apagar as leituras do bastão…** conta as guardadas (`40`). Sem resposta, nada é apagado.
+2. O aviso mostra a quantidade e diz que não dá para desfazer.
+3. Depois da confirmação, conta de novo. Se o número mudou, pergunta outra vez.
+4. Manda o `42` uma vez só, com espera de até 10 segundos. Ele nunca é repetido sozinho.
+5. Conta de novo e mostra o que aconteceu: apagadas, quantas restam, ou sem confirmação do bastão.
+
+O passo 5 existe porque a resposta do bastão ao `42` é desconhecida: o resultado vem da contagem, e não dela. O fluxo só foi testado com um bastão simulado. O programa do computador segue os mesmos passos.
 
 ## 4. Código de verificação
 
@@ -136,23 +153,42 @@ SQLite, no arquivo `leituras.db`, dentro da área privada do aplicativo.
 
 | Tabela | Colunas |
 |---|---|
-| `batch` (lote) | `id`, `name` |
-| `reading` (leitura) | `id`, `batch_id`, `number`, `read_at`, `chip_type`, `raw_line` |
+| `stock_tag` (brinco) | `tag`, `visual_number`, `description`, `lot`, `place`, `note`, `status`, `updated_at` |
+| `session` (sessão) | `id`, `mode`, `name`, `started_at`, `finished_at`, `sent`, `received` |
+| `session_reading` (leitura) | `id`, `session_id`, `tag`, `read_at`, `result`, `new_status`, `lot`, `place`, `reason`, `chip_type`, `raw_line` |
 | `tag_info` (informações extras) | `number`, `visual_number`, `description`, `place`, `note`, `updated_at` |
 | `farm` (fazenda) | `id`, `name` |
 | `animal` | `id`, `chip`, `visual`, `brand`, `name`, `category`, `farm_id`, `lot`, `paddock`, `status` |
-| `counting` (contagem) | `id`, `name`, `farm_id`, `farm_name`, `lot`, `responsible`, `started_at`, `finished_at` |
+| `counting` (contagem) | `id`, `name`, `farm_id`, `farm_name`, `lot`, `responsible`, `started_at`, `finished_at`, `registers`, `received` |
 | `count_item` (item da contagem) | `id`, `counting_id`, `animal_id`, `chip`, `visual`, `brand`, `label`, `read_at`, `result`, `detail`, `raw_line` |
 
-- Um chip entra **uma vez por lote**, por regra do próprio banco (`UNIQUE(batch_id, number)`).
-- As informações extras pertencem ao chip, e não à leitura: valem em qualquer lote.
+- Um brinco entra **uma vez por sessão**, por regra do próprio banco (`UNIQUE(session_id, tag)`).
+- `stock_tag` é a cópia do que está no computador. O que foi feito no celular não a altera: fica nas leituras (`new_status`) e é somado na hora de mostrar. Assim, apagar uma leitura desfaz o efeito dela.
+- Uma sessão enviada (`sent`) não pode ser continuada. O que vier depois é outra sessão, e o computador reconhece cada uma pelo modo e pelo início.
+- `received` só é marcado quando o arquivo do computador diz que a sessão chegou.
+- As informações extras pertencem ao brinco, e não à leitura.
 - `raw_line` guarda a linha original com o código, e por isso a conferência pode ser refeita a qualquer momento, inclusive no computador.
 - Uma leitura recusada não entra no banco. As últimas 100 linhas recebidas, boas ou não, ficam na memória até o aplicativo fechar, em **••• → Dados recebidos do bastão**.
-- `farm` e `animal` são uma cópia do computador, trocada inteira a cada recebimento. O celular não altera o cadastro de animais.
+- `farm` e `animal` são uma cópia do computador, trocada a cada recebimento. Fazendas e animais criados no campo têm número negativo e continuam no celular até o computador confirmar que chegaram.
 - `count_item` guarda a identificação do animal, e não só o número interno. Assim, um rebanho novo não muda contagens antigas.
-- Apagar um lote ou uma leitura não apaga as informações extras do chip.
+- Apagar uma sessão ou uma leitura não apaga as informações extras do chip.
 
-## 6. Contagem do rebanho
+## 6. Tarefas
+
+### Estoque de brincos
+
+As regras são as de `inventario/estoque.py`, no programa do computador. Quem decide é ele: o resultado no celular é uma previsão, feita com o que o celular conhece.
+
+| Situação do brinco | Entrada | Saída | Conferência |
+|---|---|---|---|
+| Não cadastrado | Entra no estoque | Não cadastrado | Não cadastrado |
+| Em estoque | Já estava | Sai, com o motivo | Está no estoque |
+| Fora do estoque | Volta ao estoque | Já estava fora | Consta fora do estoque |
+| Num animal | Nada muda | Nada muda | Consta fora do estoque |
+
+Enquanto o celular não recebeu o estoque, um brinco desconhecido na Saída ou na Conferência aparece como "Anotado": o celular não tem como saber se ele está cadastrado, e o computador resolve na importação.
+
+### Contagem do rebanho
 
 As regras são as mesmas de `inventario/contagem.py`, no programa do computador. **Esperados** são os animais com situação "rebanho" na fazenda e, se escolhido, no lote. O nome do lote não diferencia maiúsculas.
 
@@ -160,9 +196,10 @@ As regras são as mesmas de `inventario/contagem.py`, no programa do computador.
 |---|---|---|
 | `contado` | O animal é esperado ali | Verde |
 | `outro_lote` / `outra_fazenda` | O animal consta em outro lugar; o lugar aparece no painel | Amarelo |
-| `sem_animal` | O chip não está em nenhum animal | Vermelho |
+| `sem_animal` | O chip não está em nenhum animal, e a contagem não cadastra novos | Vermelho |
 | `faltando` | Gravado ao finalizar, para cada esperado que não passou | |
 
+- **Contagem que cadastra:** com "Cadastrar animais novos", o chip, brinco ou marca de fogo desconhecido vira um animal do lugar contado. Fazenda e lote também podem ser criados ali. É assim que se começa do zero no campo.
 - Um animal conta uma vez só. A segunda leitura avisa "Já foi contado".
 - Animal vendido, morto ou desaparecido não é contado, e o painel mostra a situação dele.
 - O animal sem chip é contado pelo brinco numerado ou pela marca de fogo. Se o número existir em mais de um animal, o aplicativo pergunta qual é.
@@ -180,7 +217,7 @@ O arquivo funciona sem internet, pode ir por Bluetooth, WhatsApp, e-mail ou Driv
 Os dois arquivos têm o mesmo envelope, em JSON e UTF-8. O conteúdo vai dentro dele, como texto:
 
 ```json
-{"formato": "rebanho-para-o-celular", "versao": 2, "sha256": "0eda766d…", "conteudo": "{\"fazendas\": …}"}
+{"formato": "rebanho-para-o-celular", "versao": 3, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
 ```
 
 `sha256` é o SHA-256 de `formato`, `versao` e `conteudo`, separados por quebra de linha. Quem recebe confere o formato, a versão e a conta, nesta ordem, antes de ler o conteúdo.
@@ -206,30 +243,40 @@ Formato `rebanho-para-o-celular`, gerado na tela **Celular**, em **Levar o reban
  "fazendas": [{"id": 1, "nome": "Boa Vista"}],
  "animais": [{"id": 7, "chip": "901025000195597", "visual": "V-AMARELO-0123", "marca_fogo": "", "nome": "",
               "sexo": "F", "categoria": "Vaca", "raca": "", "fazenda_id": 1, "lote": "A", "pasto": "",
-              "situacao": "rebanho"}]}
+              "situacao": "rebanho"}],
+ "brincos": [{"tag": "901025000195597", "numero_visual": "", "descricao": "", "lote": "Compra 1", "local": "Curral",
+              "observacao": "", "status": "ativo", "atualizado_em": "2026-12-22 08:00:00"}],
+ "sessoes_recebidas": [{"modo": "entrada", "inicio": "2026-12-22 07:50:00"}],
+ "contagens_recebidas": [{"nome": "Balanço 2026", "inicio": "2026-12-22 07:50:00"}]}
 ```
 
-Vão os animais de todas as situações, para o aplicativo avisar quando passa um que consta como vendido. Se o arquivo for recusado, o rebanho anterior fica como estava.
+As duas últimas listas dizem ao celular o que já chegou. Só então ele deixa de somar aquelas leituras à cópia do estoque.
+
+Vão os animais de todas as situações, para o aplicativo avisar quando passa um que consta como vendido. Se o arquivo for recusado, tudo fica como estava.
 
 ### Do celular para o computador
 
-Formato `celular-para-o-computador`, com todas as leituras e as contagens finalizadas. O conteúdo:
+Formato `celular-para-o-computador`, com as sessões finalizadas, as informações extras editadas e as contagens finalizadas. O conteúdo:
 
 ```json
 {"gerado_em": "2026-12-22 18:12:52",
- "leituras": [{"chip": "901025000195597", "numero_visual": "0123", "lote": "Curral",
-               "lido_em": "2026-12-22 08:00:00", "alterado_em": "2026-12-22 08:03:10", "tipo_chip": "FDXB",
-               "codigo": "BBC5", "linha_do_bastao": "UFDXB    901 025000195597*BBC5"}],
+ "sessoes": [{"modo": "entrada", "nome": "", "inicio": "2026-12-22 07:50:00", "fim": "2026-12-22 08:10:00",
+              "leituras": [{"tag": "901025000195597", "lido_em": "2026-12-22 08:00:00", "lote": "Compra 1",
+                            "local": "Curral", "tipo_chip": "FDXB",
+                            "linha_do_bastao": "UFDXB    901 025000195597*BBC5"}]}],
+ "cadastros": [{"tag": "901025000195597", "numero_visual": "0123", "alterado_em": "2026-12-22 08:03:10"}],
  "contagens": [{"nome": "Balanço 2026", "fazenda": "Boa Vista", "lote": "A", "responsavel": "Ana",
-                "inicio": "2026-12-22 07:50:00", "fim": "2026-12-22 09:00:00",
+                "inicio": "2026-12-22 07:50:00", "fim": "2026-12-22 09:00:00", "fazenda_nova": false,
                 "itens": [{"animal": 7, "chip": "901025000195597", "visual": "V-AMARELO-0123", "marca_fogo": "",
                            "lido_em": "2026-12-22 08:00:00", "resultado": "contado", "detalhe": "",
                            "linha_do_bastao": "UFDXB    901 025000195597*BBC5"}]}]}
 ```
 
 - `temperatura`, em °C, aparece na leitura quando o chip mede. O valor também está em `linha_do_bastao`.
-- Nas leituras, um campo sem dado não aparece. `descricao`, `local` e `observacao` completam as informações extras.
-- As datas estão no fuso do celular. `alterado_em` é a mais recente entre a leitura e a edição das informações extras.
+- Um campo sem dado não aparece.
+- `modo` é `entrada`, `saida` ou `conferencia`. Na saída, `motivo` diz por que o brinco saiu.
+- `fazenda_nova` diz que a fazenda foi criada no campo. Um animal criado no campo tem `"novo": true` no lugar de `animal`.
+- As datas estão no fuso do celular. `alterado_em` é a data em que as informações extras foram editadas.
 - `linha_do_bastao` fica vazia quando o número foi digitado ou o animal foi contado na mão.
 - O arquivo é compartilhado com o tipo `text/plain`, porque o Bluetooth do Android só aceita uma lista fixa de tipos, que não inclui JSON nem CSV.
 
@@ -239,16 +286,18 @@ Formato `celular-para-o-computador`, com todas as leituras e as contagens finali
 
 Ficam em `inventario/armazenamento/celular.py`, no repositório do Inventário de Brincos:
 
+- antes de importar, o banco é copiado para a pasta `antes_do_celular`, que guarda as 10 últimas cópias;
 - o código de verificação é conferido de novo, e a linha que não confere é ignorada;
-- um brinco novo entra no estoque; a situação de um brinco já cadastrado não muda;
-- um campo vazio no celular nunca apaga o que está no computador;
-- com valores diferentes dos dois lados, vale o mais recente;
-- cada lote vira uma sessão "Celular: nome do lote", com as datas das leituras;
-- um arquivo que não confere é recusado inteiro;
+- as leituras passam pelas regras do estoque do computador, em ordem de data;
+- **se o brinco mudou no computador depois da leitura no campo, vale o que está no computador**. O aviso diz quantas leituras não mudaram nada;
+- uma data no futuro, por relógio adiantado, conta como a hora da importação;
+- cada sessão aparece como "Celular: …", e a que está aberta no computador não é afetada;
+- nas informações extras, um campo vazio no celular nunca apaga o que está no computador, e com valores diferentes vale o mais recente;
 - cada contagem aparece em "Contagens anteriores", com os resultados do dia, e entra no histórico dos animais;
 - o animal é achado pelo brinco ou pela marca de fogo. O número interno só desempata uma marca repetida;
-- importar de novo não duplica leituras nem contagens;
-- é tudo ou nada: um erro no meio não deixa a importação pela metade.
+- fazenda e animais novos são cadastrados. Se o computador recusar um animal, por exemplo porque o brinco consta como vendido, só ele fica de fora;
+- importar de novo não duplica sessões nem contagens;
+- um arquivo que não confere é recusado inteiro, e um erro no meio não deixa a importação pela metade.
 
 ## 8. Aparência
 
@@ -266,25 +315,25 @@ Mudou uma cor ou uma frase em um dos programas? Mude no outro também.
 
 ## 10. Testes
 
-Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras da contagem, o arquivo do rebanho e o arquivo de transferência.
+Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras do estoque e da contagem, os comandos do bastão e os arquivos nos dois sentidos.
 
 Também foram simulados, fora do repositório:
 
 - conexão, queda, reconexão e espera esgotada com um bastão Bluetooth LE simulado, no Android 11 e no 15;
 - leitura, repetição, recusa, ficha, número digitado e modo teclado, no Android 7 e no 15;
-- atualização do banco da versão 0.2;
+- atualização do banco das versões 0.2 e 0.7;
 - acerto da hora, bateria, respostas atrasadas ou ausentes e leitura com temperatura, no Android 11 e no 15;
 - a contagem inteira, no Android 15: animal de fora, repetido, sem cadastro, contado na mão e tirado da lista;
 - arquivos do rebanho com um dado trocado e de outro tipo;
-- a ida e volta: rebanho gerado pelo programa do computador, contagem no aplicativo e importação, duas vezes, no programa.
+- apagar a memória do bastão, com número que muda no meio, resposta ausente e leituras que restam, no Android 11 e no 15;
+- o ciclo completo: entrada, saída, conferência e contagem num celular vazio, importação, duas vezes, no programa do computador, volta do estoque para o celular e um segundo envio.
 
 ## 11. Limites conhecidos
 
-- **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. A bateria, a contagem e a troca de dados só foram testadas em simulação.
-- O programa do computador ainda não mostra a temperatura.
+- **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo na 0.8, só foi testado em simulação.
 - No Android 7, só a posição dos elementos da tela foi conferida: o simulador não desenha essa versão corretamente.
 - A fórmula do código foi confirmada com três brincos.
 - O envio por Bluetooth ainda não foi testado num aparelho real.
 - O cadastro de animais só é alterado no computador. Um animal sem chip, brinco e marca de fogo não é reconhecido na volta: ele entra no aviso de linhas ignoradas.
-- O aplicativo não busca as leituras guardadas na memória do bastão.
+- O aplicativo não busca as leituras guardadas na memória do bastão. **Apagá-las sem copiar antes é perdê-las.**
 - O APK usa uma chave de teste e não serve para a Play Store.

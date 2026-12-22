@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="8dp">
+
+        <TextView
+            style="@style/FieldLabel"
+            android:labelFor="@+id/tag_number"
+            android:text="@string/number" />
+
+        <EditText
+            android:id="@+id/tag_number"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:imeOptions="actionDone"
+            android:importantForAutofill="no"
+            android:inputType="textVisiblePassword|textCapCharacters"
+            android:hint="@string/tag_hint" />
+
+        <TextView
+            style="@style/FieldLabel"
+            android:labelFor="@+id/tag_color"
+            android:text="@string/color_label" />
+
+        <Spinner
+            android:id="@+id/tag_color"
+            android:layout_width="match_parent"
+            android:layout_height="52dp" />
+    </LinearLayout>
+</ScrollView>

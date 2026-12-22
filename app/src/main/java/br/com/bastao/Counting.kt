@@ -13,6 +13,8 @@ data class Counting(
     val startedAt: Long,
     /** Nulo: em andamento. */
     val finishedAt: Long?,
+    /** Chip ou brinco desconhecido vira um animal novo desta fazenda, em vez de um aviso. */
+    val registers: Boolean = false,
 ) {
     val place: String get() = farm.name + if (lot.isEmpty()) "" else ", " + lotLabel(lot)
 }
@@ -39,6 +41,9 @@ data class CountItem(
     val rawLine: String,
 ) {
     val label: Label get() = Label.of(visual, brand, chip).let { if (it.number.isEmpty()) Label("", name) else it }
+
+    /** O animal foi cadastrado no celular. */
+    val isNew get() = animalId != null && animalId < 0
 }
 
 data class CountSummary(val expected: Int, val counted: Int, val missing: Int, val others: Int)

@@ -3,7 +3,18 @@ package br.com.bastao
 /** Número de identificação eletrônica ISO 11784: 3 dígitos de país/fabricante + 12 do animal. */
 data class Tag(val number: String) {
     val formatted: String get() = number.substring(0, 3) + " " + number.substring(3)
-    val label: Label get() = Label.of("", "", number)
+}
+
+/** Brinco sem chip, com número gravado. A chave é a do computador (inventario/identificacao.py). */
+object NumberedTag {
+    val COLORS = listOf("Amarelo", "Azul", "Vermelho", "Verde", "Laranja", "Branco", "Preto", "Rosa", "Roxo")
+    private val NUMBER = Regex("[0-9A-Z]{1,20}")
+
+    /** V-COR-NÚMERO, ou nulo se o número não serve. */
+    fun key(color: String, number: String): String? {
+        val clean = number.replace(Regex("[\\s.\\-_/]"), "").uppercase()
+        return if (NUMBER.matches(clean)) "V-${color.uppercase()}-$clean" else null
+    }
 }
 
 /**
