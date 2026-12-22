@@ -5,6 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.io.InputStream
 
 class ComputerFileTest {
     private val file = Envelope.wrap("rebanho-para-o-celular", JSONObject("""{"gerado_em":"2026-12-22 10:00:00",
@@ -45,6 +47,32 @@ class ComputerFileTest {
         assertEquals(FileProblem.NEWER_PROGRAM, problem(file.replace("\"versao\": 3", "\"versao\": 4")))
         assertEquals(FileProblem.CORRUPTED, problem(file.take(300)))
         assertEquals(FileProblem.CORRUPTED, problem(file.replace("Boa Vista", "Boa Vesta")))
+    }
+
+    // A soma confere, mas o conteúdo não é o combinado: antes, isto fechava o aplicativo.
+    @Test
+    fun `recusa arquivo conferido sem os campos`() {
+        fun wrapped(content: String) = Envelope.wrap("rebanho-para-o-celular", JSONObject(content))
+        assertEquals(FileProblem.CORRUPTED, problem(wrapped("{}")))
+        assertEquals(FileProblem.CORRUPTED, problem(wrapped("""{"fazendas":[{"id":"x"}],"animais":[],"brincos":[],
+            "sessoes_recebidas":[],"contagens_recebidas":[]}""")))
+        assertEquals(FileProblem.CORRUPTED, problem(wrapped("""{"fazendas":[3]}""")))
+        val text = "não é JSON"
+        val envelope = JSONObject().put("formato", "rebanho-para-o-celular").put("versao", Envelope.VERSION)
+            .put("conteudo", text).put("sha256", Envelope.checksum("rebanho-para-o-celular", Envelope.VERSION, text))
+        assertEquals(FileProblem.CORRUPTED, problem(envelope.toString()))
+    }
+
+    @Test
+    fun `arquivo grande demais nao enche a memoria`() {
+        var given = 0L
+        val endless = object : InputStream() {
+            override fun read() = 0
+            override fun read(b: ByteArray, off: Int, len: Int) = len.also { given += it }
+        }
+        assertThrows(IOException::class.java) { endless.readFile() }
+        assertTrue(given < MAX_FILE_BYTES + 100_000)
+        assertEquals("ok", "ok".byteInputStream().readFile().decodeToString())
     }
 
     @Test

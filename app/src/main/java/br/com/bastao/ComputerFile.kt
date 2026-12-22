@@ -1,6 +1,7 @@
 package br.com.bastao
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -19,9 +20,14 @@ class ComputerFile(
         private const val FORMAT = "rebanho-para-o-celular"
 
         /** Lança [RejectedFile] se o arquivo não é este ou não chegou inteiro. */
-        fun parse(text: String): ComputerFile {
-            val root = Envelope.open(FORMAT, text)
-            return ComputerFile(
+        fun parse(text: String): ComputerFile = try {
+            read(Envelope.open(FORMAT, text))
+        } catch (_: JSONException) { // falta um campo ou ele não é do tipo certo
+            throw RejectedFile(FileProblem.CORRUPTED)
+        }
+
+        private fun read(root: JSONObject) =
+            ComputerFile(
                 Herd(
                     root.list("fazendas") { Farm(it.getLong("id"), it.getString("nome")) }.distinctBy { it.id },
                     root.list("animais", ::animal).distinctBy { it.id }
@@ -30,7 +36,6 @@ class ComputerFile(
                 root.list("sessoes_recebidas") { it.getString("modo") to parseDate(it.getString("inicio")).toSeconds() }.toSet(),
                 root.list("contagens_recebidas") { it.getString("nome") to parseDate(it.getString("inicio")).toSeconds() }.toSet(),
             )
-        }
 
         private fun animal(a: JSONObject) = Animal(
             a.getLong("id"), a.optString("chip"), a.optString("visual"), a.optString("marca_fogo"),

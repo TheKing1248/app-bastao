@@ -63,6 +63,7 @@ class BastaoApp : Application() {
         fun onClockSet(time: Calendar?)
     }
 
+    private lateinit var database: Database
     lateinit var stock: StockStore
         private set
     lateinit var herd: HerdStore
@@ -132,13 +133,13 @@ class BastaoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val database = Database(this)
+        database = Database(this)
         stock = StockStore(database)
         herd = HerdStore(database)
     }
 
     /** O estoque e o rebanho que vieram do computador. */
-    fun receive(file: ComputerFile) {
+    fun receive(file: ComputerFile) = database.transaction {
         stock.replaceStock(file)
         herd.replaceHerd(file)
     }
@@ -250,8 +251,11 @@ class BastaoApp : Application() {
 
     /** Cadastra um animal na fazenda da contagem e já o conta. */
     fun countNew(counting: Counting, chip: String, visual: String, brand: String, rawLine: String = "") {
-        val animal = herd.register(counting, chip, visual, brand)
-        herd.countAnimal(counting, animal, rawLine, System.currentTimeMillis())
+        lateinit var animal: Animal
+        database.transaction {
+            animal = herd.register(counting, chip, visual, brand)
+            herd.countAnimal(counting, animal, rawLine, System.currentTimeMillis())
+        }
         publish(Scan(ScanResult.REGISTERED, animal.label, withTemperature(rawLine)))
     }
 

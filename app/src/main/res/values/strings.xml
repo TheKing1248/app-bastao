@@ -66,6 +66,8 @@
     <string name="receive_old_program">O arquivo é de uma versão antiga do programa. Atualize o programa do computador e envie de novo.</string>
     <string name="receive_newer_program">O programa do computador é mais novo que este app. Atualize o app.</string>
     <string name="receive_unreadable">Não foi possível abrir o arquivo.</string>
+    <string name="receive_confirm">Trocar o rebanho e os brincos deste celular pelos do arquivo? O que foi feito no campo continua.</string>
+    <string name="receive_action">Receber</string>
     <string name="receive_open_count">Finalize a contagem antes de receber do computador</string>
     <string name="find_animal">Procurar animal</string>
     <string name="find">Procurar</string>

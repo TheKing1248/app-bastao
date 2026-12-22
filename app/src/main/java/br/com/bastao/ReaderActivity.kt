@@ -85,6 +85,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     /** O que um bastão em modo teclado (HID) já digitou; Enter termina a leitura. */
     private val typed = StringBuilder()
+    private var typedAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -200,6 +201,11 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     // --- leituras
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            // O bastão manda o número de uma vez: uma tecla solta de antes não faz parte dele.
+            if (event.eventTime - typedAt > TYPING_PAUSE) typed.setLength(0)
+            typedAt = event.eventTime
+        }
         val char = event.unicodeChar.toChar()
         val ends = event.keyCode == KeyEvent.KEYCODE_ENTER && typed.isNotEmpty()
         if (!ends && (char <= ' ' && typed.isEmpty() || char < ' ')) return super.dispatchKeyEvent(event)
@@ -208,7 +214,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
                 val line = typed.toString()
                 // Limpa só depois do ACTION_UP, para o Enter não acionar um botão.
                 app.receive(line)
-            } else {
+            } else if (typed.length < LineFramer.MAX_LINE) {
                 typed.append(char)
             }
         } else if (ends && event.action == KeyEvent.ACTION_UP) {
@@ -652,7 +658,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     protected fun receiveFile(uri: Uri) {
         if (app.herd.openCounting() != null) return toast(R.string.receive_open_count)
         val text = try {
-            contentResolver.openInputStream(uri)?.use { it.readBytes() }?.decodeToString()
+            contentResolver.openInputStream(uri)?.use { it.readFile() }?.decodeToString()
         } catch (_: IOException) {
             null
         } catch (_: SecurityException) {
@@ -738,7 +744,8 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val sessions = Mode.entries.filter { it.hasSessions }.flatMap(app.stock::finishedSessions) + app.stock.openSessions()
         if (sessions.isEmpty()) return toast(R.string.nothing_to_export)
         val rows = sessions.sortedBy { it.startedAt }.map { it to app.stock.readings(it.id) }
-        shareFile(fileName(".csv"), "text/plain", TransferFile.spreadsheet(rows, app.stock::info))
+        val infos = app.stock.infos()
+        shareFile(fileName(".csv"), "text/plain", TransferFile.spreadsheet(rows) { infos[it] ?: TagInfo() })
     }
 
     /** Abre a lista do Android: Bluetooth, WhatsApp, e-mail, Drive... */
@@ -827,6 +834,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING
         )
         const val MIN_TAB_TEXT_DP = 11
+        const val TYPING_PAUSE = 2000L // milésimos
         const val REQUEST_BLUETOOTH = 1
         const val REQUEST_SAVE = 2
         const val REQUEST_ENABLE = 3

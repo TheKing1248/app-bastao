@@ -51,6 +51,9 @@ class StockStore(private val helper: Database) {
     /** As informações escritas no celular para um brinco que talvez ainda não esteja no estoque. */
     fun info(key: String): TagInfo = tag(key)?.info ?: edits("WHERE number = ?", key).firstOrNull()?.second ?: TagInfo()
 
+    /** As de todos os brincos. Para uma lista, em vez de [info] em cada linha. */
+    fun infos(): Map<String, TagInfo> = edits().toMap() + tags().associate { it.key to it.info }
+
     fun saveInfo(key: String, info: TagInfo) {
         helper.writableDatabase.insertWithOnConflict(
             "tag_info", null, values(
