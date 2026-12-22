@@ -64,7 +64,8 @@ class MainActivity : ReaderActivity() {
             }
         }
         showCount(session.done.toString(), label)
-        cards.show(app.stock.readings(session.id).map(::card))
+        val infos = app.stock.infos()
+        cards.show(app.stock.readings(session.id).map { card(it, infos[it.key] ?: TagInfo()) })
         showSide(R.string.type_animal, ::typeTag)
         showOption()
         mainAction.setText(R.string.finish)
@@ -114,10 +115,9 @@ class MainActivity : ReaderActivity() {
         }
     }
 
-    private fun card(reading: Reading): Card {
+    private fun card(reading: Reading, info: TagInfo): Card {
         val result = ScanResult.of(reading.result)
         val temperature = reading.temperature?.let(::formatTemperature).orEmpty()
-        val info = app.stock.info(reading.key)
         val number = if (reading.key.startsWith("V-")) "" else info.visualNumber
         val detail = if (result.good) listOf(reading.label.prefix, temperature, number, info.description)
         else listOf(getString(result.phrase), temperature)

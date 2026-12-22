@@ -2,7 +2,25 @@ package br.com.bastao
 
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.security.MessageDigest
+
+/** O maior arquivo aceito, já aberto; o de um rebanho grande tem menos de 5 MB. */
+const val MAX_FILE_BYTES = 20 * 1024 * 1024
+
+/** Lê tudo. Lança [IOException] se passar de [MAX_FILE_BYTES]: um arquivo enorme derrubaria o aplicativo. */
+fun InputStream.readFile(): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        val read = read(buffer)
+        if (read < 0) return out.toByteArray()
+        if (out.size() + read > MAX_FILE_BYTES) throw IOException("grande demais")
+        out.write(buffer, 0, read)
+    }
+}
 
 /** Por que um arquivo recebido foi recusado. */
 enum class FileProblem { NOT_OURS, OLD_PROGRAM, NEWER_PROGRAM, CORRUPTED }
@@ -42,7 +60,11 @@ object Envelope {
         if (version != VERSION) throw RejectedFile(FileProblem.NEWER_PROGRAM)
         val text = envelope.optString("conteudo")
         if (checksum(format, version, text) != envelope.optString("sha256")) throw RejectedFile(FileProblem.CORRUPTED)
-        return JSONObject(text)
+        return try {
+            JSONObject(text)
+        } catch (_: JSONException) {
+            throw RejectedFile(FileProblem.CORRUPTED)
+        }
     }
 
     fun checksum(format: String, version: Int, content: String): String =

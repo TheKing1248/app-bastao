@@ -51,6 +51,10 @@ class StockStore(private val helper: Database) {
     /** As informações escritas no celular para um brinco que talvez ainda não esteja no estoque. */
     fun info(key: String): TagInfo = tag(key)?.info ?: edit(key)?.let { TagInfo.of(it.changed, it.changedAt) } ?: TagInfo()
 
+    /** As de todos os brincos. Para uma lista, em vez de [info] em cada linha. */
+    fun infos(): Map<String, TagInfo> =
+        edits().associate { (key, edit) -> key to TagInfo.of(edit.changed, edit.changedAt) } + tags().associate { it.key to it.info }
+
     /** Guarda só o que mudou em relação a [shown], que é o que estava na ficha. */
     fun saveInfo(key: String, shown: TagInfo, typed: TagInfo, now: Long) {
         if (typed.values == shown.values) return

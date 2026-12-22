@@ -1,6 +1,7 @@
 package br.com.bastao
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -31,9 +32,16 @@ class ComputerFile(
         private const val FORMAT = "rebanho-para-o-celular"
 
         /** Lança [RejectedFile] se o arquivo não é este ou não chegou inteiro. */
-        fun parse(text: String): ComputerFile {
-            val root = Envelope.open(FORMAT, text)
-            return ComputerFile(
+        fun parse(text: String): ComputerFile = try {
+            read(Envelope.open(FORMAT, text))
+        } catch (_: JSONException) { // falta um campo ou ele não é do tipo certo
+            throw RejectedFile(FileProblem.CORRUPTED)
+        } catch (_: NumberFormatException) {
+            throw RejectedFile(FileProblem.CORRUPTED)
+        }
+
+        private fun read(root: JSONObject) =
+            ComputerFile(
                 Herd(
                     root.list("fazendas") { Farm(it.getLong("id"), it.getString("nome")) }.distinctBy { it.id },
                     root.list("animais", ::animal).distinctBy { it.id }
@@ -52,7 +60,6 @@ class ComputerFile(
                 root.getJSONArray("edicoes_recebidas").strings().toSet(),
                 root.getInt("divergencias"),
             )
-        }
 
         private fun animal(a: JSONObject) = Animal(
             a.getLong("id"), a.optString("chip"), a.optString("visual"), a.optString("marca_fogo"),
@@ -63,6 +70,7 @@ class ComputerFile(
 
         private fun iatf(i: JSONObject): Pair<Iatf, Map<Int, List<Long>>> {
             val days = i.getJSONArray("dias").let { d -> List(d.length(), d::getInt) }
+            if (days.isEmpty()) throw JSONException("IATF sem etapas")
             val stages = i.getJSONObject("etapas")
             return Iatf(i.getString("chave"), i.getString("nome"), days, parseDay(i.getString("d0"))) to
                 days.associateWith { day -> stages.optJSONArray("$day")?.let { a -> List(a.length(), a::getLong) }.orEmpty() }

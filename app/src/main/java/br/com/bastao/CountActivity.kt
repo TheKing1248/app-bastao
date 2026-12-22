@@ -37,7 +37,10 @@ class CountActivity : ReaderActivity() {
             Intent.ACTION_SEND -> intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
             else -> null
         }
-        uri?.let(::receiveFile)
+        if (uri == null) return
+        if (app.herd.openCounting() != null) return toast(R.string.receive_open_count)
+        // Qualquer aplicativo pode abrir esta tela com um arquivo: só a pessoa decide se ele entra.
+        confirm(getString(R.string.receive_confirm), R.string.receive_action) { receiveFile(uri) }
     }
 
     override fun refresh() {

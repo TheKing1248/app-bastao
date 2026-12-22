@@ -39,5 +39,5 @@ class LineFramer {
         return line.ifEmpty { null }
     }
 
-    private companion object { const val MAX_LINE = 512 }
+    companion object { const val MAX_LINE = 512 }
 }

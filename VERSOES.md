@@ -2,13 +2,28 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.11 (22/12/2026)
+
+- **Celular e computador diferentes?** O celular manda só o que foi mudado e o valor de antes, para o computador perguntar o que manter. A tela amarela avisa quando há escolhas a fazer lá.
+- Uma informação escrita no celular não some mais quando chega um arquivo mais novo do computador.
+- **Só troca com o programa do computador que tem a tela de escolha: atualize os dois juntos.**
+
+## 0.10.1 (22/12/2026)
+
+Correções da revisão geral. O formato da troca não mudou.
+
+- Um arquivo conferido, mas sem os dados esperados, é recusado. Antes, fechava o aplicativo.
+- Um arquivo com mais de 20 MB é recusado antes de encher a memória.
+- Um arquivo aberto a partir de outro aplicativo só troca o rebanho depois de você confirmar.
+- O estoque, o rebanho e os manejos que vêm do computador entram todos juntos, ou nada entra.
+- A lista de uma sessão grande e a planilha ficaram mais rápidas.
+- Bastão em modo teclado: uma tecla solta não estraga mais a próxima leitura.
+
 ## 0.10 (22/12/2026)
 
 - **Manejo:** IATF em etapas (D0, D8, D10), remédio, vacina, cura, pesagem, diagnóstico de gestação e outros, com as regras do programa do computador.
 - **Perfil do animal:** idade, sexo, raça e todos os manejos. Dá para editar no celular.
 - Os manejos e os perfis vão para o computador na sincronização e no arquivo, e o histórico de lá vem para o celular.
-- **Celular e computador diferentes?** O celular manda só o que foi mudado e o valor de antes, para o computador perguntar o que manter. A tela amarela avisa quando há escolhas a fazer lá.
-- Uma informação escrita no celular não some mais quando chega um arquivo mais novo do computador.
 - Arquivo de troca na versão 4. **Só troca com o programa do computador do PR 6: atualize os dois juntos.**
 
 ## 0.9.2 (22/12/2026)

@@ -81,6 +81,7 @@ class BastaoApp : Application() {
         fun onClockSet(time: Calendar?)
     }
 
+    private lateinit var database: Database
     lateinit var stock: StockStore
         private set
     lateinit var herd: HerdStore
@@ -160,14 +161,14 @@ class BastaoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val database = Database(this)
+        database = Database(this)
         stock = StockStore(database)
         herd = HerdStore(database)
         handlings = HandlingStore(database, herd)
     }
 
     /** O estoque e o rebanho que vieram do computador. */
-    fun receive(file: ComputerFile) {
+    fun receive(file: ComputerFile) = database.transaction {
         stock.replaceStock(file)
         herd.replaceHerd(file)
         handlings.replace(file)
@@ -281,8 +282,11 @@ class BastaoApp : Application() {
 
     /** Cadastra um animal na fazenda da contagem e já o conta. */
     fun countNew(counting: Counting, chip: String, visual: String, brand: String, rawLine: String = "") {
-        val animal = herd.register(counting, chip, visual, brand)
-        herd.countAnimal(counting, animal, rawLine, System.currentTimeMillis())
+        lateinit var animal: Animal
+        database.transaction {
+            animal = herd.register(counting, chip, visual, brand)
+            herd.countAnimal(counting, animal, rawLine, System.currentTimeMillis())
+        }
         publish(Scan(ScanResult.REGISTERED, animal.label, withTemperature(rawLine)))
     }
 
@@ -341,8 +345,10 @@ class BastaoApp : Application() {
         else record(handling, asked.animal, asked.rawLine, value)
     }
 
-    private fun recordNew(handling: Handling, chip: String, rawLine: String, value: String = "") =
+    /** O perfil e o manejo entram juntos, ou nenhum dos dois. */
+    private fun recordNew(handling: Handling, chip: String, rawLine: String, value: String = "") = database.transaction {
         record(handling, herd.register(handling, chip), rawLine, value, isNew = true)
+    }
 
     private fun record(handling: Handling, animal: Animal, rawLine: String, value: String = "", isNew: Boolean = false) {
         val result = try {

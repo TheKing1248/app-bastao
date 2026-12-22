@@ -1,6 +1,6 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.10, 22 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.11, 22 de dezembro de 2026.
 
 ## Resumo
 
@@ -377,7 +377,11 @@ Mudou uma cor ou uma frase em um dos programas? Mude no outro também.
 
 - O aplicativo não tem permissão de internet. Os dados só saem do celular quando alguém os envia ou toca em Permitir.
 - O arquivo é entregue apenas ao aplicativo escolhido na lista de compartilhar.
-- O arquivo e a troca por Bluetooth não são cifrados pelo aplicativo.
+- O arquivo e a troca por Bluetooth não são cifrados pelo aplicativo. O SHA-256 mostra que o arquivo chegou inteiro, e não quem o mandou.
+- Qualquer aplicativo do celular pode abrir o Bastão com um arquivo. Por isso, ele só entra depois de a pessoa confirmar.
+- Todo arquivo tem limite de 20 MB, por arquivo ou por Bluetooth, também depois de descompactado. Um conteúdo fora do combinado é recusado, mesmo com o SHA-256 certo.
+- O que vem do computador é gravado numa transação só: uma falha no meio não deixa o estoque novo com o rebanho velho.
+- **A chave que assina o APK é pública**, porque está no repositório. Alguém poderia fazer um APK falso que o Android aceitaria como atualização, se a pessoa o instalasse à mão. Instale só o APK deste repositório. Trocar a chave exige desinstalar o aplicativo, o que apaga os dados do celular: sincronize antes.
 - O Android pode incluir o banco no backup da conta Google do aparelho, se esse backup estiver ligado.
 - A permissão de localização só é pedida até o Android 11, onde o sistema a exige para procurar aparelhos Bluetooth LE. O aplicativo não usa a localização.
 
@@ -400,6 +404,7 @@ Também foram simulados, fora do repositório:
 
 ## 11. Limites conhecidos
 
+- **Apagar um campo no celular não apaga no computador:** campo vazio nunca apaga o que está lá, e o valor volta na próxima sincronização.
 - **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo na 0.8, na 0.9 e na 0.10, só foi testado em simulação.
 - No Android 7, só a posição dos elementos da tela foi conferida: o simulador não desenha essa versão corretamente.
 - A fórmula do código foi confirmada com três brincos.
