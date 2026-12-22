@@ -5,8 +5,6 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.Menu
 import android.view.View
-import android.view.ViewGroup
-import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.TextView
 import java.text.SimpleDateFormat
@@ -17,15 +15,13 @@ import java.util.Locale
 class MainActivity : ReaderActivity() {
 
     override val mode = Mode.READING
-    private val adapter = ReadingAdapter()
+    override val idleTone = Tone.READING
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        list.adapter = adapter
-        list.setOnItemClickListener { _, _, position, _ -> showDetails(adapter.items[position]) }
         panel.setOnClickListener {
             val tag = app.lastScan?.tag
-            adapter.items.firstOrNull { it.tag == tag }?.let(::showDetails)
+            app.store.readings(app.batchId).firstOrNull { it.tag == tag }?.let(::showDetails)
         }
         sideAction.setText(R.string.batches)
         sideAction.setOnClickListener { showBatches() }
@@ -35,10 +31,19 @@ class MainActivity : ReaderActivity() {
 
     override fun refresh() {
         val batch = app.currentBatch()
-        adapter.items = app.store.readings(batch.id)
-        adapter.notifyDataSetChanged()
-        count.text = resources.getQuantityString(R.plurals.batch_count, batch.count, batch.name, batch.count)
-        showPanel(app.lastScan)
+        cards.show(app.store.readings(batch.id).map(::card))
+        showCount(batch.count.toString(), batch.name)
+        showPanel(R.string.waiting)
+    }
+
+    private fun card(reading: Reading): Card {
+        val temperature = reading.temperature?.let(::formatTemperature).orEmpty()
+        val extra = with(reading.info) { listOf(temperature, visualNumber, description, place, note) }
+            .filter { it.isNotEmpty() }
+        return Card(
+            reading.tag.label.number, (listOf(reading.tag.label.prefix) + extra).joinToString(" · "),
+            TIME.format(Date(reading.readAt))
+        ) { showDetails(reading) }
     }
 
     override fun fillMenu(menu: Menu) {
@@ -80,14 +85,13 @@ class MainActivity : ReaderActivity() {
     }
 
     private fun typeNumber() {
-        val number = EditText(this).apply {
-            setSingleLine()
+        val number = newField().apply {
             inputType = InputType.TYPE_CLASS_PHONE // teclado numérico que aceita espaço
             setHint(R.string.input_hint)
         }
         AlertDialog.Builder(this)
             .setTitle(R.string.type_number)
-            .setView(number)
+            .setView(framed(number))
             .setPositiveButton(R.string.add) { _, _ -> if (!app.type(number.value())) toast(R.string.invalid_number) }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -127,14 +131,13 @@ class MainActivity : ReaderActivity() {
     }
 
     private fun newBatch() {
-        val name = EditText(this).apply {
-            setSingleLine()
+        val name = newField().apply {
             setText(SimpleDateFormat("'Lote' dd/MM HH:mm", Locale("pt", "BR")).format(Date()))
             selectAll()
         }
         AlertDialog.Builder(this)
             .setTitle(R.string.new_batch)
-            .setView(name)
+            .setView(framed(name))
             .setPositiveButton(R.string.create) { _, _ ->
                 val text = name.text.toString().trim()
                 if (text.isNotEmpty()) {
@@ -162,32 +165,13 @@ class MainActivity : ReaderActivity() {
     }
 
     private fun shareText() {
-        if (adapter.items.isEmpty()) return toast(R.string.nothing_to_export)
-        val name = app.currentBatch().name
-        sendText(adapter.items.asReversed().joinToString("\n", prefix = "$name\n") { it.tag.number })
+        val batch = app.currentBatch()
+        val readings = app.store.readings(batch.id)
+        if (readings.isEmpty()) return toast(R.string.nothing_to_export)
+        sendText(readings.asReversed().joinToString("\n", prefix = "${batch.name}\n") { it.tag.number })
     }
 
-    private inner class ReadingAdapter : BaseAdapter() {
-        var items: List<Reading> = emptyList()
-        private val time = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
-
-        override fun getCount() = items.size
-        override fun getItem(position: Int) = items[position]
-        override fun getItemId(position: Int) = items[position].id
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val view = convertView ?: layoutInflater.inflate(R.layout.row_reading, parent, false)
-            val item = items[position]
-            val temperature = item.temperature?.let(::formatTemperature).orEmpty()
-            val extra = with(item.info) { listOf(temperature, visualNumber, description, place, note) }
-                .filter { it.isNotEmpty() }
-            view.findViewById<TextView>(R.id.number).text = item.tag.formatted
-            view.findViewById<TextView>(R.id.time).text = time.format(Date(item.readAt))
-            view.findViewById<TextView>(R.id.extra).apply {
-                text = extra.joinToString(" · ")
-                visibility = if (extra.isEmpty()) View.GONE else View.VISIBLE
-            }
-            return view
-        }
+    private companion object {
+        val TIME = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
     }
 }

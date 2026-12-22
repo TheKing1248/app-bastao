@@ -119,16 +119,16 @@ class HerdStore(private val helper: SQLiteOpenHelper) {
         db: SQLiteDatabase, countingId: Long, animal: Animal?, chip: String, result: CountResult, detail: String,
         rawLine: String, now: Long
     ): CountItem {
-        val label = animal?.label ?: Tag(chip).formatted
+        val name = animal?.label?.oneLine ?: Tag(chip).formatted
         val id = db.insertOrThrow(
             "count_item", null, values(
                 "counting_id" to countingId, "animal_id" to animal?.id, "chip" to chip,
-                "visual" to animal?.visual.orEmpty(), "brand" to animal?.brand.orEmpty(), "label" to label,
+                "visual" to animal?.visual.orEmpty(), "brand" to animal?.brand.orEmpty(), "label" to name,
                 "read_at" to now, "result" to result.key, "detail" to detail, "raw_line" to rawLine
             )
         )
         return CountItem(
-            id, animal?.id, chip, animal?.visual.orEmpty(), animal?.brand.orEmpty(), label, now, result, detail, rawLine
+            id, animal?.id, chip, animal?.visual.orEmpty(), animal?.brand.orEmpty(), name, now, result, detail, rawLine
         )
     }
 

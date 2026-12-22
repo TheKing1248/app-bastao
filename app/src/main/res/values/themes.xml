@@ -2,17 +2,102 @@
 <resources>
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">@color/accent</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:fontFamily">@font/archivo</item>
+        <item name="android:windowBackground">@color/window</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:alertDialogTheme">@style/CardDialog</item>
+        <item name="android:editTextStyle">@style/Field</item>
+        <item name="android:spinnerStyle">@style/FieldSelect</item>
+        <item name="android:popupMenuStyle">@style/CardMenu</item>
+        <item name="android:textAppearanceLargePopupMenu">@style/CardMenuText</item>
     </style>
 
-    <style name="ModeTab" parent="android:Widget.Material.Button.Borderless">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">match_parent</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:background">@drawable/mode_tab</item>
+    <!-- As janelas são cartões brancos, como no programa do computador. -->
+    <style name="CardDialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:fontFamily">@font/archivo</item>
+        <item name="android:windowBackground">@drawable/card</item>
+        <item name="android:windowTitleStyle">@style/CardTitle</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:buttonBarButtonStyle">@style/CardButton</item>
+    </style>
+
+    <style name="CardTitle" parent="android:TextAppearance.Material.DialogWindowTitle">
+        <item name="android:fontFamily">@font/archivo_giant</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">26sp</item>
+        <item name="android:maxLines">2</item>
+    </style>
+
+    <style name="CardButton" parent="android:Widget.Material.Light.Button.Borderless.Colored">
+        <item name="android:fontFamily">@font/archivo_bold</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">@color/mode_text</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:minHeight">52dp</item>
+    </style>
+
+    <style name="CardMenu" parent="android:Widget.Material.Light.PopupMenu">
+        <item name="android:popupBackground">@drawable/menu_card</item>
+    </style>
+
+    <style name="CardMenuText" parent="android:TextAppearance.Material.Widget.PopupMenu.Large">
+        <item name="android:fontFamily">@font/archivo</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+
+    <style name="Field" parent="android:Widget.Material.Light.EditText">
+        <item name="android:background">@drawable/field</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">19sp</item>
+    </style>
+
+    <style name="FieldSelect" parent="android:Widget.Material.Light.Spinner">
+        <item name="android:background">@drawable/field_select</item>
+        <item name="android:popupBackground">@drawable/menu_card</item>
+    </style>
+
+    <style name="FieldLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:textColor">@color/ink_soft</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="Pill" parent="android:Widget.Material.Button.Borderless">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:fontFamily">@font/archivo_bold</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="FootButton" parent="android:Widget.Material.Button">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">60dp</item>
+        <item name="android:minWidth">72dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:background">@drawable/button_side</item>
+        <item name="android:fontFamily">@font/archivo_bold</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@android:color/white</item>
         <item name="android:textSize">17sp</item>
     </style>
 </resources>

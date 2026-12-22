@@ -30,15 +30,12 @@ object TransferFile {
 
     /** O arquivo para o Inventário de Brincos: todas as leituras e as contagens finalizadas. */
     fun forComputer(rows: List<ExportRow>, countings: List<Pair<Counting, List<CountItem>>>, now: Long): String =
-        JSONObject()
-            .put("formato", "celular-para-o-computador")
-            .put("versao", 1)
+        Envelope.wrap("celular-para-o-computador", JSONObject()
             .put("gerado_em", date(now))
             .put("leituras", JSONArray(rows.map { row ->
                 JSONObject().apply { for (c in COLUMNS) c.value(row).let { if (it.isNotEmpty()) put(c.name, it) } }
             }))
-            .put("contagens", JSONArray(countings.map { (counting, items) -> counting(counting, items) }))
-            .toString(1)
+            .put("contagens", JSONArray(countings.map { (counting, items) -> counting(counting, items) })))
 
     private fun counting(c: Counting, items: List<CountItem>) = JSONObject()
         .put("nome", c.name)

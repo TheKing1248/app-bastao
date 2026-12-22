@@ -6,14 +6,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.View
-import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Spinner
-import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -23,16 +20,12 @@ import java.util.Locale
 class CountActivity : ReaderActivity() {
 
     override val mode = Mode.COUNTING
-    private val adapter = RowAdapter()
+    override val idleTone = Tone.COUNTING
     private lateinit var missing: Button
-
-    private class Row(val title: String, val detail: String, val time: String, val onClick: () -> Unit)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         missing = findViewById(R.id.missing)
-        list.adapter = adapter
-        list.setOnItemClickListener { _, _, position, _ -> adapter.items[position].onClick() }
         if (savedInstanceState == null) receiveFrom(intent)
     }
 
@@ -54,19 +47,27 @@ class CountActivity : ReaderActivity() {
     override fun refresh() {
         val counting = app.herd.openCounting()
         if (counting == null) showPrevious() else showOpen(counting)
-        adapter.notifyDataSetChanged()
-        showPanel(app.lastScan)
+        val idle = when {
+            counting != null -> R.string.waiting
+            app.herd.farms().isEmpty() -> R.string.no_herd
+            else -> R.string.count_what
+        }
+        showPanel(idle)
     }
 
     private fun showOpen(counting: Counting) {
         val summary = app.herd.summary(counting)
-        count.text = progress(summary)
+        showCount(summary.counted.toString(), of(summary))
         missing.visibility = View.VISIBLE
         missing.text = getString(R.string.missing_button, summary.missing)
         missing.setOnClickListener { showMissing(counting) }
-        adapter.items = app.herd.items(counting.id).map { item ->
-            Row(item.label, detail(item), TIME.format(Date(item.readAt))) { confirmUncount(item) }
+        val items = app.herd.items(counting.id).map { item ->
+            Card(
+                item.label.number, detail(item).ifEmpty { item.label.prefix }, TIME.format(Date(item.readAt)),
+                item.label.earTagColor, tone(item)
+            ) { confirmUncount(item) }
         }
+        cards.show(items)
         sideAction.visibility = View.VISIBLE
         sideAction.setText(R.string.type_animal)
         sideAction.setOnClickListener { typeAnimal() }
@@ -78,16 +79,11 @@ class CountActivity : ReaderActivity() {
         val previous = app.herd.finishedCountings()
         val hasHerd = app.herd.farms().isNotEmpty()
         missing.visibility = View.GONE
-        count.setText(
-            when {
-                previous.isNotEmpty() -> R.string.previous_counts
-                hasHerd -> R.string.no_counts
-                else -> R.string.no_herd
-            }
-        )
-        adapter.items = previous.map { c ->
-            Row(c.name, progress(app.herd.summary(c)) + " · " + c.place, DAY.format(Date(c.startedAt))) { showResult(c) }
+        showCount("", "")
+        val items = previous.map { c ->
+            Card(c.name, progress(app.herd.summary(c)) + " · " + c.place, DAY.format(Date(c.startedAt))) { showResult(c) }
         }
+        cards.show(items)
         sideAction.visibility = if (hasHerd) View.VISIBLE else View.GONE
         sideAction.setText(R.string.find)
         sideAction.setOnClickListener { findAnimal() }
@@ -105,6 +101,17 @@ class CountActivity : ReaderActivity() {
         menu.item(R.string.raw_title, ::showRawLines)
         if (counting != null) menu.item(R.string.delete_count) { confirmDelete(counting) }
     }
+
+    private fun tone(item: CountItem) = when (item.result) {
+        CountResult.COUNTED -> null
+        CountResult.NO_ANIMAL -> Tone.ERROR
+        else -> Tone.REPEATED
+    }
+
+    /** Embaixo do número grande: "de 40, mais 2 de fora". */
+    private fun of(s: CountSummary) =
+        if (s.others == 0) getString(R.string.count_of, s.expected)
+        else getString(R.string.count_of_others, s.expected, s.others)
 
     private fun progress(s: CountSummary) =
         if (s.others == 0) getString(R.string.count_progress, s.counted, s.expected)
@@ -180,14 +187,14 @@ class CountActivity : ReaderActivity() {
     }
 
     private fun missingLabel(animal: Animal) = listOf(
-        animal.label, animal.category, if (animal.lot.isEmpty()) "" else lotLabel(animal.lot)
+        animal.label.oneLine, animal.category, if (animal.lot.isEmpty()) "" else lotLabel(animal.lot)
     ).filter { it.isNotEmpty() }.joinToString(" · ")
 
     private fun confirmCount(animal: Animal) = confirm(
-        getString(R.string.count_by_hand, animal.label), R.string.count_animal
+        getString(R.string.count_by_hand, animal.label.oneLine), R.string.count_animal
     ) { app.count(animal) }
 
-    private fun confirmUncount(item: CountItem) = confirm(getString(R.string.uncount, item.label), R.string.remove) {
+    private fun confirmUncount(item: CountItem) = confirm(getString(R.string.uncount, item.label.oneLine), R.string.remove) {
         app.herd.deleteItem(item.id)
         app.clearLastScan()
         refresh()
@@ -228,7 +235,7 @@ class CountActivity : ReaderActivity() {
         val lines = app.herd.items(counting.id)
             .filter { it.result != CountResult.COUNTED }
             .sortedBy { it.result != CountResult.MISSING }
-            .map { "${it.label} · ${detail(it)}" }
+            .map { "${it.label.oneLine} · ${detail(it)}" }
             .ifEmpty { listOf(getString(R.string.nobody_missing)) }
         AlertDialog.Builder(this)
             .setTitle(counting.name + ": " + progress(app.herd.summary(counting)))
@@ -237,26 +244,6 @@ class CountActivity : ReaderActivity() {
             .setNeutralButton(R.string.delete) { _, _ -> confirmDelete(counting) }
             .setNegativeButton(R.string.close, null)
             .show()
-    }
-
-    private inner class RowAdapter : BaseAdapter() {
-        var items: List<Row> = emptyList()
-
-        override fun getCount() = items.size
-        override fun getItem(position: Int) = items[position]
-        override fun getItemId(position: Int) = position.toLong()
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val view = convertView ?: layoutInflater.inflate(R.layout.row_reading, parent, false)
-            val row = items[position]
-            view.findViewById<TextView>(R.id.number).text = row.title
-            view.findViewById<TextView>(R.id.time).text = row.time
-            view.findViewById<TextView>(R.id.extra).apply {
-                text = row.detail
-                visibility = if (row.detail.isEmpty()) View.GONE else View.VISIBLE
-            }
-            return view
-        }
     }
 
     private companion object {

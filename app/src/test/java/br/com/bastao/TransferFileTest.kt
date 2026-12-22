@@ -34,8 +34,8 @@ class TransferFileTest {
             CountItem(2, 8, "", "V-AZUL-9", "", "Azul 9", 1_000_000_060_000L, CountResult.MISSING, "", ""),
             CountItem(1, null, "901025000195597", "", "", "", 1_000_000_000_000L, CountResult.NO_ANIMAL, "", raw),
         )
-        val root = JSONObject(TransferFile.forComputer(listOf(row(info = TagInfo("=1"))), listOf(counting to items), 0))
-        assertEquals("celular-para-o-computador", root.getString("formato"))
+        val file = TransferFile.forComputer(listOf(row(info = TagInfo("=1"))), listOf(counting to items), 0)
+        val root = Envelope.open("celular-para-o-computador", file)
         val reading = root.getJSONArray("leituras").getJSONObject(0)
         assertEquals("=1", reading.getString("numero_visual"))
         assertFalse(reading.has("observacao"))

@@ -2,6 +2,13 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.7 (22/12/2026)
+
+- **Visual do programa do computador:** a tela inteira muda de cor a cada leitura, com o número gigante, a mesma letra e as mesmas frases.
+- **Arquivos conferidos nos dois sentidos** com SHA-256. O arquivo corrompido é recusado, e a tela fica vermelha.
+- Só troca arquivos com o Inventário de Brincos na versão do PR 5. Atualize os dois juntos.
+- O botão do bastão mostra a bateria e abre as opções de acertar a hora e desconectar.
+
 ## 0.6 (22/12/2026)
 
 - **Acertar data e hora do bastão**, no botão **•••**: acerta quando você quiser e mostra a data e a hora que o bastão aceitou. O acerto automático continua.

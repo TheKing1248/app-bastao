@@ -1,6 +1,5 @@
 package br.com.bastao
 
-import org.json.JSONException
 import org.json.JSONObject
 
 data class Farm(val id: Long, val name: String)
@@ -19,24 +18,10 @@ data class Animal(
     val paddock: String = "",
     val status: String = IN_HERD,
 ) {
-    /** O que se lê no animal: o brinco numerado, a marca de fogo ou o chip. */
-    val label: String
-        get() = when {
-            visual.isNotEmpty() -> visualLabel(visual)
-            brand.isNotEmpty() -> "Marca $brand"
-            chip.length == 15 -> Tag(chip).formatted
-            else -> "Animal nº $id"
-        }
+    val label: Label get() = Label.of(visual, brand, chip).let { if (it.number.isEmpty()) Label("Animal nº", "$id") else it }
 
     companion object {
         const val IN_HERD = "rebanho"
-
-        /** V-AMARELO-0123 vira "Amarelo 0123". */
-        fun visualLabel(key: String): String {
-            val parts = key.split('-', limit = 3)
-            if (parts.size != 3 || parts[0] != "V") return key
-            return parts[1].lowercase().replaceFirstChar { it.uppercase() } + " " + parts[2]
-        }
     }
 }
 
@@ -45,15 +30,9 @@ data class Herd(val farms: List<Farm>, val animals: List<Animal>)
 /** Arquivo que o programa do computador gera em "Levar o rebanho para o celular". */
 object HerdFile {
     private const val FORMAT = "rebanho-para-o-celular"
-    private const val VERSION = 1
 
-    /** Devolve nulo se o texto não é um arquivo de rebanho que este app entende. */
-    fun parse(text: String): Herd? = try {
-        val root = JSONObject(text.removePrefix("\uFEFF"))
-        if (root.getString("formato") != FORMAT || root.getInt("versao") != VERSION) null else read(root)
-    } catch (_: JSONException) {
-        null
-    }
+    /** Lança [RejectedFile] se o arquivo não é o do rebanho ou não chegou inteiro. */
+    fun parse(text: String): Herd = read(Envelope.open(FORMAT, text))
 
     private fun read(root: JSONObject): Herd {
         val farms = root.getJSONArray("fazendas").let { list ->

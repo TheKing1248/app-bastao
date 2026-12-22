@@ -14,14 +14,17 @@ enum class ScanResult {
     UNRECOGNIZED,
 
     // só na contagem
-    COUNTED, OTHER_PLACE, NO_ANIMAL, ALREADY_COUNTED,
+    COUNTED, OTHER_LOT, OTHER_FARM, NO_ANIMAL, ALREADY_COUNTED,
     /** O animal consta como vendido, morto ou desaparecido; nada é gravado. */
     NOT_IN_HERD,
     NO_COUNTING,
 }
 
-/** [title] é o que aparece grande no painel; vazio quando a leitura não serviu. */
-data class Scan(val result: ScanResult, val title: String = "", val detail: String = "", val tag: Tag? = null)
+/** [label] é o que aparece grande no painel; nulo quando a leitura não serviu. */
+data class Scan(val result: ScanResult, val label: Label? = null, val detail: String = "", val tag: Tag? = null)
+
+/** Um resultado que toma a tela como uma leitura, mas não veio do bastão: a troca com o computador. */
+data class Notice(val tone: Tone, val phrase: String, val title: String, val detail: String = "")
 
 /** Estado que precisa sobreviver a uma rotação de tela: conexão, lote atual e leituras. */
 class BastaoApp : Application() {
@@ -59,6 +62,9 @@ class BastaoApp : Application() {
     private var clockAsked = false
 
     var lastScan: Scan? = null
+        private set
+
+    var notice: Notice? = null
         private set
 
     /** Últimas linhas exatamente como o bastão mandou, para diagnosticar formatos novos. */
@@ -155,17 +161,17 @@ class BastaoApp : Application() {
         val animal = herd.animalByChip(tag.number)
         if (mode == Mode.COUNTING) return count(tag, animal, rawLine)
         val added = store.add(batchId, tag, System.currentTimeMillis(), chipType, rawLine)
-        val detail = if (animal == null) "" else animal.label + " · " + herd.describe(animal)
+        val detail = if (animal == null) "" else animal.label.oneLine + " · " + herd.describe(animal)
         val result = if (added) ScanResult.ADDED else ScanResult.DUPLICATE
-        publish(Scan(result, tag.formatted, withTemperature(rawLine, detail), tag))
+        publish(Scan(result, tag.label, withTemperature(rawLine, detail), tag))
     }
 
     private fun count(tag: Tag, animal: Animal?, rawLine: String) {
         if (animal != null) return count(animal, rawLine)
-        val counting = herd.openCounting() ?: return publish(Scan(ScanResult.NO_COUNTING, tag.formatted))
+        val counting = herd.openCounting() ?: return publish(Scan(ScanResult.NO_COUNTING, tag.label))
         val item = herd.countUnknownChip(counting, tag.number, rawLine, System.currentTimeMillis())
         val result = if (item == null) ScanResult.ALREADY_COUNTED else ScanResult.NO_ANIMAL
-        publish(Scan(result, tag.formatted, withTemperature(rawLine)))
+        publish(Scan(result, tag.label, withTemperature(rawLine)))
     }
 
     /** Conta um animal, lido pelo bastão ou escolhido na mão. */
@@ -179,7 +185,8 @@ class BastaoApp : Application() {
         val result = when (item?.result) {
             null -> ScanResult.ALREADY_COUNTED
             CountResult.COUNTED -> ScanResult.COUNTED
-            else -> ScanResult.OTHER_PLACE
+            CountResult.OTHER_LOT -> ScanResult.OTHER_LOT
+            else -> ScanResult.OTHER_FARM
         }
         publish(Scan(result, animal.label, withTemperature(rawLine, item?.detail.orEmpty())))
     }
@@ -189,13 +196,20 @@ class BastaoApp : Application() {
             .filter { it.isNotEmpty() }.joinToString("\n")
 
     private fun publish(scan: Scan) {
+        notice = null
         lastScan = scan
         listener?.onScan(scan)
+    }
+
+    fun show(notice: Notice) {
+        lastScan = null
+        this.notice = notice
     }
 
     /** O painel deixa de mostrar a última leitura (troca de lote, leitura apagada). */
     fun clearLastScan() {
         lastScan = null
+        notice = null
     }
 }
 

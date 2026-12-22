@@ -32,12 +32,14 @@ data class CountItem(
     val chip: String,
     val visual: String,
     val brand: String,
-    val label: String,
+    val name: String,
     val readAt: Long,
     val result: CountResult,
     val detail: String,
     val rawLine: String,
-)
+) {
+    val label: Label get() = Label.of(visual, brand, chip).let { if (it.number.isEmpty()) Label("", name) else it }
+}
 
 data class CountSummary(val expected: Int, val counted: Int, val missing: Int, val others: Int)
 

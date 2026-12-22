@@ -34,8 +34,10 @@ class CountRulesTest {
 
     @Test
     fun `rotulo usa o que se le no animal`() {
-        assertEquals("Amarelo 0123", animal.label)
-        assertEquals("Marca 77", Animal(1, brand = "77").label)
-        assertEquals("Animal nº 1", Animal(1).label)
+        assertEquals(Label("Amarelo", "0123", "Amarelo"), animal.label)
+        assertEquals("Amarelo 0123", animal.label.oneLine)
+        assertEquals(Label("Marca de fogo", "77"), Animal(1, brand = "77").label)
+        assertEquals(Label("901 025000", "195597"), Animal(1, chip = "901025000195597").label)
+        assertEquals("Animal nº 1", Animal(1).label.oneLine)
     }
 }

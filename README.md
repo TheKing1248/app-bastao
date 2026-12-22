@@ -4,7 +4,7 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.6.** A versão 0.5 já leu brincos com o bastão de verdade, num celular realme. Ainda falta testar a contagem e a troca de dados com o computador fora da simulação.
+**Versão atual: 0.7.** A versão 0.5 já leu brincos com o bastão de verdade, num celular realme. Ainda falta testar a contagem e a troca de dados com o computador fora da simulação.
 
 | Documento | Conteúdo |
 |---|---|
@@ -23,6 +23,8 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 - **Recebe o rebanho do computador** e mostra de quem é cada chip lido: brinco, categoria, fazenda e lote.
 - **Conta o rebanho** por fazenda ou lote, com as mesmas regras do programa do computador, e mostra quem falta.
 - **Envia tudo ao computador** num arquivo: leituras, informações extras e contagens.
+- **Confere todo arquivo trocado com o computador.** Se um byte mudar no caminho, o arquivo é recusado, e nada muda.
+- Usa as mesmas cores, letra e frases do programa do computador.
 - Funciona sem internet.
 
 ## Como usar
@@ -46,8 +48,8 @@ No botão **•••** fica o que se usa menos: digitar um número, procurar um
 
 ### Trazer o rebanho do computador
 
-1. No computador, abra o **•••** e toque em **Levar o rebanho para o celular…**. Mande o arquivo para o celular por WhatsApp, e-mail ou Drive.
-2. No celular, toque em **Contagem → Receber do computador** e escolha o arquivo. Um rebanho novo substitui o anterior.
+1. No computador, clique no **ícone do celular**, no alto, e em **Levar o rebanho**. Mande o arquivo para o celular por WhatsApp, e-mail ou Drive.
+2. No celular, toque em **Contagem → Receber do computador** e escolha o arquivo. A tela verde diz que o arquivo foi conferido. A vermelha diz que ele foi recusado, e o rebanho anterior continua. Um rebanho novo substitui o anterior.
 
 ### Contar o rebanho
 
@@ -57,8 +59,8 @@ No botão **•••** fica o que se usa menos: digitar um número, procurar um
 | Cor | Significado |
 |---|---|
 | Verde | Contado |
-| Amarelo | Já foi contado, consta em outro lote ou fazenda, ou o chip não tem animal cadastrado |
-| Vermelho | Leitura com erro, ou o animal consta como vendido, morto ou desaparecido |
+| Amarelo | Já foi contado, ou é de outro lote ou fazenda |
+| Vermelho | Leitura com erro, chip sem animal cadastrado, ou o animal consta como vendido, morto ou desaparecido |
 
 3. Animal sem chip: toque em **Digitar** e informe o brinco numerado ou a marca de fogo. Ou abra **Faltam** e toque no animal.
 4. Leitura por engano: toque nela na lista para tirar.
@@ -67,11 +69,11 @@ No botão **•••** fica o que se usa menos: digitar um número, procurar um
 ### Passar para o computador
 
 1. No celular, toque em **Enviar ao computador** e escolha como mandar: Bluetooth, WhatsApp, e-mail ou Drive.
-2. No computador, abra o Inventário de Brincos, abra o **•••** e toque em **Trazer do celular…**.
+2. No computador, abra o Inventário de Brincos, clique no **ícone do celular** e em **Trazer do celular**.
 
 Para receber por Bluetooth no Mac, ligue antes **Ajustes do Sistema → Geral → Compartilhamento → Compartilhamento Bluetooth**.
 
-Pode enviar tudo quantas vezes quiser: o computador não duplica leituras nem contagens. Os dois itens do menu só existem na versão do Inventário de Brincos com suporte ao celular ([PR 5](https://github.com/TheKing1248/inventario-brincos/pull/5)). As anteriores não abrem o arquivo.
+Pode enviar tudo quantas vezes quiser: o computador não duplica leituras nem contagens. **Atualize os dois programas juntos:** o app 0.7 só troca arquivos com o Inventário de Brincos a partir do [PR 5](https://github.com/TheKing1248/inventario-brincos/pull/5). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
 
 ## Gerar o APK
 

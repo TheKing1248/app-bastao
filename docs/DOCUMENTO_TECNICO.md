@@ -1,10 +1,10 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.6, 22 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.7, 22 de dezembro de 2026.
 
 ## Resumo
 
-O aplicativo transforma um celular Android em coletor de campo para um bastão leitor de chips bovinos. Cada leitura chega por Bluetooth LE com um código de verificação. O aplicativo recalcula esse código, recusa a leitura que não confere e grava as demais num banco local. O rebanho cadastrado no computador vai para o celular num arquivo, e com ele o aplicativo identifica cada animal e faz a contagem do rebanho no curral. Leituras, informações extras e contagens voltam noutro arquivo, que pode ser importado várias vezes sem duplicar dados.
+O aplicativo transforma um celular Android em coletor de campo para um bastão leitor de chips bovinos. Cada leitura chega por Bluetooth LE com um código de verificação. O aplicativo recalcula esse código, recusa a leitura que não confere e grava as demais num banco local. O rebanho cadastrado no computador vai para o celular num arquivo, e com ele o aplicativo identifica cada animal e faz a contagem do rebanho no curral. Leituras, informações extras e contagens voltam noutro arquivo, que pode ser importado várias vezes sem duplicar dados. Cada etapa da troca é conferida: a leitura por um CRC-16, os comandos do bastão por uma soma e os arquivos por um SHA-256.
 
 ## 1. Problema
 
@@ -43,7 +43,9 @@ O aplicativo precisa, portanto:
 | `HerdStore.kt` | Rebanho e contagens, no mesmo banco |
 | `Herd.kt` | Animal, fazenda e leitura do arquivo do rebanho |
 | `Counting.kt` | Regras da contagem |
+| `Envelope.kt` | Verificação dos arquivos trocados com o computador |
 | `TransferFile.kt` | Gera o arquivo para o computador |
+| `Palette.kt`, `Label.kt`, `CardAdapter.kt` | Cores, forma de mostrar um brinco e cartões das leituras |
 | `BastaoApp.kt` | Estado que sobrevive à rotação da tela: conexão, modo, lote, última leitura |
 | `ReaderActivity.kt` | O que as duas telas têm em comum: bastão, painel, arquivos |
 | `MainActivity.kt` | Tela Leitura |
@@ -158,7 +160,7 @@ As regras são as mesmas de `inventario/contagem.py`, no programa do computador.
 |---|---|---|
 | `contado` | O animal é esperado ali | Verde |
 | `outro_lote` / `outra_fazenda` | O animal consta em outro lugar; o lugar aparece no painel | Amarelo |
-| `sem_animal` | O chip não está em nenhum animal | Amarelo |
+| `sem_animal` | O chip não está em nenhum animal | Vermelho |
 | `faltando` | Gravado ao finalizar, para cada esperado que não passou | |
 
 - Um animal conta uma vez só. A segunda leitura avisa "Já foi contado".
@@ -173,26 +175,48 @@ As regras são as mesmas de `inventario/contagem.py`, no programa do computador.
 
 O arquivo funciona sem internet, pode ir por Bluetooth, WhatsApp, e-mail ou Drive, e serve de cópia de segurança. Uma conexão direta entre os dois programas exigiria os dois abertos ao mesmo tempo e um protocolo próprio, sem ganho para o uso no curral.
 
-### Do computador para o celular
+### Verificação
 
-JSON em UTF-8, gerado em **••• → Levar o rebanho para o celular…**:
+Os dois arquivos têm o mesmo envelope, em JSON e UTF-8. O conteúdo vai dentro dele, como texto:
 
 ```json
-{"formato": "rebanho-para-o-celular", "versao": 1, "gerado_em": "2026-12-22 10:00:00",
+{"formato": "rebanho-para-o-celular", "versao": 2, "sha256": "0eda766d…", "conteudo": "{\"fazendas\": …}"}
+```
+
+`sha256` é o SHA-256 de `formato`, `versao` e `conteudo`, separados por quebra de linha. Quem recebe confere o formato, a versão e a conta, nesta ordem, antes de ler o conteúdo.
+
+- **Por que SHA-256, e não um dígito verificador:** ele confere o arquivo inteiro de uma vez, e na prática nenhum erro passa. Já vem pronto no Android e no Python.
+- **Por que o conteúdo é texto:** a conta não depende de espaços, acentos escapados ou ordem dos campos.
+- **O que ele não faz:** não impede falsificação. Quem alterar o arquivo de propósito pode refazer a conta.
+- O vetor de teste é o mesmo nos dois programas: formato `teste`, versão 2 e conteúdo `{"nome":"São João"}` dão `0eda766d4c5dc8d2ce0b37d520dc82d2820b419c65c1559107637ba0842a7fff`.
+- Mudou o formato? A `versao` aumenta, e os dois programas são atualizados juntos. Um arquivo de versão diferente é recusado, com o aviso de qual lado atualizar.
+
+| Trecho | Verificação |
+|---|---|
+| Bastão → celular, leituras | CRC-16 do bastão, em cada linha |
+| Celular ↔ bastão, hora e bateria | Soma de verificação de cada mensagem |
+| Celular ↔ computador, arquivos | SHA-256 do arquivo, e de novo o CRC-16 de cada leitura |
+
+### Do computador para o celular
+
+Formato `rebanho-para-o-celular`, gerado na tela **Celular**, em **Levar o rebanho**. O conteúdo:
+
+```json
+{"gerado_em": "2026-12-22 10:00:00",
  "fazendas": [{"id": 1, "nome": "Boa Vista"}],
  "animais": [{"id": 7, "chip": "901025000195597", "visual": "V-AMARELO-0123", "marca_fogo": "", "nome": "",
               "sexo": "F", "categoria": "Vaca", "raca": "", "fazenda_id": 1, "lote": "A", "pasto": "",
               "situacao": "rebanho"}]}
 ```
 
-Vão os animais de todas as situações, para o aplicativo avisar quando passa um que consta como vendido. Um arquivo de outro formato ou de outra versão é recusado, e o rebanho anterior fica como estava.
+Vão os animais de todas as situações, para o aplicativo avisar quando passa um que consta como vendido. Se o arquivo for recusado, o rebanho anterior fica como estava.
 
 ### Do celular para o computador
 
-JSON em UTF-8 com todas as leituras e as contagens finalizadas:
+Formato `celular-para-o-computador`, com todas as leituras e as contagens finalizadas. O conteúdo:
 
 ```json
-{"formato": "celular-para-o-computador", "versao": 1, "gerado_em": "2026-12-22 18:12:52",
+{"gerado_em": "2026-12-22 18:12:52",
  "leituras": [{"chip": "901025000195597", "numero_visual": "0123", "lote": "Curral",
                "lido_em": "2026-12-22 08:00:00", "alterado_em": "2026-12-22 08:03:10", "tipo_chip": "FDXB",
                "codigo": "BBC5", "linha_do_bastao": "UFDXB    901 025000195597*BBC5"}],
@@ -220,12 +244,19 @@ Ficam em `inventario/armazenamento/celular.py`, no repositório do Inventário d
 - um campo vazio no celular nunca apaga o que está no computador;
 - com valores diferentes dos dois lados, vale o mais recente;
 - cada lote vira uma sessão "Celular: nome do lote", com as datas das leituras;
+- um arquivo que não confere é recusado inteiro;
 - cada contagem aparece em "Contagens anteriores", com os resultados do dia, e entra no histórico dos animais;
 - o animal é achado pelo brinco ou pela marca de fogo. O número interno só desempata uma marca repetida;
 - importar de novo não duplica leituras nem contagens;
 - é tudo ou nada: um erro no meio não deixa a importação pela metade.
 
-## 8. Segurança e privacidade
+## 8. Aparência
+
+O aplicativo segue o "Painel gigante" do programa do computador: a cor da tela inteira é a resposta, o que distingue um brinco do outro aparece bem grande, e o que se usa pouco fica no **•••**. As cores são as de `inventario/interface/web/estilo.css`, as frases são as de `textos.py`, e a letra é a Archivo, com [licença OFL](licencas/archivo-LICENCA.txt). Os três arquivos em `res/font` foram gerados do mesmo `archivo.woff2`.
+
+Mudou uma cor ou uma frase em um dos programas? Mude no outro também.
+
+## 9. Segurança e privacidade
 
 - O aplicativo não tem permissão de internet. Os dados só saem do celular quando alguém os envia.
 - O arquivo é entregue apenas ao aplicativo escolhido na lista de compartilhar.
@@ -233,7 +264,7 @@ Ficam em `inventario/armazenamento/celular.py`, no repositório do Inventário d
 - O Android pode incluir o banco no backup da conta Google do aparelho, se esse backup estiver ligado.
 - A permissão de localização só é pedida até o Android 11, onde o sistema a exige para procurar aparelhos Bluetooth LE. O aplicativo não usa a localização.
 
-## 9. Testes
+## 10. Testes
 
 Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras da contagem, o arquivo do rebanho e o arquivo de transferência.
 
@@ -244,12 +275,14 @@ Também foram simulados, fora do repositório:
 - atualização do banco da versão 0.2;
 - acerto da hora, bateria, respostas atrasadas ou ausentes e leitura com temperatura, no Android 11 e no 15;
 - a contagem inteira, no Android 15: animal de fora, repetido, sem cadastro, contado na mão e tirado da lista;
+- arquivos do rebanho com um dado trocado e de outro tipo;
 - a ida e volta: rebanho gerado pelo programa do computador, contagem no aplicativo e importação, duas vezes, no programa.
 
-## 10. Limites conhecidos
+## 11. Limites conhecidos
 
 - **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. A bateria, a contagem e a troca de dados só foram testadas em simulação.
 - O programa do computador ainda não mostra a temperatura.
+- No Android 7, só a posição dos elementos da tela foi conferida: o simulador não desenha essa versão corretamente.
 - A fórmula do código foi confirmada com três brincos.
 - O envio por Bluetooth ainda não foi testado num aparelho real.
 - O cadastro de animais só é alterado no computador. Um animal sem chip, brinco e marca de fogo não é reconhecido na volta: ele entra no aviso de linhas ignoradas.

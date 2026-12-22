@@ -7,63 +7,51 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="20dp"
+        android:paddingHorizontal="24dp"
         android:paddingTop="8dp">
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/FieldLabel"
             android:labelFor="@+id/farm"
-            android:paddingHorizontal="4dp"
-            android:text="@string/farm"
-            android:textSize="14sp" />
+            android:text="@string/farm" />
 
         <Spinner
             android:id="@+id/farm"
             android:layout_width="match_parent"
-            android:layout_height="48dp" />
+            android:layout_height="52dp" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/FieldLabel"
             android:labelFor="@+id/lot"
-            android:paddingHorizontal="4dp"
-            android:text="@string/lot"
-            android:textSize="14sp" />
+            android:text="@string/lot" />
 
         <Spinner
             android:id="@+id/lot"
             android:layout_width="match_parent"
-            android:layout_height="48dp" />
+            android:layout_height="52dp" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/FieldLabel"
             android:labelFor="@+id/count_name"
-            android:paddingHorizontal="4dp"
-            android:text="@string/count_name"
-            android:textSize="14sp" />
+            android:text="@string/count_name" />
 
         <EditText
             android:id="@+id/count_name"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="52dp"
             android:imeOptions="actionNext"
             android:importantForAutofill="no"
             android:inputType="text|textCapSentences" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/FieldLabel"
             android:labelFor="@+id/responsible"
-            android:paddingHorizontal="4dp"
-            android:text="@string/responsible"
-            android:textSize="14sp" />
+            android:text="@string/responsible" />
 
         <EditText
             android:id="@+id/responsible"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="52dp"
             android:imeOptions="actionNext"
             android:importantForAutofill="no"
             android:inputType="text|textCapWords" />

@@ -3,6 +3,7 @@ package br.com.bastao
 /** Número de identificação eletrônica ISO 11784: 3 dígitos de país/fabricante + 12 do animal. */
 data class Tag(val number: String) {
     val formatted: String get() = number.substring(0, 3) + " " + number.substring(3)
+    val label: Label get() = Label.of("", "", number)
 }
 
 /**

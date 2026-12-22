@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Cores fixas das janelas e dos botões. As da tela, que mudam a cada leitura, estão em Palette.kt. -->
 <resources>
-    <color name="accent">#1F6B2E</color>
-    <color name="on_accent">#FFFFFF</color>
-    <color name="panel">#E9ECE7</color>
-    <color name="panel_text">#5A6157</color>
-    <color name="panel_scan_text">#FFFFFF</color>
-    <color name="panel_ok">#1B7A34</color>
-    <color name="panel_duplicate">#8A5A00</color>
-    <color name="panel_error">#B3261E</color>
+    <color name="accent">#0B8F4D</color>
+    <color name="ink">#12201A</color>
+    <color name="ink_soft">#5F6C65</color>
+    <color name="field">#EFF3F1</color>
+    <color name="foot_button">#1CFFFFFF</color>
+    <color name="window">#07331E</color>
 </resources>
