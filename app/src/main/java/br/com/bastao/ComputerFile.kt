@@ -22,6 +22,10 @@ class ComputerFile(
     val history: Map<Long, List<Pair<Long, String>>> = emptyMap(),
     /** O que já foi escrito em cada campo: "doses", "produtos.vacina". */
     val suggestions: Map<String, List<String>> = emptyMap(),
+    /** As chaves das edições que o computador tem, já aplicadas ou à espera de uma escolha. */
+    val receivedEdits: Set<String> = emptySet(),
+    /** Quantas diferenças entre os dois ainda esperam uma escolha no computador. */
+    val divergences: Int = 0,
 ) {
     companion object {
         private const val FORMAT = "rebanho-para-o-celular"
@@ -45,6 +49,8 @@ class ComputerFile(
                     }
                 },
                 suggestions(root.getJSONObject("sugestoes")),
+                root.getJSONArray("edicoes_recebidas").strings().toSet(),
+                root.getInt("divergencias"),
             )
         }
 

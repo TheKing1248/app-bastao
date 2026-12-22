@@ -30,7 +30,7 @@ class TransferFileTest {
     private fun content(file: String): JSONObject = Envelope.open("celular-para-o-computador", file)
 
     @Test fun sessoesECadastros() {
-        val root = content(TransferFile.forComputer(listOf(session to listOf(reading())), listOf(chip to TagInfo("=1", updatedAt = start)), emptyList(), 0))
+        val root = content(TransferFile.forComputer(listOf(session to listOf(reading())), listOf(chip to Edit("cc", listOf("=1", "", "Sede", ""), listOf("", "", "Curral", ""), start)), emptyList(), 0))
         val sent = root.getJSONArray("sessoes").getJSONObject(0)
         assertEquals("saida", sent.getString("modo"))
         assertFalse(sent.has("nome"))
@@ -39,6 +39,10 @@ class TransferFileTest {
         val edit = root.getJSONArray("cadastros").getJSONObject(0)
         assertEquals("=1", edit.getString("numero_visual"))
         assertFalse(edit.has("observacao"))
+        assertEquals(listOf("cc", formatDate(start)), listOf("chave", "alterado_em").map(edit::getString))
+        val before = edit.getJSONObject("antes")
+        assertEquals(setOf("numero_visual", "local"), before.keys().asSequence().toSet())
+        assertEquals(listOf("", "Curral"), listOf("numero_visual", "local").map(before::getString))
     }
 
     @Test fun contagens() {
@@ -68,7 +72,7 @@ class TransferFileTest {
             start, start + 60_000, sent = false, received = false, animals = 2
         )
         val items = listOf(HandlingItem(2, 9, "", "V-AZUL-9", "", "", start, ""), HandlingItem(1, -1, chip, "", "", "", start, raw))
-        val profile = Triple(Animal(-1, chip, brand = "77", sex = "F"), Profile(category = "Vaca"), start)
+        val profile = Animal(-1, chip, brand = "77", sex = "F") to Edit("dd", Profile("Vaca").values, Profile("Novilha").values, start)
         val root = content(TransferFile.forComputer(emptyList(), emptyList(), emptyList(), 0, listOf(handling to items), listOf(profile)))
         assertEquals("""{"chave":"bb","nome":"IATF 1","d0":"2026-12-14","dias":[0,8,10]}""", JSONObject(root.getJSONArray("iatfs").getJSONObject(0).toString()).let { i ->
             """{"chave":"${i["chave"]}","nome":"${i["nome"]}","d0":"${i["d0"]}","dias":${i["dias"]}}""" })
@@ -81,5 +85,6 @@ class TransferFileTest {
         val edit = root.getJSONArray("perfis").getJSONObject(0)
         assertEquals(listOf(chip, "77", "Vaca"), listOf("chip", "marca_fogo", "categoria").map(edit::getString))
         assertFalse(edit.has("sexo") || edit.has("animal"))
+        assertEquals("Novilha", edit.getJSONObject("antes").getString("categoria"))
     }
 }

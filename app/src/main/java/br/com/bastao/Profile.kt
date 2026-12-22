@@ -13,7 +13,16 @@ data class Profile(
     val breed: String = "",
     val brand: String = "",
 ) {
+    val values get() = listOf(category, sex, birth, breed, brand)
+
+    /** Estes valores por cima dos de [base]; vazio é "nada escrito". */
+    fun over(base: Profile) = of(values.zip(base.values) { mine, theirs -> mine.ifEmpty { theirs } })
+
     companion object {
+        /** Os nomes no arquivo de troca, na ordem de [values]. */
+        val FIELDS = listOf("categoria", "sexo", "nascimento", "raca", "marca_fogo")
+        fun of(values: List<String>) = Profile(values[0], values[1], values[2], values[3], values[4])
+
         const val MALE = "M"
         const val FEMALE = "F"
 
@@ -36,24 +45,6 @@ data class Profile(
             return p.copy(category = category, sex = right ?: p.sex, birth = Age.normalize(p.birth, today))
         }
     }
-}
-
-/** Junta e compara perfis campo a campo; vazio é "nada escrito". */
-object Profiles {
-    private fun combine(a: Profile, b: Profile, pick: (String, String) -> String) = Profile(
-        pick(a.category, b.category), pick(a.sex, b.sex), pick(a.birth, b.birth), pick(a.breed, b.breed), pick(a.brand, b.brand)
-    )
-
-    /** [top] por cima de [base]. */
-    fun merge(top: Profile, base: Profile) = combine(top, base) { t, b -> t.ifEmpty { b } }
-
-    /** Só os campos de [new] que são diferentes. */
-    fun changes(new: Profile, old: Profile) = combine(new, old) { n, o -> if (n == o) "" else n }
-
-    /** O que ainda falta o computador aceitar: o que lá está vazio ou é mais antigo. A marca de lá nunca muda. */
-    fun pending(edit: Profile, there: Profile, isNewer: Boolean): Profile =
-        combine(edit, there) { e, t -> if (e == t || t.isNotEmpty() && !isNewer) "" else e }
-            .let { if (there.brand.isEmpty()) it else it.copy(brand = "") }
 }
 
 /** Nascimento e idade, com as regras de inventario/idade.py. */

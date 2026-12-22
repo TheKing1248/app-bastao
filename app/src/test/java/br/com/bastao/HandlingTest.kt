@@ -64,14 +64,8 @@ class HandlingTest {
         )) assertEquals(birth, age, Age.describe(birth, today))
     }
 
-    @Test fun edicaoDoPerfilContraOComputador() {
-        val edit = Profile(category = "Vaca", breed = "Nelore", brand = "77")
-        assertEquals(edit, Profiles.pending(edit, Profile(category = "Novilha"), isNewer = true))
-        assertEquals(Profile(breed = "Nelore", brand = "77"), Profiles.pending(edit, Profile(category = "Novilha"), isNewer = false))
-        assertEquals(Profile(), Profiles.pending(edit, Profile("Vaca", breed = "Nelore", brand = "88"), isNewer = true))
-        assertEquals(Profile(category = "Vaca", sex = "F"), Profiles.merge(Profile(category = "Vaca"), Profile("Novilha", "F")))
-        assertEquals(Profile(category = "Vaca"), Profiles.changes(Profile("Vaca", "F"), Profile("Novilha", "F")))
-    }
+    @Test fun perfilPorCimaDoOutro() =
+        assertEquals(Profile("Vaca", "F"), Profile(category = "Vaca").over(Profile("Novilha", "F")))
 
     @Test fun descricaoIgualADoComputador() {
         fun handling(type: HandlingType, f: HandlingFields, iatf: Iatf? = null, day: Int = 0) =

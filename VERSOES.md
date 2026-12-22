@@ -7,6 +7,8 @@ Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova
 - **Manejo:** IATF em etapas (D0, D8, D10), remédio, vacina, cura, pesagem, diagnóstico de gestação e outros, com as regras do programa do computador.
 - **Perfil do animal:** idade, sexo, raça e todos os manejos. Dá para editar no celular.
 - Os manejos e os perfis vão para o computador na sincronização e no arquivo, e o histórico de lá vem para o celular.
+- **Celular e computador diferentes?** O celular manda só o que foi mudado e o valor de antes, para o computador perguntar o que manter. A tela amarela avisa quando há escolhas a fazer lá.
+- Uma informação escrita no celular não some mais quando chega um arquivo mais novo do computador.
 - Arquivo de troca na versão 4. **Só troca com o programa do computador do PR 6: atualize os dois juntos.**
 
 ## 0.9.2 (22/12/2026)

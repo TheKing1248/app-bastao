@@ -163,6 +163,12 @@
     <string name="tag_many">brincos</string>
     <string name="finish_and_send">Finalizar %1$s e enviar?</string>
     <string name="finish_and_send_yes">Finalizar e enviar</string>
+    <plurals name="divergences">
+        <item quantity="one">%1$d diferença</item>
+        <item quantity="many">%1$d diferenças</item>
+        <item quantity="other">%1$d diferenças</item>
+    </plurals>
+    <string name="choose_on_computer">Escolha no computador o que manter</string>
     <string name="and_more">E mais %1$s</string>
     <string name="new_farm">Outra fazenda…</string>
     <string name="new_lot">Outro lote…</string>

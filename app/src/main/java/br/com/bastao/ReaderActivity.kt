@@ -730,6 +730,10 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             }
         }
         app.receive(file)
+        if (file.divergences > 0) return Notice(
+            Tone.REPEATED, getString(R.string.file_checked),
+            resources.getQuantityString(R.plurals.divergences, file.divergences, file.divergences), getString(R.string.choose_on_computer)
+        )
         val total = file.herd.animals.count { it.status == Animal.IN_HERD }
         val animals = resources.getQuantityString(R.plurals.animals, total, total)
         val inStock = file.tags.count { it.status == TagStatus.IN_STOCK }
@@ -750,7 +754,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val edits = app.stock.edits()
         val countings = app.herd.countingsToSend()
         val handlings = app.handlings.toSend()
-        val profiles = app.herd.edits().mapNotNull { (id, p, changedAt) -> app.herd.animal(id)?.let { Triple(it, p, changedAt) } }
+        val profiles = app.herd.edits().mapNotNull { (id, edit) -> app.herd.animal(id)?.let { it to edit } }
         if (!evenIfEmpty && listOf(sessions, edits, countings, handlings, profiles).all { it.isEmpty() }) return null
         // Antes de sair: se a confirmação se perder, uma sessão que já chegou lá não pode ser continuada aqui.
         app.stock.markSent(sessions)

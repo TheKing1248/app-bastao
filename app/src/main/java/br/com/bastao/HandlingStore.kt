@@ -1,7 +1,6 @@
 package br.com.bastao
 
 import android.database.sqlite.SQLiteDatabase
-import java.util.UUID
 
 /**
  * Os manejos feitos no celular, as IATFs em andamento e o que o computador contou de cada animal.
@@ -116,7 +115,7 @@ class HandlingStore(private val helper: Database, private val herd: HerdStore) {
         val protocol = when {
             type != HandlingType.IATF -> null
             iatf != null -> iatf
-            else -> Iatf(newKey(), typed.name.ifEmpty { "IATF ${formatDay(date)}" }, HandlingRules.parseDays(days), date)
+            else -> Iatf(Edit.newKey(), typed.name.ifEmpty { "IATF ${formatDay(date)}" }, HandlingRules.parseDays(days), date)
         }
         if (iatf != null && day > 0 && date <= iatf.d0) {
             throw HandlingRefused("O D$day tem de ser depois do D0, que foi em ${formatDay(iatf.d0)}.")
@@ -132,7 +131,7 @@ class HandlingStore(private val helper: Database, private val herd: HerdStore) {
             if (protocol != null && iatf == null) insertIatf(db, protocol, fromComputer = false)
             db.insertOrThrow(
                 "handling", null, values(
-                    "key" to newKey(), "type" to type.key, "name" to fields.name, "product" to fields.product,
+                    "key" to Edit.newKey(), "type" to type.key, "name" to fields.name, "product" to fields.product,
                     "dose" to fields.dose, "reason" to fields.reason, "semen" to fields.semen,
                     "inseminator" to fields.inseminator, "note" to fields.note, "iatf_key" to protocol?.key.orEmpty(),
                     "iatf_name" to protocol?.name.orEmpty(), "iatf_days" to protocol?.days?.joinToString(",").orEmpty(),
@@ -142,8 +141,6 @@ class HandlingStore(private val helper: Database, private val herd: HerdStore) {
             )
         }
     }
-
-    private fun newKey() = UUID.randomUUID().toString().replace("-", "")
 
     /** O animal já passou neste manejo ou, na IATF, nesta etapa. */
     fun alreadyDone(handling: Handling, animal: Animal): Boolean =

@@ -50,39 +50,37 @@ class HerdStore(private val helper: Database) {
             // De uma contagem ou de um manejo à espera do computador, mesmo sem animal nenhum nela.
             for (f in localFarms) if (herd.farms.none { it.name.equals(f.name, ignoreCase = true) }) insertFarm(db, f)
             dropOrphans(db)
-            restoreEdits(db, herd.animals)
+            restoreEdits(db, herd.animals, file.receivedEdits)
         }
     }
 
-    /** O que foi escrito aqui vale por cima do que veio, até o computador ter o mesmo ou algo mais novo. */
-    private fun restoreEdits(db: SQLiteDatabase, fromComputer: List<Animal>) {
+    /** O que foi escrito aqui vale por cima do que veio, até o computador confirmar que recebeu. */
+    private fun restoreEdits(db: SQLiteDatabase, fromComputer: List<Animal>, received: Set<String>) {
+        for (key in received) db.delete("profile_edit", "edit_key = ?", arrayOf(key))
         val there = fromComputer.associateBy { it.id }
-        for ((id, edit, changedAt) in edits()) {
+        for ((id, edit) in edits()) {
             val animal = there[id]
             if (animal == null) {
                 if (id > 0) db.delete("profile_edit", "animal_id = ?", arrayOf(id.toString()))
                 continue
             }
-            // As datas do computador não têm milésimos.
-            val left = Profiles.pending(edit, animal.profile, isNewer = changedAt.toSeconds() > animal.updatedAt.toSeconds())
-            db.delete("profile_edit", "animal_id = ?", arrayOf(id.toString()))
-            if (left == Profile()) continue
-            insertEdit(db, id, left, changedAt)
-            updateProfile(db, id, Profiles.merge(left, animal.profile))
+            // A marca de fogo do computador nunca muda por aqui.
+            updateProfile(db, id, Profile.of(edit.changed).over(animal.profile).copy(brand = animal.brand.ifEmpty { edit.changed.last() }))
         }
     }
 
-    /** O que mudou no perfil e o computador ainda não tem: animal, só os campos que mudaram e quando. */
-    fun edits(): List<Triple<Long, Profile, Long>> =
-        query("SELECT animal_id, category, sex, birth, breed, brand, changed_at FROM profile_edit ORDER BY changed_at") {
-            Triple(it.getLong(0), Profile(it.getString(1), it.getString(2), it.getString(3), it.getString(4), it.getString(5)), it.getLong(6))
+    /** O que mudou no perfil de cada animal e o computador ainda não confirmou. */
+    fun edits(): List<Pair<Long, Edit>> =
+        query("SELECT animal_id, category, sex, birth, breed, brand, changed_at, edit_key, before FROM profile_edit ORDER BY changed_at") {
+            it.getLong(0) to Edit(it.getString(7), List(5) { i -> it.getString(1 + i) }, Edit.unpack(it.getString(8)), it.getLong(6))
         }
 
-    private fun insertEdit(db: SQLiteDatabase, id: Long, p: Profile, changedAt: Long) {
+    private fun insertEdit(db: SQLiteDatabase, id: Long, edit: Edit) {
+        val p = Profile.of(edit.changed)
         db.insertWithOnConflict(
             "profile_edit", null, values(
                 "animal_id" to id, "category" to p.category, "sex" to p.sex, "birth" to p.birth, "breed" to p.breed,
-                "brand" to p.brand, "changed_at" to changedAt
+                "brand" to p.brand, "changed_at" to edit.changedAt, "edit_key" to edit.key, "before" to Edit.pack(edit.before)
             ), SQLiteDatabase.CONFLICT_REPLACE
         )
     }
@@ -105,13 +103,13 @@ class HerdStore(private val helper: Database) {
         }
         // Trocar só a categoria troca também o sexo que ela dizia.
         val sex = if (typed.category != animal.category && typed.sex == animal.sex) "" else typed.sex
-        val new = Profiles.merge(Profile.checked(typed.copy(sex = sex, brand = brand)), animal.profile)
-        val changed = Profiles.changes(new, animal.profile)
-        if (changed == Profile()) return
-        val before = edits().firstOrNull { it.first == animal.id }?.second ?: Profile()
+        val new = Profile.checked(typed.copy(sex = sex, brand = brand)).over(animal.profile)
+        if (new == animal.profile) return
+        val before = edits().firstOrNull { it.first == animal.id }?.second ?: Edit.none(Profile.FIELDS)
+        val edit = before.next(animal.profile.values, new.values, now) ?: return
         helper.transaction { db ->
             updateProfile(db, animal.id, new)
-            insertEdit(db, animal.id, Profiles.merge(changed, before), now)
+            insertEdit(db, animal.id, edit)
         }
     }
 

@@ -185,7 +185,7 @@ SQLite, no arquivo `leituras.db`, dentro da área privada do aplicativo.
 - `farm` e `animal` são uma cópia do computador, trocada a cada recebimento. Fazendas e animais criados no campo têm número negativo e continuam no celular até o computador confirmar que chegaram.
 - `count_item` guarda a identificação do animal, e não só o número interno. Assim, um rebanho novo não muda contagens antigas.
 - O que foi feito aqui num manejo soma ao que veio do computador até ele confirmar, pela `key`, que recebeu. O animal criado no celular passa então a ter o número de lá.
-- Uma edição de perfil fica em `profile_edit` até o computador ter o mesmo valor, ou um mais novo.
+- Uma edição de brinco (`tag_info`) ou de perfil (`profile_edit`) fica guardada até o computador devolver a chave dela.
 - Apagar uma sessão ou uma leitura não apaga as informações extras do chip.
 
 ## 6. Tarefas
@@ -279,7 +279,7 @@ Formato `rebanho-para-o-celular`, gerado na tela **Celular**. O conteúdo:
  "contagens_recebidas": [{"nome": "Balanço 2026", "inicio": "2026-12-22 07:50:00"}]}
 ```
 
-Na versão 4 vão também `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes`; na volta, `iatfs`, `manejos` e `perfis`. Os campos estão em [Integração com o celular](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/INTEGRACAO_COM_O_CELULAR.md), no repositório do programa do computador.
+Na versão 4 vão também `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes`; na volta, `iatfs`, `manejos` e `perfis`. A ida leva ainda `edicoes_recebidas` e `divergencias` (ver "Quando os dois lados mudaram"). Os campos estão em [Integração com o celular](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/INTEGRACAO_COM_O_CELULAR.md), no repositório do programa do computador.
 
 `sessoes_recebidas` e `contagens_recebidas` dizem ao celular o que já chegou. Só então ele deixa de somar aquelas leituras à cópia do estoque.
 
@@ -295,7 +295,8 @@ Formato `celular-para-o-computador`, com as sessões finalizadas, as informaçõ
               "leituras": [{"tag": "901025000195597", "lido_em": "2026-12-22 08:00:00", "lote": "Compra 1",
                             "local": "Curral", "tipo_chip": "FDXB",
                             "linha_do_bastao": "UFDXB    901 025000195597*BBC5"}]}],
- "cadastros": [{"tag": "901025000195597", "numero_visual": "0123", "alterado_em": "2026-12-22 08:03:10"}],
+ "cadastros": [{"tag": "901025000195597", "numero_visual": "0123", "chave": "4669f88b17a34f3fb3ca5547aa393eb4",
+                "antes": {"numero_visual": ""}, "alterado_em": "2026-12-22 08:03:10"}],
  "contagens": [{"nome": "Balanço 2026", "fazenda": "Boa Vista", "lote": "A", "responsavel": "Ana",
                 "inicio": "2026-12-22 07:50:00", "fim": "2026-12-22 09:00:00", "fazenda_nova": false,
                 "itens": [{"animal": 7, "chip": "901025000195597", "visual": "V-AMARELO-0123", "marca_fogo": "",
@@ -312,6 +313,19 @@ Formato `celular-para-o-computador`, com as sessões finalizadas, as informaçõ
 - O arquivo é compartilhado com o tipo `text/plain`, porque o Bluetooth do Android só aceita uma lista fixa de tipos, que não inclui JSON nem CSV.
 
 **••• → Enviar planilha** gera um CSV para o Excel, só com as leituras: separado por `;`, com BOM e com um apóstrofo antes de textos que começam com `=`, `+`, `-` ou `@`, para não virarem fórmula. Para o computador, use **Enviar ao computador**.
+
+### Quando os dois lados mudaram
+
+O mesmo campo pode ser mudado no celular e no computador antes de uma troca. Nenhum dos dois decide sozinho: o computador pergunta o que manter.
+
+- Cada item de `cadastros` e `perfis` leva só os campos escritos no celular. `antes` tem os mesmos campos, com o valor do computador que o celular conhecia.
+- O computador compara o valor dele com `antes`. Se é igual, só o celular mudou, e a mudança entra. Se é diferente de `antes` e do valor do celular, é uma divergência: fica o do computador até a escolha.
+- `chave` identifica a edição. O computador devolve em `edicoes_recebidas` as que chegaram, aplicadas ou à espera da escolha, e só então o celular as apaga. A data não decide mais nada: uma edição que ainda não chegou ao computador não some quando vem um arquivo mais novo de lá.
+- Editar de novo antes da troca gera outra chave, com tudo o que está pendente. `antes` continua com o valor original.
+- `divergencias` é quantas escolhas faltam no computador. Com alguma, a tela do celular fica amarela e diz quantas são. O que for escolhido chega na troca seguinte.
+- Campo apagado no celular não apaga o do computador.
+
+O código fica em `Edit.kt`.
 
 ### Sincronizar por Bluetooth
 
@@ -346,7 +360,7 @@ Ficam em `inventario/armazenamento/celular.py`, no repositório do Inventário d
 - **se o brinco mudou no computador depois da leitura no campo, vale o que está no computador**. O aviso diz quantas leituras não mudaram nada;
 - uma data no futuro, por relógio adiantado, conta como a hora da importação;
 - cada sessão aparece como "Celular: …", e a que está aberta no computador não é afetada;
-- nas informações extras, um campo vazio no celular nunca apaga o que está no computador, e com valores diferentes vale o mais recente;
+- nas informações extras, um campo vazio no celular nunca apaga o que está no computador, e, se os dois lados mudaram, ele pergunta o que manter;
 - cada contagem aparece em "Contagens anteriores", com os resultados do dia, e entra no histórico dos animais;
 - o animal é achado pelo brinco ou pela marca de fogo. O número interno só desempata uma marca repetida;
 - fazenda e animais novos são cadastrados. Se o computador recusar um animal, por exemplo porque o brinco consta como vendido, só ele fica de fora;

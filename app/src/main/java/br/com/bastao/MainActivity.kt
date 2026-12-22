@@ -319,8 +319,8 @@ class MainActivity : ReaderActivity() {
             .setTitle(if (numbered) Label.ofTag(key).oneLine else Tag(key).formatted)
             .setView(view)
             .setPositiveButton(R.string.save) { _, _ ->
-                val edited = TagInfo(visual.value(), description.value(), place.value(), note.value(), info.updatedAt)
-                if (edited != info) app.stock.saveInfo(key, edited.copy(updatedAt = System.currentTimeMillis()))
+                val typed = TagInfo(visual.value(), description.value(), place.value(), note.value())
+                app.stock.saveInfo(key, info, typed, System.currentTimeMillis())
                 refresh()
             }
             .setNegativeButton(R.string.cancel, null)

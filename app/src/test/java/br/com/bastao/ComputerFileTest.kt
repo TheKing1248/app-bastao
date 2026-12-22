@@ -18,7 +18,8 @@ class ComputerFileTest {
         "contagens_recebidas":[{"nome":"Balanço","inicio":"2026-12-21 08:00:05"}],
         "manejos_recebidos":["aa"],"iatfs":[{"chave":"bb","nome":"IATF 1","dias":[0,8,10],"d0":"2026-12-14","etapas":{"0":[7,8],"8":[7],"10":[]}}],
         "manejos_do_animal":{"7":[{"data":"2026-12-14","texto":"IATF D0"}]},
-        "sugestoes":{"produtos":{"vacina":["Raiva"]},"doses":["5 ml"],"motivos":[],"nomes":[],"semens":[],"inseminadores":[]}}"""))
+        "sugestoes":{"produtos":{"vacina":["Raiva"]},"doses":["5 ml"],"motivos":[],"nomes":[],"semens":[],"inseminadores":[]},
+        "edicoes_recebidas":["cc"],"divergencias":2}"""))
 
     @Test
     fun `le fazendas e animais`() {
@@ -36,6 +37,7 @@ class ComputerFileTest {
         val start = parseDate("2026-12-21 08:00:05").toSeconds()
         assertEquals(setOf("saida" to start), read.receivedSessions)
         assertEquals(setOf("Balanço" to start), read.receivedCountings)
+        assertEquals(setOf("cc") to 2, read.receivedEdits to read.divergences)
     }
 
     @Test

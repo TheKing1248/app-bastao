@@ -105,10 +105,12 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
     private fun version5(db: SQLiteDatabase) {
         for (column in listOf("sex", "breed", "birth")) db.execSQL("ALTER TABLE animal ADD COLUMN $column TEXT NOT NULL DEFAULT ''")
         db.execSQL("ALTER TABLE animal ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
-        // O que foi escrito no perfil e o computador ainda não tem; vazio é o que não mudou.
+        separateUntouchedInfo(db)
+        // O que foi escrito no perfil e o computador ainda não tem; vazio é o que não mudou. [before]: ver Edit.
         db.execSQL(
             "CREATE TABLE profile_edit (animal_id INTEGER PRIMARY KEY, category TEXT NOT NULL, sex TEXT NOT NULL, " +
-                "birth TEXT NOT NULL, breed TEXT NOT NULL, brand TEXT NOT NULL, changed_at INTEGER NOT NULL)"
+                "birth TEXT NOT NULL, breed TEXT NOT NULL, brand TEXT NOT NULL, changed_at INTEGER NOT NULL, " +
+                "edit_key TEXT NOT NULL, before TEXT NOT NULL)"
         )
         db.execSQL(
             "CREATE TABLE iatf (key TEXT PRIMARY KEY, name TEXT NOT NULL, days TEXT NOT NULL, d0 INTEGER NOT NULL, " +
@@ -135,6 +137,29 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
         db.execSQL("CREATE TABLE animal_history (animal_id INTEGER NOT NULL, date INTEGER NOT NULL, text TEXT NOT NULL)")
         db.execSQL("CREATE INDEX animal_history_animal ON animal_history(animal_id)")
         db.execSQL("CREATE TABLE suggestion (kind TEXT NOT NULL, text TEXT NOT NULL)")
+    }
+
+    /** Até a versão 4, uma edição guardava os quatro campos do brinco, mesmo os que ninguém mudou. */
+    private fun separateUntouchedInfo(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE tag_info ADD COLUMN edit_key TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE tag_info ADD COLUMN before TEXT NOT NULL DEFAULT ''")
+        val columns = listOf("visual_number", "description", "place", "note")
+        val edits = db.rawQuery(
+            "SELECT i.number, i.updated_at, ${columns.joinToString { "i.$it" }}, ${columns.joinToString { "COALESCE(s.$it, '')" }} " +
+                "FROM tag_info i LEFT JOIN stock_tag s ON s.tag = i.number", null
+        ).use { c ->
+            buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getLong(1), List(8) { c.getString(2 + it) })) }
+        }
+        for ((number, changedAt, all) in edits) {
+            val edit = Edit.none(columns).next(shown = all.drop(4), typed = all.take(4), now = changedAt)
+            if (edit == null) {
+                db.delete("tag_info", "number = ?", arrayOf(number))
+                continue
+            }
+            val row = values("edit_key" to edit.key, "before" to Edit.pack(edit.before))
+            columns.zip(edit.changed).forEach { (column, value) -> row.put(column, value) }
+            db.update("tag_info", row, "number = ?", arrayOf(number))
+        }
     }
 }
 

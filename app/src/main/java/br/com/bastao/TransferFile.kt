@@ -12,32 +12,35 @@ object TransferFile {
 
     /** O arquivo para o Inventário de Brincos: o que foi feito no campo e ele ainda não confirmou. */
     fun forComputer(
-        sessions: List<Pair<Session, List<Reading>>>, edits: List<Pair<String, TagInfo>>,
+        sessions: List<Pair<Session, List<Reading>>>, edits: List<Pair<String, Edit>>,
         countings: List<Pair<Counting, List<CountItem>>>, now: Long,
         handlings: List<Pair<Handling, List<HandlingItem>>> = emptyList(),
-        profiles: List<Triple<Animal, Profile, Long>> = emptyList()
+        profiles: List<Pair<Animal, Edit>> = emptyList()
     ): String = Envelope.wrap(
         FORMAT, JSONObject()
             .put("gerado_em", formatDate(now))
             .put("sessoes", array(sessions) { (session, readings) -> session(session, readings) })
-            .put("cadastros", array(edits) { (key, info) ->
-                compact(
-                    "tag" to key, "numero_visual" to info.visualNumber, "descricao" to info.description,
-                    "local" to info.place, "observacao" to info.note, "alterado_em" to formatDate(info.updatedAt)
-                )
-            })
+            .put("cadastros", array(edits) { (tag, edit) -> compact("tag" to tag).putEdit(edit, TagInfo.FIELDS) })
             .put("contagens", array(countings) { (counting, items) -> counting(counting, items) })
             .put("iatfs", array(handlings.mapNotNull { it.first.iatf }.distinctBy { it.key }) { i ->
                 compact("chave" to i.key, "nome" to i.name, "d0" to dayKey(i.d0)).put("dias", JSONArray(i.days))
             })
             .put("manejos", array(handlings) { (handling, items) -> handling(handling, items) })
-            .put("perfis", array(profiles) { (animal, p, changedAt) ->
-                compact(
-                    "chip" to animal.chip, "visual" to animal.visual, "marca_fogo" to animal.brand, "categoria" to p.category,
-                    "sexo" to p.sex, "nascimento" to p.birth, "raca" to p.breed, "alterado_em" to formatDate(changedAt)
-                ).apply { if (!animal.isLocal) put("animal", animal.id) }
+            .put("perfis", array(profiles) { (animal, edit) ->
+                compact("chip" to animal.chip, "visual" to animal.visual, "marca_fogo" to animal.brand)
+                    .putEdit(edit, Profile.FIELDS).apply { if (!animal.isLocal) put("animal", animal.id) }
             })
     )
+
+    /** Só os campos que mudaram. "antes" tem os mesmos campos, com o valor do computador que o celular conhecia. */
+    private fun JSONObject.putEdit(edit: Edit, fields: List<String>): JSONObject {
+        val before = JSONObject()
+        for ((i, field) in fields.withIndex()) if (edit.changed[i].isNotEmpty()) {
+            put(field, edit.changed[i])
+            before.put(field, edit.before[i])
+        }
+        return put("chave", edit.key).put("antes", before).put("alterado_em", formatDate(edit.changedAt))
+    }
 
     private fun session(s: Session, readings: List<Reading>) = compact(
         "modo" to s.mode.key, "nome" to s.name, "inicio" to formatDate(s.startedAt),

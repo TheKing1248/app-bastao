@@ -45,7 +45,15 @@ data class TagInfo(
     val place: String = "",
     val note: String = "",
     val updatedAt: Long = 0,
-)
+) {
+    val values get() = listOf(visualNumber, description, place, note)
+
+    companion object {
+        /** Os nomes no arquivo de troca, na ordem de [values]. */
+        val FIELDS = listOf("numero_visual", "descricao", "local", "observacao")
+        fun of(values: List<String>, updatedAt: Long) = TagInfo(values[0], values[1], values[2], values[3], updatedAt)
+    }
+}
 
 /**
  * O que uma leitura faz no estoque, com as regras de inventario/estoque.py. É só a previsão do celular:
