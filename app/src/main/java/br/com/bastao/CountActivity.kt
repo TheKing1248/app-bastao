@@ -101,6 +101,7 @@ class CountActivity : ReaderActivity() {
         menu.item(R.string.transfer, ::sendToComputer)
         menu.item(R.string.receive, ::chooseHerdFile)
         menu.item(R.string.save_file, ::saveFile)
+        menu.item(R.string.set_clock, ::setClock)
         menu.item(R.string.raw_title, ::showRawLines)
         if (counting != null) menu.item(R.string.delete_count) { confirmDelete(counting) }
     }

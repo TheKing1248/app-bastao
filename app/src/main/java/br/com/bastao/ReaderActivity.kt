@@ -33,6 +33,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -259,7 +260,18 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     override fun onUnsupportedReader() = toast(R.string.unsupported_reader)
 
-    override fun onClockFailed() = toast(R.string.clock_failed)
+    override fun onClockSet(time: Calendar?) {
+        if (time == null) return toast(R.string.clock_failed)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.clock_done)
+            .setMessage(SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale("pt", "BR")).format(time.time))
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
+    protected fun setClock() {
+        if (!app.setClock()) toast(R.string.clock_unavailable)
+    }
 
     private val bluetoothPermissions = if (Build.VERSION.SDK_INT >= 31) {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)

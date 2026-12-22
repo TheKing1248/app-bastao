@@ -2,6 +2,10 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.6 (22/12/2026)
+
+- **Acertar data e hora do bastão**, no botão **•••**: acerta quando você quiser e mostra a data e a hora que o bastão aceitou. O acerto automático continua.
+
 ## 0.5 (22/12/2026)
 
 - **Hora do bastão** acertada pela do celular a cada conexão.

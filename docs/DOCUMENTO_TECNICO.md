@@ -1,6 +1,6 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.5, 22 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.6, 22 de dezembro de 2026.
 
 ## Resumo
 
@@ -90,7 +90,8 @@ Ao conectar no `RFID_UART` por Bluetooth LE, o aplicativo manda dois comandos pe
 - `CONF` é o complemento de dois da soma dos bytes anteriores. A hora é a do celular, com ano de dois dígitos.
 - A resposta não diz a que pedido pertence. Por isso vai um comando por vez, com espera de até 2 segundos, e o tamanho da resposta é conferido.
 - As respostas são binárias e chegam pelo mesmo caminho das leituras. Elas são separadas antes da montagem das linhas, porque uma bateria em 13% é o byte `0D`, igual ao fim de linha.
-- Se o bastão não aceitar a hora, o aplicativo avisa uma vez e continua lendo normalmente.
+- O acerto automático é silencioso; se o bastão não aceitar, o aplicativo avisa uma vez e continua lendo.
+- **••• → Acertar data e hora do bastão** repete o acerto e mostra a data e a hora que o bastão aceitou. É sempre a hora do celular: uma hora escolhida à mão seria trocada na conexão seguinte.
 - Outros bastões e a conexão SPP não recebem nenhum comando.
 
 Os comandos foram descobertos e confirmados numa gravação do bastão real, descrita em [DATA_E_HORA_DO_BASTAO.md](https://github.com/TheKing1248/inventario-brincos/blob/claude/project-thread-bruvie/docs/DATA_E_HORA_DO_BASTAO.md). **O aplicativo não tem, e não deve ter, o comando `42`, que apaga as leituras guardadas, nem o `23`, que grava ajustes de função desconhecida.** Um teste garante que só existem os dois da tabela.
@@ -247,8 +248,7 @@ Também foram simulados, fora do repositório:
 
 ## 10. Limites conhecidos
 
-- **Nada foi testado ainda com o bastão real ligado ao celular.** O formato vem dos registros feitos no computador.
-- Os comandos de hora e bateria ainda não foram enviados por este aplicativo ao bastão real.
+- **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. A bateria, a contagem e a troca de dados só foram testadas em simulação.
 - O programa do computador ainda não mostra a temperatura.
 - A fórmula do código foi confirmada com três brincos.
 - O envio por Bluetooth ainda não foi testado num aparelho real.

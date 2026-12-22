@@ -29,7 +29,8 @@ class BleConnection(
     private val onLine: (String) -> Unit,
     private val onUnsupported: () -> Unit,
     private val onBattery: (Int) -> Unit,
-    private val onClockFailed: () -> Unit,
+    /** A hora que o bastão aceitou, ou nulo se ele não aceitou. */
+    private val onClock: (Calendar?) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var link: Link? = null
@@ -45,6 +46,9 @@ class BleConnection(
         link = null
     }
 
+    /** Acerta a hora agora; o resultado chega em onClock. Devolve false se este bastão não tem o comando. */
+    fun setClock(): Boolean = link?.setClock() ?: false
+
     private inner class Link(private val device: BluetoothDevice, private val name: String) : BluetoothGattCallback() {
         private var cancelled = false
         private var gatt: BluetoothGatt? = null
@@ -53,6 +57,7 @@ class BleConnection(
         private val commands = ArrayDeque<ReaderCommand>()
         private var waiting: ReaderCommand? = null
         private var written = false
+        private var sentAt = Calendar.getInstance()
         private var response: ByteArray? = null
         private val pending = ArrayDeque<BluetoothGattCharacteristic>()
 
@@ -163,6 +168,11 @@ class BleConnection(
 
         // --- comandos: um por vez, porque a resposta não diz a qual deles pertence
 
+        fun setClock(): Boolean {
+            if (name == RFID_UART) send(ReaderCommand.SET_CLOCK)
+            return name == RFID_UART
+        }
+
         private fun send(command: ReaderCommand) {
             commands.addLast(command)
             sendNext()
@@ -175,7 +185,8 @@ class BleConnection(
             written = false
             response = null
             main.postDelayed(noAnswer, ANSWER_TIMEOUT_MS)
-            if (!write(command.request(Calendar.getInstance()))) finishCommand(null)
+            sentAt = Calendar.getInstance()
+            if (!write(command.request(sentAt))) finishCommand(null)
         }
 
         @Suppress("DEPRECATION")
@@ -221,7 +232,7 @@ class BleConnection(
             main.removeCallbacks(noAnswer)
             waiting = null
             when (command) {
-                ReaderCommand.SET_CLOCK -> if (data == null) onClockFailed()
+                ReaderCommand.SET_CLOCK -> onClock(sentAt.takeIf { data != null })
                 ReaderCommand.BATTERY -> {
                     data?.let { onBattery(it[1].toInt().coerceIn(0, 100)) }
                     main.postDelayed(askBattery, BATTERY_INTERVAL_MS)

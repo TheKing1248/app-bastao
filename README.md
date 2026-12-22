@@ -4,7 +4,7 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.5.** Os testes usam um bastão simulado, com o formato registrado do bastão real. Ainda falta testar com o bastão de verdade.
+**Versão atual: 0.6.** A versão 0.5 já leu brincos com o bastão de verdade, num celular realme. Ainda falta testar a contagem e a troca de dados com o computador fora da simulação.
 
 | Documento | Conteúdo |
 |---|---|
@@ -15,7 +15,7 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 ## O que faz
 
 - Conecta ao bastão por Bluetooth e reconecta sozinho.
-- A cada conexão, **acerta a hora do bastão** pela do celular e mostra a **bateria** dele.
+- A cada conexão, **acerta a hora do bastão** pela do celular e mostra a **bateria** dele. Para acertar na hora que quiser e ver o resultado: **••• → Acertar data e hora do bastão**.
 - Mostra e guarda a **temperatura** do animal, quando o chip mede.
 - Confere o **código de verificação** de cada leitura e recusa as que chegaram com erro.
 - Guarda cada chip uma vez por lote, com data e hora.

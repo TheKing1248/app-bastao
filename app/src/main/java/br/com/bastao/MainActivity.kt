@@ -48,6 +48,7 @@ class MainActivity : ReaderActivity() {
         menu.item(R.string.save_file, ::saveFile)
         menu.item(R.string.spreadsheet, ::sendSpreadsheet)
         menu.item(R.string.share_text, ::shareText)
+        menu.item(R.string.set_clock, ::setClock)
         menu.item(R.string.raw_title, ::showRawLines)
     }
 

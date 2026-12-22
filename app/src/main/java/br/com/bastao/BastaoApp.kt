@@ -2,6 +2,7 @@ package br.com.bastao
 
 import android.app.Application
 import android.content.Context
+import java.util.Calendar
 import java.util.Locale
 
 enum class Mode { READING, COUNTING }
@@ -29,7 +30,9 @@ class BastaoApp : Application() {
         fun onConnectionChanged()
         fun onUnsupportedReader()
         fun onScan(scan: Scan)
-        fun onClockFailed()
+
+        /** O acerto da hora terminou; [time] é nulo se o bastão não aceitou. */
+        fun onClockSet(time: Calendar?)
     }
 
     lateinit var store: ReadingStore
@@ -53,6 +56,7 @@ class BastaoApp : Application() {
     var battery: Int? = null
         private set
     private var clockFailureShown = false
+    private var clockAsked = false
 
     var lastScan: Scan? = null
         private set
@@ -68,11 +72,7 @@ class BastaoApp : Application() {
             this, ::stateChanged, ::receive,
             onUnsupported = { listener?.onUnsupportedReader() },
             onBattery = { battery = it; listener?.onConnectionChanged() },
-            onClockFailed = {
-                // Uma vez só: a conexão pode cair e voltar muitas vezes no curral.
-                if (!clockFailureShown) listener?.onClockFailed()
-                clockFailureShown = true
-            }
+            onClock = ::clockDone
         )
     }
 
@@ -108,9 +108,25 @@ class BastaoApp : Application() {
         serial.disconnect() // também avisa a tela
     }
 
+    /** Acerta a hora do bastão a pedido. Devolve false se ele não está conectado ou não tem esse comando. */
+    fun setClock(): Boolean {
+        clockAsked = connectionState == ConnectionState.CONNECTED && ble.setClock()
+        return clockAsked
+    }
+
+    /** O acerto automático só aparece se falhar, e uma vez só: a conexão cai e volta muitas vezes no curral. */
+    private fun clockDone(time: Calendar?) {
+        if (clockAsked || time == null && !clockFailureShown) listener?.onClockSet(time)
+        if (time == null) clockFailureShown = true
+        clockAsked = false
+    }
+
     private fun stateChanged(state: ConnectionState) {
         connectionState = state
-        if (state != ConnectionState.CONNECTED) battery = null
+        if (state != ConnectionState.CONNECTED) {
+            battery = null
+            if (clockAsked) clockDone(null)
+        }
         listener?.onConnectionChanged()
     }
 

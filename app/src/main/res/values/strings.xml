@@ -8,6 +8,9 @@
     <string name="status_connecting">Procurando %1$s…</string>
     <string name="status_connected">Conectado: %1$s</string>
     <string name="status_battery">Conectado · bateria %1$d%%</string>
+    <string name="set_clock">Acertar data e hora do bastão</string>
+    <string name="clock_done">Data e hora do bastão acertadas</string>
+    <string name="clock_unavailable">Conecte o bastão RFID_UART no modo BLE para acertar a hora</string>
     <string name="clock_failed">Não foi possível acertar a hora do bastão</string>
     <string name="add">Incluir</string>
     <plurals name="batch_count">
