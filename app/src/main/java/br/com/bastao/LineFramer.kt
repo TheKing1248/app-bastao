@@ -21,11 +21,14 @@ class LineFramer {
 
     /**
      * Alguns bastões não mandam fim de linha. Depois de uma pausa, entrega o que
-     * está no buffer, mas só se já for um número de chip completo.
+     * está no buffer, mas só se já for uma leitura completa.
      */
     @Synchronized
     fun flushIfComplete(): String? =
-        if (TagParser.parse(buffer.toString()) != null) take() else null
+        buffer.toString().let { line ->
+            val complete = TagParser.parse(line) != null && VerificationCode.check(line) != Verification.INVALID
+            if (complete) take() else null
+        }
 
     @Synchronized
     fun reset() = buffer.setLength(0)

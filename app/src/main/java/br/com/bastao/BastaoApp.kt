@@ -3,7 +3,10 @@ package br.com.bastao
 import android.app.Application
 import android.content.Context
 
-enum class ScanResult { ADDED, DUPLICATE, UNRECOGNIZED }
+/** CORRUPTED: o código de verificação não confere; a leitura não é gravada. */
+enum class ScanResult { ADDED, DUPLICATE, CORRUPTED, UNRECOGNIZED }
+
+data class Scan(val result: ScanResult, val tag: Tag?)
 
 /** Estado que precisa sobreviver a uma rotação de tela: conexão, lote atual e leituras. */
 class BastaoApp : Application() {
@@ -11,7 +14,7 @@ class BastaoApp : Application() {
     interface Listener {
         fun onConnectionChanged()
         fun onUnsupportedReader()
-        fun onScan(result: ScanResult, tag: Tag?)
+        fun onScan(scan: Scan)
     }
 
     lateinit var store: ReadingStore
@@ -20,6 +23,9 @@ class BastaoApp : Application() {
     var connectionState = ConnectionState.DISCONNECTED
         private set
     var readerName = ""
+        private set
+
+    var lastScan: Scan? = null
         private set
 
     /** Últimas linhas exatamente como o bastão mandou, para diagnosticar formatos novos. */
@@ -67,16 +73,39 @@ class BastaoApp : Application() {
         listener?.onConnectionChanged()
     }
 
+    /** Uma linha que chegou do bastão. */
     fun receive(line: String) {
         rawLines.addFirst(line)
         while (rawLines.size > 100) rawLines.removeLast()
+        if (line == "ERROR") return // o bastão manda isto depois de algumas leituras; não é um chip
 
         val tag = TagParser.parse(line)
-        val result = when {
-            tag == null -> ScanResult.UNRECOGNIZED
-            store.add(batchId, tag, System.currentTimeMillis()) -> ScanResult.ADDED
-            else -> ScanResult.DUPLICATE
+        when {
+            VerificationCode.check(line) == Verification.INVALID -> publish(Scan(ScanResult.CORRUPTED, null))
+            tag == null -> publish(Scan(ScanResult.UNRECOGNIZED, null))
+            else -> record(tag, TagParser.chipType(line), line)
         }
-        listener?.onScan(result, tag)
+    }
+
+    /** Um número digitado. Devolve false se ele não for um número de chip. */
+    fun type(text: String): Boolean {
+        val tag = TagParser.parse(text) ?: return false
+        record(tag, "", "")
+        return true
+    }
+
+    private fun record(tag: Tag, chipType: String, rawLine: String) {
+        val added = store.add(batchId, tag, System.currentTimeMillis(), chipType, rawLine)
+        publish(Scan(if (added) ScanResult.ADDED else ScanResult.DUPLICATE, tag))
+    }
+
+    private fun publish(scan: Scan) {
+        lastScan = scan
+        listener?.onScan(scan)
+    }
+
+    /** O painel deixa de mostrar a última leitura (troca de lote, leitura apagada). */
+    fun clearLastScan() {
+        lastScan = null
     }
 }

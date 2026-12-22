@@ -21,6 +21,7 @@ object TagParser {
 
     private val PLAIN = Regex("""(?<!\d)0?(\d{3})[ \-_.:]?(\d{12})(?!\d)""")
     private val PREFIXED = Regex("""(?<!\d)\d{1,8}(\d{3})(\d{12})(?!\d)""")
+    private val CHIP_TYPE = Regex("FDX-?[AB]|HDX", RegexOption.IGNORE_CASE)
     private val HEX = Regex("""(?<![0-9A-Fa-f])[0-9A-Fa-f]{16}(?![0-9A-Fa-f])""")
 
     fun parse(text: String): Tag? {
@@ -40,6 +41,10 @@ object TagParser {
         }
         return null
     }
+
+    /** FDXB, HDX... ou vazio, se a linha não diz. */
+    fun chipType(line: String): String =
+        CHIP_TYPE.find(line)?.value?.uppercase()?.replace("-", "").orEmpty()
 
     private fun build(country: Int, animal: Long): Tag? {
         if (country !in 1..999 || animal !in 1..MAX_ANIMAL_ID) return null

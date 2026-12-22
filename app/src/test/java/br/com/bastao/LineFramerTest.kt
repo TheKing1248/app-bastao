@@ -25,4 +25,11 @@ class LineFramerTest {
         assertEquals("1000000985155000012939", framer.flushIfComplete())
         assertNull(framer.flushIfComplete())
     }
+
+    // Sem isto, uma pausa antes do código gravaria a leitura sem conferir.
+    @Test fun esperaOCodigoDeVerificacao() {
+        feed("UFDXB    901 025000195597")
+        assertNull(framer.flushIfComplete())
+        assertEquals(listOf("UFDXB    901 025000195597*BBC5"), feed("*BBC5\r"))
+    }
 }

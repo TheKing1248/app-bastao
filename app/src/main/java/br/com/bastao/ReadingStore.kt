@@ -2,14 +2,35 @@ package br.com.bastao
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 data class Batch(val id: Long, val name: String, val count: Int)
-data class Reading(val id: Long, val tag: Tag, val readAt: Long)
+
+/** Informações extras do brinco. Valem para o chip em qualquer lote. */
+data class TagInfo(
+    val visualNumber: String = "",
+    val description: String = "",
+    val place: String = "",
+    val note: String = "",
+    val updatedAt: Long = 0,
+)
+
+data class Reading(
+    val id: Long,
+    val tag: Tag,
+    val readAt: Long,
+    val chipType: String = "",
+    /** A linha como o bastão mandou; vazia quando o número foi digitado. */
+    val rawLine: String = "",
+    val info: TagInfo = TagInfo(),
+)
+
+data class ExportRow(val batch: String, val reading: Reading)
 
 /** Leituras gravadas no aparelho, separadas por lote. Cada chip entra uma vez por lote. */
-class ReadingStore(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 1) {
+class ReadingStore(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 2) {
 
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
@@ -20,9 +41,21 @@ class ReadingStore(context: Context) : SQLiteOpenHelper(context, "leituras.db", 
                 "batch_id INTEGER NOT NULL REFERENCES batch(id) ON DELETE CASCADE, " +
                 "number TEXT NOT NULL, read_at INTEGER NOT NULL, UNIQUE(batch_id, number))"
         )
+        addVersion2(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) addVersion2(db)
+    }
+
+    private fun addVersion2(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE reading ADD COLUMN chip_type TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE reading ADD COLUMN raw_line TEXT NOT NULL DEFAULT ''")
+        db.execSQL(
+            "CREATE TABLE tag_info (number TEXT PRIMARY KEY, visual_number TEXT NOT NULL, " +
+                "description TEXT NOT NULL, place TEXT NOT NULL, note TEXT NOT NULL, updated_at INTEGER NOT NULL)"
+        )
+    }
 
     fun createBatch(name: String): Long =
         writableDatabase.insertOrThrow("batch", null, ContentValues().apply { put("name", name) })
@@ -34,16 +67,16 @@ class ReadingStore(context: Context) : SQLiteOpenHelper(context, "leituras.db", 
     fun batches(): List<Batch> = readableDatabase.rawQuery(
         "SELECT b.id, b.name, COUNT(r.id) FROM batch b LEFT JOIN reading r ON r.batch_id = b.id " +
             "GROUP BY b.id ORDER BY b.id DESC", null
-    ).use { c ->
-        buildList { while (c.moveToNext()) add(Batch(c.getLong(0), c.getString(1), c.getInt(2))) }
-    }
+    ).use { c -> c.map { Batch(it.getLong(0), it.getString(1), it.getInt(2)) } }
 
     /** Devolve false quando o chip já estava no lote. */
-    fun add(batchId: Long, tag: Tag, readAt: Long): Boolean {
+    fun add(batchId: Long, tag: Tag, readAt: Long, chipType: String = "", rawLine: String = ""): Boolean {
         val values = ContentValues().apply {
             put("batch_id", batchId)
             put("number", tag.number)
             put("read_at", readAt)
+            put("chip_type", chipType)
+            put("raw_line", rawLine)
         }
         return writableDatabase.insertWithOnConflict(
             "reading", null, values, SQLiteDatabase.CONFLICT_IGNORE
@@ -54,10 +87,42 @@ class ReadingStore(context: Context) : SQLiteOpenHelper(context, "leituras.db", 
         writableDatabase.delete("reading", "id = ?", arrayOf(id.toString()))
     }
 
-    fun readings(batchId: Long): List<Reading> = readableDatabase.rawQuery(
-        "SELECT id, number, read_at FROM reading WHERE batch_id = ? ORDER BY id DESC",
-        arrayOf(batchId.toString())
-    ).use { c ->
-        buildList { while (c.moveToNext()) add(Reading(c.getLong(0), Tag(c.getString(1)), c.getLong(2))) }
+    fun saveInfo(tag: Tag, info: TagInfo) {
+        val values = ContentValues().apply {
+            put("number", tag.number)
+            put("visual_number", info.visualNumber)
+            put("description", info.description)
+            put("place", info.place)
+            put("note", info.note)
+            put("updated_at", info.updatedAt)
+        }
+        writableDatabase.insertWithOnConflict("tag_info", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
+
+    /** A leitura mais recente primeiro. */
+    fun readings(batchId: Long): List<Reading> =
+        query("WHERE r.batch_id = ? ORDER BY r.id DESC", arrayOf(batchId.toString())).map { it.reading }
+
+    /** Leituras na ordem em que foram feitas; de todos os lotes quando [batchId] é nulo. */
+    fun exportRows(batchId: Long?): List<ExportRow> =
+        if (batchId == null) query("ORDER BY r.read_at, r.id", null)
+        else query("WHERE r.batch_id = ? ORDER BY r.read_at, r.id", arrayOf(batchId.toString()))
+
+    private fun query(tail: String, args: Array<String>?): List<ExportRow> = readableDatabase.rawQuery(
+        "SELECT b.name, r.id, r.number, r.read_at, r.chip_type, r.raw_line, " +
+            "i.visual_number, i.description, i.place, i.note, i.updated_at " +
+            "FROM reading r JOIN batch b ON b.id = r.batch_id LEFT JOIN tag_info i ON i.number = r.number $tail",
+        args
+    ).use { cursor ->
+        cursor.map { c ->
+            val info = if (c.isNull(10)) TagInfo()
+            else TagInfo(c.getString(6), c.getString(7), c.getString(8), c.getString(9), c.getLong(10))
+            ExportRow(
+                c.getString(0),
+                Reading(c.getLong(1), Tag(c.getString(2)), c.getLong(3), c.getString(4), c.getString(5), info)
+            )
+        }
+    }
+
+    private fun <T> Cursor.map(read: (Cursor) -> T): List<T> = buildList { while (moveToNext()) add(read(this@map)) }
 }
