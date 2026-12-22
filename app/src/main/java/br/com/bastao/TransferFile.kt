@@ -13,7 +13,9 @@ object TransferFile {
     /** O arquivo para o Inventário de Brincos: o que foi feito no campo e ele ainda não confirmou. */
     fun forComputer(
         sessions: List<Pair<Session, List<Reading>>>, edits: List<Pair<String, TagInfo>>,
-        countings: List<Pair<Counting, List<CountItem>>>, now: Long
+        countings: List<Pair<Counting, List<CountItem>>>, now: Long,
+        handlings: List<Pair<Handling, List<HandlingItem>>> = emptyList(),
+        profiles: List<Triple<Animal, Profile, Long>> = emptyList()
     ): String = Envelope.wrap(
         FORMAT, JSONObject()
             .put("gerado_em", formatDate(now))
@@ -25,6 +27,16 @@ object TransferFile {
                 )
             })
             .put("contagens", array(countings) { (counting, items) -> counting(counting, items) })
+            .put("iatfs", array(handlings.mapNotNull { it.first.iatf }.distinctBy { it.key }) { i ->
+                compact("chave" to i.key, "nome" to i.name, "d0" to dayKey(i.d0)).put("dias", JSONArray(i.days))
+            })
+            .put("manejos", array(handlings) { (handling, items) -> handling(handling, items) })
+            .put("perfis", array(profiles) { (animal, p, changedAt) ->
+                compact(
+                    "chip" to animal.chip, "visual" to animal.visual, "marca_fogo" to animal.brand, "categoria" to p.category,
+                    "sexo" to p.sex, "nascimento" to p.birth, "raca" to p.breed, "alterado_em" to formatDate(changedAt)
+                ).apply { if (!animal.isLocal) put("animal", animal.id) }
+            })
     )
 
     private fun session(s: Session, readings: List<Reading>) = compact(
@@ -49,6 +61,21 @@ object TransferFile {
             // O número de um animal cadastrado aqui não diz nada para o computador.
             if (i.isNew) put("novo", true) else put("animal", i.animalId)
         }
+    })
+
+    private fun handling(h: Handling, items: List<HandlingItem>) = compact(
+        "chave" to h.key, "tipo" to h.type.key, "nome" to h.fields.name, "produto" to h.fields.product,
+        "dose" to h.fields.dose, "motivo" to h.fields.reason, "semen" to h.fields.semen,
+        "inseminador" to h.fields.inseminator, "observacao" to h.fields.note, "fazenda" to h.farm.name,
+        "categoria" to h.category, "data" to dayKey(h.date), "inicio" to formatDate(h.startedAt),
+        "fim" to formatDate(checkNotNull(h.finishedAt))
+    ).put("fazenda_nova", h.farm.isLocal).apply {
+        if (h.iatf != null) put("iatf", h.iatf.key).put("dia", h.day)
+    }.put("animais", array(items.sortedBy { it.id }) { i ->
+        compact(
+            "chip" to i.chip, "visual" to i.visual, "marca_fogo" to i.brand, "feito_em" to formatDate(i.doneAt),
+            "valor" to i.value, "linha_do_bastao" to i.rawLine
+        ).apply { if (i.animalId > 0) put("animal", i.animalId) }
     })
 
     private fun <T> array(items: List<T>, write: (T) -> JSONObject) = JSONArray(items.map(write))

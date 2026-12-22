@@ -14,6 +14,14 @@ class ComputerFile(
     val receivedSessions: Set<Pair<String, Long>>,
     /** (nome, início em segundos). */
     val receivedCountings: Set<Pair<String, Long>>,
+    /** As chaves dos manejos que o computador tem. */
+    val receivedHandlings: Set<String> = emptySet(),
+    /** As IATFs em andamento, com os animais que passaram em cada etapa. */
+    val iatfs: List<Pair<Iatf, Map<Int, List<Long>>>> = emptyList(),
+    /** Os últimos manejos de cada animal: dia e texto. */
+    val history: Map<Long, List<Pair<Long, String>>> = emptyMap(),
+    /** O que já foi escrito em cada campo: "doses", "produtos.vacina". */
+    val suggestions: Map<String, List<String>> = emptyMap(),
 ) {
     companion object {
         private const val FORMAT = "rebanho-para-o-celular"
@@ -29,14 +37,42 @@ class ComputerFile(
                 root.list("brincos", ::tag).distinctBy { it.key },
                 root.list("sessoes_recebidas") { it.getString("modo") to parseDate(it.getString("inicio")).toSeconds() }.toSet(),
                 root.list("contagens_recebidas") { it.getString("nome") to parseDate(it.getString("inicio")).toSeconds() }.toSet(),
+                root.getJSONArray("manejos_recebidos").strings().toSet(),
+                root.list("iatfs", ::iatf),
+                root.getJSONObject("manejos_do_animal").let { all ->
+                    all.keys().asSequence().associate { id ->
+                        id.toLong() to all.list(id) { parseDay(it.getString("data")) to it.getString("texto") }
+                    }
+                },
+                suggestions(root.getJSONObject("sugestoes")),
             )
         }
 
         private fun animal(a: JSONObject) = Animal(
             a.getLong("id"), a.optString("chip"), a.optString("visual"), a.optString("marca_fogo"),
             a.optString("nome"), a.optString("categoria"), a.optLong("fazenda_id"), a.optString("lote"),
-            a.optString("pasto"), a.optString("situacao", Animal.IN_HERD)
+            a.optString("pasto"), a.optString("situacao", Animal.IN_HERD),
+            a.optString("sexo"), a.optString("raca"), a.optString("nascimento"), parseDate(a.optString("atualizado_em"))
         )
+
+        private fun iatf(i: JSONObject): Pair<Iatf, Map<Int, List<Long>>> {
+            val days = i.getJSONArray("dias").let { d -> List(d.length(), d::getInt) }
+            val stages = i.getJSONObject("etapas")
+            return Iatf(i.getString("chave"), i.getString("nome"), days, parseDay(i.getString("d0"))) to
+                days.associateWith { day -> stages.optJSONArray("$day")?.let { a -> List(a.length(), a::getLong) }.orEmpty() }
+        }
+
+        private fun suggestions(s: JSONObject): Map<String, List<String>> = buildMap {
+            for (field in SuggestedField.entries) {
+                if (field != SuggestedField.PRODUCT) put(field.key, s.optJSONArray(field.key)?.strings().orEmpty())
+            }
+            val products = s.optJSONObject(SuggestedField.PRODUCT.key) ?: return@buildMap
+            for (type in HandlingType.entries) {
+                put("${SuggestedField.PRODUCT.key}.${type.key}", products.optJSONArray(type.key)?.strings().orEmpty())
+            }
+        }
+
+        private fun JSONArray.strings() = List(length(), ::getString)
 
         private fun tag(t: JSONObject) = StockTag(
             t.getString("tag"), t.getString("status"), t.optString("lote"),
@@ -64,5 +100,12 @@ fun parseDate(text: String): Long = try {
 } catch (_: java.text.ParseException) {
     0
 }
+
+/** O dia de um manejo no arquivo: AAAA-MM-DD, à meia-noite daqui. */
+fun parseDay(text: String): Long = parseDate("$text 00:00:00")
+fun dayKey(millis: Long): String = formatDate(millis).take(10)
+
+/** Como se lê: 22/12/2026. */
+fun formatDay(millis: Long): String = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(millis))
 
 fun Long.toSeconds() = this / 1000

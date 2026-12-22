@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.View
-import android.widget.AdapterView
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Spinner
@@ -160,30 +159,6 @@ class CountActivity : ReaderActivity() {
             val counting = app.herd.openCounting()
             if (counting != null && !counting.registers && app.herd.missing(counting).isEmpty()) toast(R.string.nobody_expected)
         }
-    }
-
-    /** Uma lista que termina em "Outra…"; escolhida essa, ou se a lista está vazia, aparece um campo para escrever. */
-    private inner class Choice(private val list: Spinner, private val field: EditText, private val other: Int) {
-        private var labels = emptyList<String>()
-        val position get() = list.selectedItemPosition
-
-        fun show(first: List<String>, values: List<String>, onChange: (Int) -> Unit = {}) {
-            labels = first + values
-            list.adapter = options(labels + getString(other))
-            list.visibility = if (labels.isEmpty()) View.GONE else View.VISIBLE
-            fun changed(position: Int) {
-                field.visibility = if (position == labels.size) View.VISIBLE else View.GONE
-                onChange(position)
-            }
-            list.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) = changed(position)
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            }
-            changed(0)
-        }
-
-        fun value(): String =
-            labels.getOrNull(position) ?: field.value().replace(Regex("\\s+"), " ")
     }
 
     /** Para o animal que perdeu o chip: vale o brinco numerado ou a marca de fogo. */

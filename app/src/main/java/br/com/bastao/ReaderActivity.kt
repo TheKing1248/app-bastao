@@ -27,6 +27,7 @@ import android.view.KeyEvent
 import android.view.Menu
 import android.view.View
 import android.view.WindowManager
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -136,7 +137,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         }
     }
 
-    /** Diminui a letra das abas até as cinco caberem em [width]. Com letra muito grande no Android, a fileira rola. */
+    /** Diminui a letra das abas até todas caberem em [width]. Com letra muito grande no Android, a fileira rola. */
     private fun fitTabs(width: Int) {
         val tabs = TABS.map { findViewById<Button>(it.first) }
         val padding = tabs.sumOf { it.paddingLeft + it.paddingRight }
@@ -157,8 +158,12 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     private fun open(target: Mode) {
-        if (target != Mode.COUNTING) app.stockMode = target
-        val screen = if (target == Mode.COUNTING) CountActivity::class.java else MainActivity::class.java
+        if (target != Mode.COUNTING && target != Mode.HANDLING) app.stockMode = target
+        val screen = when (target) {
+            Mode.COUNTING -> CountActivity::class.java
+            Mode.HANDLING -> HandlingActivity::class.java
+            else -> MainActivity::class.java
+        }
         if (screen == javaClass) return modeChanged()
         startActivity(
             Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)
@@ -237,7 +242,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         app.notice?.let { return showNotice(it) }
         val scanTone = scan?.result?.tone ?: idleTone
         paint(scanTone)
-        phrase.text = scan?.let { getString(it.result.phrase) } ?: task
+        phrase.text = scan?.let { s -> s.phrase.ifEmpty { getString(s.result.phrase) } } ?: task
         showIcon(scanTone)
         val label = scan?.label
         prefix.text = label?.prefix.orEmpty()
@@ -326,6 +331,30 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
 
+    /** Uma lista que termina em "Outra…"; escolhida essa, ou se a lista está vazia, aparece um campo para escrever. */
+    protected inner class Choice(private val list: Spinner, private val field: EditText, private val other: Int) {
+        private var labels = emptyList<String>()
+        val position get() = list.selectedItemPosition
+
+        fun show(first: List<String>, values: List<String>, onChange: (Int) -> Unit = {}) {
+            labels = first + values
+            list.adapter = options(labels + getString(other))
+            list.visibility = if (labels.isEmpty()) View.GONE else View.VISIBLE
+            fun changed(position: Int) {
+                field.visibility = if (position == labels.size) View.VISIBLE else View.GONE
+                onChange(position)
+            }
+            list.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) = changed(position)
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            }
+            changed(0)
+        }
+
+        fun value(): String =
+            labels.getOrNull(position) ?: field.value().replace(Regex("\\s+"), " ")
+    }
+
     /** Pede um brinco: 15 dígitos são um chip; qualquer outro número é um brinco numerado, na cor escolhida. */
     protected fun askTag(action: Int, onKey: (String) -> Unit) {
         val view = layoutInflater.inflate(R.layout.dialog_type, null)
@@ -375,17 +404,41 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             .show()
     }
 
-    private fun showAnimal(animal: Animal) {
+    protected fun showAnimal(animal: Animal) {
+        val known = if (Profile.CATEGORIES.any { it == animal.category }) "" else Profile.sexName(animal.sex)
+        val history = app.handlings.history(animal.id)
         val lines = listOf(
             animal.name,
             app.herd.describe(animal),
+            listOf(known, animal.breed, Age.describe(animal.birth)).filter { it.isNotEmpty() }.joinToString(" · "),
+            if (animal.brand.isEmpty() || animal.visual.isEmpty()) "" else "${getString(R.string.fire_brand)} ${animal.brand}",
             if (animal.chip.isEmpty()) "" else getString(R.string.animal_chip, Tag(animal.chip).formatted),
+            if (history.isEmpty()) "" else history.joinToString("\n", prefix = "\n"),
         )
         AlertDialog.Builder(this)
             .setTitle(animal.label.oneLine)
             .setMessage(lines.filter { it.isNotEmpty() }.joinToString("\n"))
             .setPositiveButton(R.string.close, null)
+            .setNeutralButton(R.string.edit_profile) { _, _ -> editProfile(animal) }
             .show()
+    }
+
+    private fun editProfile(animal: Animal) {
+        val form = Form(this)
+        val sexes = listOf("", Profile.FEMALE, Profile.MALE)
+        val category = form.text(R.string.category, animal.category, Profile.CATEGORIES)
+        val sex = form.list(R.string.sex, sexes.map { Profile.sexName(it).ifEmpty { getString(R.string.unknown) } }, sexes.indexOf(animal.sex).coerceAtLeast(0))
+        val birth = form.text(R.string.birth, animal.birth, hint = R.string.birth_hint)
+        val breed = form.text(R.string.breed, animal.breed)
+        val brand = if (animal.brand.isEmpty()) form.text(R.string.fire_brand) else null
+        form.show(getString(R.string.edit_profile_of, animal.label.oneLine), R.string.save) {
+            app.herd.saveProfile(
+                animal, Profile(category.value(), sexes[sex.selectedItemPosition], birth.value(), breed.value(), brand?.value().orEmpty()),
+                System.currentTimeMillis()
+            )
+            app.herd.animal(animal.id)?.let(::showAnimal)
+            refresh()
+        }
     }
 
     // --- conexão
@@ -532,6 +585,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             return
         }
         if (app.herd.openCounting() != null) return toast(R.string.sync_open_count)
+        if (app.handlings.open() != null) return toast(R.string.sync_open_handling)
         withSessionsFinished(::openSync)
     }
 
@@ -651,6 +705,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     /** A resposta toma a tela, como na página Celular do programa do computador. */
     protected fun receiveFile(uri: Uri) {
         if (app.herd.openCounting() != null) return toast(R.string.receive_open_count)
+        if (app.handlings.open() != null) return toast(R.string.receive_open_handling)
         val text = try {
             contentResolver.openInputStream(uri)?.use { it.readBytes() }?.decodeToString()
         } catch (_: IOException) {
@@ -694,12 +749,15 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val sessions = app.stock.sessionsToSend()
         val edits = app.stock.edits()
         val countings = app.herd.countingsToSend()
-        if (!evenIfEmpty && sessions.isEmpty() && edits.isEmpty() && countings.isEmpty()) return null
+        val handlings = app.handlings.toSend()
+        val profiles = app.herd.edits().mapNotNull { (id, p, changedAt) -> app.herd.animal(id)?.let { Triple(it, p, changedAt) } }
+        if (!evenIfEmpty && listOf(sessions, edits, countings, handlings, profiles).all { it.isEmpty() }) return null
         // Antes de sair: se a confirmação se perder, uma sessão que já chegou lá não pode ser continuada aqui.
         app.stock.markSent(sessions)
+        app.handlings.markSent(handlings)
         return TransferFile.forComputer(
             sessions.map { it to app.stock.readings(it.id) }, edits, countings.map { it to app.herd.items(it.id) },
-            System.currentTimeMillis()
+            System.currentTimeMillis(), handlings.map { it to app.handlings.items(it.id) }, profiles
         )
     }
 
@@ -816,6 +874,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             Mode.CHECK -> R.string.mode_check
             Mode.TAGS -> R.string.mode_tags
             Mode.COUNTING -> R.string.mode_counting
+            Mode.HANDLING -> R.string.mode_handling
         }
 
     protected fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
@@ -824,7 +883,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     private companion object {
         val TABS = listOf(
             R.id.mode_entry to Mode.ENTRY, R.id.mode_exit to Mode.EXIT, R.id.mode_check to Mode.CHECK,
-            R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING
+            R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING, R.id.mode_handling to Mode.HANDLING
         )
         const val MIN_TAB_TEXT_DP = 11
         const val REQUEST_BLUETOOTH = 1

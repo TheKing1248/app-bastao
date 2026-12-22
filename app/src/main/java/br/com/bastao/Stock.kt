@@ -5,7 +5,9 @@ enum class Mode(val key: String) {
     ENTRY("entrada"), EXIT("saida"), CHECK("conferencia"),
     /** Consulta dos brincos. */
     TAGS(""),
-    COUNTING("");
+    COUNTING(""),
+    /** Manejo. */
+    HANDLING("");
 
     /** Entrada, Saída e Conferência gravam sessões. */
     val hasSessions get() = key.isNotEmpty()

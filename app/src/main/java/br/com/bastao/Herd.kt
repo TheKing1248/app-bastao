@@ -18,10 +18,21 @@ data class Animal(
     val lot: String = "",
     val paddock: String = "",
     val status: String = IN_HERD,
+    /** M, F ou vazio. */
+    val sex: String = "",
+    val breed: String = "",
+    /** 15/03/2025, 03/2025 ou 2025. */
+    val birth: String = "",
+    /** Quando mudou no computador. */
+    val updatedAt: Long = 0,
 ) {
+    val profile get() = Profile(category, sex, birth, breed, brand)
+
+    fun with(p: Profile) = copy(category = p.category, sex = p.sex, birth = p.birth, breed = p.breed, brand = p.brand)
+
     val label: Label get() = Label.of(visual, brand, chip).let { if (it.number.isEmpty()) Label("Animal nº", "$id") else it }
 
-    /** Do computador ou, com número negativo, cadastrado numa contagem do celular. */
+    /** Do computador ou, com número negativo, cadastrado no celular. */
     val isLocal get() = id < 0
 
     companion object {

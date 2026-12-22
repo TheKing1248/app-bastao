@@ -60,4 +60,26 @@ class TransferFileTest {
         assertTrue(saved.getJSONObject(2).getBoolean("novo"))
         assertFalse(saved.getJSONObject(2).has("animal"))
     }
+
+    @Test fun manejosEPerfis() {
+        val iatf = Iatf("bb", "IATF 1", listOf(0, 8, 10), parseDay("2026-12-14"))
+        val handling = Handling(
+            1, "aa", HandlingType.IATF, HandlingFields(product = "P"), iatf, 8, Farm(-1, "Nova"), "Vaca", parseDay("2026-12-22"),
+            start, start + 60_000, sent = false, received = false, animals = 2
+        )
+        val items = listOf(HandlingItem(2, 9, "", "V-AZUL-9", "", "", start, ""), HandlingItem(1, -1, chip, "", "", "", start, raw))
+        val profile = Triple(Animal(-1, chip, brand = "77", sex = "F"), Profile(category = "Vaca"), start)
+        val root = content(TransferFile.forComputer(emptyList(), emptyList(), emptyList(), 0, listOf(handling to items), listOf(profile)))
+        assertEquals("""{"chave":"bb","nome":"IATF 1","d0":"2026-12-14","dias":[0,8,10]}""", JSONObject(root.getJSONArray("iatfs").getJSONObject(0).toString()).let { i ->
+            """{"chave":"${i["chave"]}","nome":"${i["nome"]}","d0":"${i["d0"]}","dias":${i["dias"]}}""" })
+        val sent = root.getJSONArray("manejos").getJSONObject(0)
+        assertEquals(listOf("aa", "iatf", "bb", 8, "Nova", true, "2026-12-22"), listOf("chave", "tipo", "iatf", "dia", "fazenda", "fazenda_nova", "data").map(sent::get))
+        val animals = sent.getJSONArray("animais")
+        assertEquals(listOf(chip, raw), listOf("chip", "linha_do_bastao").map(animals.getJSONObject(0)::getString))
+        assertFalse(animals.getJSONObject(0).has("animal"))
+        assertEquals(9L, animals.getJSONObject(1).getLong("animal"))
+        val edit = root.getJSONArray("perfis").getJSONObject(0)
+        assertEquals(listOf(chip, "77", "Vaca"), listOf("chip", "marca_fogo", "categoria").map(edit::getString))
+        assertFalse(edit.has("sexo") || edit.has("animal"))
+    }
 }

@@ -6,19 +6,20 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-/** O banco do aplicativo. Quem usa as tabelas é [StockStore] (brincos e sessões) e [HerdStore] (rebanho). */
-class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 4) {
+/** O banco do aplicativo. Quem usa as tabelas é [StockStore] (brincos e sessões), [HerdStore] (rebanho e contagens) e [HandlingStore] (manejos). */
+class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 5) {
 
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     // Um banco novo passa pelas mesmas versões que um antigo, para os dois ficarem iguais.
-    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 4)
+    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 5)
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 1) version1(db)
         if (oldVersion < 2) version2(db)
         if (oldVersion < 3) version3(db)
         if (oldVersion < 4) version4(db)
+        if (oldVersion < 5) version5(db)
     }
 
     private fun version1(db: SQLiteDatabase) {
@@ -98,6 +99,42 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
         db.execSQL("DROP TABLE batch")
         db.execSQL("ALTER TABLE counting ADD COLUMN registers INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE counting ADD COLUMN received INTEGER NOT NULL DEFAULT 0")
+    }
+
+    /** Perfil do animal e manejos. */
+    private fun version5(db: SQLiteDatabase) {
+        for (column in listOf("sex", "breed", "birth")) db.execSQL("ALTER TABLE animal ADD COLUMN $column TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE animal ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
+        // O que foi escrito no perfil e o computador ainda não tem; vazio é o que não mudou.
+        db.execSQL(
+            "CREATE TABLE profile_edit (animal_id INTEGER PRIMARY KEY, category TEXT NOT NULL, sex TEXT NOT NULL, " +
+                "birth TEXT NOT NULL, breed TEXT NOT NULL, brand TEXT NOT NULL, changed_at INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE iatf (key TEXT PRIMARY KEY, name TEXT NOT NULL, days TEXT NOT NULL, d0 INTEGER NOT NULL, " +
+                "from_computer INTEGER NOT NULL)"
+        )
+        db.execSQL("CREATE TABLE iatf_done (iatf_key TEXT NOT NULL, day INTEGER NOT NULL, animal_id INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX iatf_done_stage ON iatf_done(iatf_key, day)")
+        // O nome e as etapas da IATF ficam também aqui: ela sai da tabela quando termina no computador.
+        db.execSQL(
+            "CREATE TABLE handling (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, type TEXT NOT NULL, " +
+                "name TEXT NOT NULL, product TEXT NOT NULL, dose TEXT NOT NULL, reason TEXT NOT NULL, semen TEXT NOT NULL, " +
+                "inseminator TEXT NOT NULL, note TEXT NOT NULL, iatf_key TEXT NOT NULL, iatf_name TEXT NOT NULL, " +
+                "iatf_days TEXT NOT NULL, iatf_d0 INTEGER NOT NULL, day INTEGER NOT NULL, farm_id INTEGER NOT NULL, " +
+                "farm_name TEXT NOT NULL, category TEXT NOT NULL, date INTEGER NOT NULL, started_at INTEGER NOT NULL, " +
+                "finished_at INTEGER, sent INTEGER NOT NULL DEFAULT 0, received INTEGER NOT NULL DEFAULT 0)"
+        )
+        db.execSQL(
+            "CREATE TABLE handling_item (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "handling_id INTEGER NOT NULL REFERENCES handling(id) ON DELETE CASCADE, animal_id INTEGER NOT NULL, " +
+                "chip TEXT NOT NULL, visual TEXT NOT NULL, brand TEXT NOT NULL, value TEXT NOT NULL, " +
+                "done_at INTEGER NOT NULL, raw_line TEXT NOT NULL, UNIQUE(handling_id, animal_id))"
+        )
+        db.execSQL("CREATE INDEX handling_item_animal ON handling_item(animal_id)")
+        db.execSQL("CREATE TABLE animal_history (animal_id INTEGER NOT NULL, date INTEGER NOT NULL, text TEXT NOT NULL)")
+        db.execSQL("CREATE INDEX animal_history_animal ON animal_history(animal_id)")
+        db.execSQL("CREATE TABLE suggestion (kind TEXT NOT NULL, text TEXT NOT NULL)")
     }
 }
 
