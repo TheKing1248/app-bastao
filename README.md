@@ -29,7 +29,7 @@ Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https
 
 ## Como usar
 
-1. Instale o APK e autorize a instalação de fora da Play Store.
+1. Instale o APK da pasta [apk](apk/), que tem sempre a versão atual, e autorize a instalação de fora da Play Store.
 2. Deixe o bastão no modo **BLE** e ligado. Toque em **Conectar** e escolha o bastão na lista. Não precisa parear. Até o Android 11, a localização do celular precisa estar ligada para a busca funcionar.
 3. Leia os chips. O painel mostra o resultado:
 
