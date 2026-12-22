@@ -634,7 +634,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             override fun receive(file: String): String? {
                 val notice = takeFile(file)
                 received = notice
-                return if (notice.tone == Tone.OK) null else notice.detail
+                return if (notice.tone == Tone.ERROR) notice.detail else null
             }
 
             override fun onProgress(percent: Int) {
