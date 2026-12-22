@@ -71,6 +71,11 @@
                 android:id="@+id/mode_counting"
                 style="@style/Tab"
                 android:text="@string/mode_counting" />
+
+            <Button
+                android:id="@+id/mode_handling"
+                style="@style/Tab"
+                android:text="@string/mode_handling" />
         </LinearLayout>
     </HorizontalScrollView>
 

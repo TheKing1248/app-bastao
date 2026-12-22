@@ -86,7 +86,7 @@
         <item name="android:stateListAnimator">@null</item>
     </style>
 
-    <!-- As cinco tarefas; dividem a largura e, se não couberem, rolam para o lado. -->
+    <!-- As seis tarefas; dividem a largura e, se não couberem, rolam para o lado. -->
     <style name="Tab" parent="Pill">
         <item name="android:layout_weight">1</item>
         <item name="android:paddingStart">6dp</item>

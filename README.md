@@ -1,14 +1,14 @@
 # Bastão
 
-Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Tem as mesmas tarefas, com os mesmos nomes: **Entrada, Saída, Conferência, Brincos e Contagem**. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
+Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Tem as mesmas tarefas, com os mesmos nomes: **Entrada, Saída, Conferência, Brincos, Contagem e Manejo**. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.9.2)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.9.2.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.10.1)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.10.1.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.9.2.** A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.10.1.** O Manejo só foi testado em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -28,6 +28,7 @@ Abra este link no celular Android. Depois toque no arquivo baixado e autorize a 
 - **Brincos:** consulta por leitura ou busca, com situação, lote e local.
 - Aceita **informações extras** por brinco: número visual, descrição, local ou pasto e observação.
 - **Conta o rebanho** por fazenda ou lote e mostra quem falta. Também conta **do zero**, sem ter recebido nada do computador, e cadastra os animais novos.
+- **Registra os manejos:** IATF com D0, D8 e D10, remédio, vacina, cura, pesagem, diagnóstico de gestação e outros. Tudo fica no **perfil do animal**, com categoria, sexo e idade.
 - **Recebe do computador** o estoque de brincos e o rebanho, e mostra de quem é cada chip lido.
 - **Sincroniza com o computador por Bluetooth**, direto, ou por um arquivo: sessões, informações extras e contagens. O computador confere e decide o que muda no banco dele.
 - **Confere todo arquivo trocado com o computador.** Se um byte mudar no caminho, o arquivo é recusado, e nada muda.
@@ -48,6 +49,7 @@ Abra este link no celular Android. Depois toque no arquivo baixado e autorize a 
 | **Conferência** | Confere os **brincos do estoque**. Não muda nada. |
 | **Brincos** | Consulta um brinco. Não grava nada. |
 | **Contagem** | Conta os **animais do rebanho**, de uma fazenda ou lote. |
+| **Manejo** | Registra o que foi feito em cada animal. |
 
 A cor da tela é a resposta:
 
@@ -79,6 +81,20 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 4. Leitura por engano: toque nela na lista para tirar.
 5. Toque em **Finalizar**. O app guarda a lista de quem faltou e oferece o envio ao computador.
 
+### Registrar um manejo
+
+![Telas do manejo](docs/imagens/manejo.png)
+
+1. Em **Manejo**, toque em **Novo manejo**, escolha qual é e preencha o que a janela pede. Data anterior serve para lançar o que já foi feito.
+2. Passe o bastão. Cada animal é gravado na hora. Sem chip, toque em **Digitar**.
+3. Na **pesagem** e no **diagnóstico**, o animal só é gravado depois do peso, ou de **Prenha** ou **Vazia**. **Pular** desiste dele.
+4. Toque em **Finalizar** e, quando puder, sincronize.
+
+- **IATF:** depois do D0, ela aparece na lista com a próxima etapa e a data. Toque nela para lançar o D8 e o D10. **Faltam** mostra quem passou no D0 e ainda não passou na etapa.
+- **Chip sem animal:** o perfil é criado na hora, com a fazenda e a "categoria dos sem perfil".
+- **Perfil:** toque no animal e em **Abrir o perfil**, ou use **••• → Procurar animal**. Em **Editar perfil** dá para escrever categoria, sexo, idade, raça e marca de fogo.
+- **Engano:** toque no animal da lista e em **Tirar deste manejo**.
+
 ### Sincronizar por Bluetooth
 
 É o jeito mais prático: manda o que foi feito no campo e traz o que há de novo no computador, de uma vez.
@@ -103,9 +119,11 @@ Pode enviar quantas vezes quiser: nada é duplicado. Se um brinco mudou no compu
 1. No computador, clique no **ícone do celular** e em **Levar arquivo**. Mande o arquivo por WhatsApp, e-mail ou Drive.
 2. No celular, toque em **••• → Receber arquivo do computador** e escolha o arquivo. A tela verde diz que ele foi conferido. A vermelha diz que foi recusado, e nada muda.
 
+Também dá para abrir o arquivo direto do WhatsApp ou de outro aplicativo. Nesse caso, o app pergunta antes de trocar o rebanho.
+
 O que foi feito no celular e ainda não chegou ao computador continua no celular.
 
-**Atualize os dois programas juntos:** o app só troca arquivos com o Inventário de Brincos que usa a versão 3 do formato, no [PR 5](https://github.com/TheKing1248/inventario-brincos/pull/5). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
+**Atualize os dois programas juntos:** o app só troca arquivos com o Inventário de Brincos que usa a versão 4 do formato, no [PR 8](https://github.com/TheKing1248/inventario-brincos/pull/8). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
 
 ### Apagar as leituras do bastão
 
