@@ -15,7 +15,8 @@ object TransferFile {
         sessions: List<Pair<Session, List<Reading>>>, edits: List<Pair<String, Edit>>,
         countings: List<Pair<Counting, List<CountItem>>>, now: Long,
         handlings: List<Pair<Handling, List<HandlingItem>>> = emptyList(),
-        profiles: List<Pair<Animal, Edit>> = emptyList()
+        profiles: List<Pair<Animal, Edit>> = emptyList(),
+        lists: Pair<List<SavedList>, List<String>> = emptyList<SavedList>() to emptyList()
     ): String = Envelope.wrap(
         FORMAT, JSONObject()
             .put("gerado_em", formatDate(now))
@@ -30,6 +31,9 @@ object TransferFile {
                 compact("chip" to animal.chip, "visual" to animal.visual, "marca_fogo" to animal.brand)
                     .putEdit(edit, Profile.FIELDS).apply { if (!animal.isLocal) put("animal", animal.id) }
             })
+            .put("conjuntos", array(lists.first) { l ->
+                JSONObject().put("chave", l.key).put("nome", l.name).put("itens", SavedList.toJson(l.items))
+            }.apply { for (key in lists.second) put(JSONObject().put("chave", key).put("apagado", true)) })
     )
 
     /** Só os campos que mudaram. "antes" tem os mesmos campos, com o valor do computador que o celular conhecia. */
@@ -71,14 +75,18 @@ object TransferFile {
         "dose" to h.fields.dose, "motivo" to h.fields.reason, "semen" to h.fields.semen,
         "inseminador" to h.fields.inseminator, "observacao" to h.fields.note, "fazenda" to h.farm.name,
         "categoria" to h.category, "data" to dayKey(h.date), "inicio" to formatDate(h.startedAt),
-        "fim" to formatDate(checkNotNull(h.finishedAt))
+        "fim" to formatDate(checkNotNull(h.finishedAt)), "lote" to h.job
     ).put("fazenda_nova", h.farm.isLocal).apply {
         if (h.iatf != null) put("iatf", h.iatf.key).put("dia", h.day)
     }.put("animais", array(items.sortedBy { it.id }) { i ->
         compact(
             "chip" to i.chip, "visual" to i.visual, "marca_fogo" to i.brand, "feito_em" to formatDate(i.doneAt),
             "valor" to i.value, "linha_do_bastao" to i.rawLine
-        ).apply { if (i.animalId > 0) put("animal", i.animalId) }
+        ).apply {
+            if (i.animalId > 0) put("animal", i.animalId)
+            // Vazio também diz algo: o animal não tinha lote.
+            if (h.type == HandlingType.PLACE && i.before != null) put("lote_antes", i.before.lot)
+        }
     })
 
     private fun <T> array(items: List<T>, write: (T) -> JSONObject) = JSONArray(items.map(write))

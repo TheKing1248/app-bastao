@@ -140,11 +140,13 @@ class HerdStore(private val helper: Database) {
             .also { insertAnimal(helper.writableDatabase, it) }
 
     /** Cria o perfil de um chip lido num manejo, na fazenda dele. */
-    fun register(handling: Handling, chip: String = "", visual: String = "", brand: String = ""): Animal {
+    fun register(
+        handling: Handling, chip: String = "", visual: String = "", brand: String = "", female: Boolean = handling.type.onlyFemales
+    ): Animal {
         val sex = Profile.checked(Profile(category = handling.category)).sex
         return Animal(
             nextLocalId("animal"), chip, visual, brand, category = handling.category, farmId = handling.farm.id,
-            sex = sex.ifEmpty { if (handling.type.onlyFemales) Profile.FEMALE else "" }
+            sex = sex.ifEmpty { if (female) Profile.FEMALE else "" }
         ).also { insertAnimal(helper.writableDatabase, it) }
     }
 
@@ -173,6 +175,24 @@ class HerdStore(private val helper: Database) {
         "SELECT DISTINCT lot FROM animal WHERE farm_id = ? AND status = ? AND lot <> '' ORDER BY lot COLLATE NOCASE",
         farmId, Animal.IN_HERD
     ) { it.getString(0) }
+
+    /** Os lotes de todas as fazendas, para sugerir. */
+    fun allLots(): List<String> =
+        query("SELECT DISTINCT lot FROM animal WHERE lot <> '' ORDER BY lot COLLATE NOCASE") { it.getString(0) }
+
+    /** Os animais que passaram nestes manejos. */
+    fun handledIn(job: String): Map<Long, Animal> = animals(
+        "id IN (SELECT i.animal_id FROM handling_item i JOIN handling h ON h.id = i.handling_id WHERE h.job = ?)", job
+    ).associateBy { it.id }
+
+    fun move(db: SQLiteDatabase, animalId: Long, farmId: Long, lot: String) {
+        db.update("animal", values("farm_id" to farmId, "lot" to lot), "id = ?", arrayOf(animalId.toString()))
+    }
+
+    /** O brinco vai para o lugar do que era do mesmo tipo: chip por chip, número por número. */
+    fun setTag(db: SQLiteDatabase, animalId: Long, key: String, numbered: Boolean) {
+        db.update("animal", values((if (numbered) "visual" else "chip") to key), "id = ?", arrayOf(animalId.toString()))
+    }
 
     /** O animal que tem este chip ou este brinco numerado. */
     fun animalByTag(key: String): Animal? =

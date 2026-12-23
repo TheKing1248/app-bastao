@@ -44,11 +44,18 @@ enum class ScanResult(val tone: Tone, val phrase: Int, val good: Boolean = false
     HANDLED(Tone.OK, R.string.mode_handling, true),
     NOT_IN_D0(Tone.REPEATED, R.string.mode_handling),
     ALREADY_HANDLED(Tone.REPEATED, R.string.mode_handling),
+    /** Gravado, com algo a saber: um manejo que não pôde ser feito, o brinco trocado. */
+    NOTICED(Tone.REPEATED, R.string.mode_handling, true),
     NOT_HANDLED(Tone.ERROR, R.string.scan_not_handled),
     NO_HANDLING(Tone.ERROR, R.string.scan_no_handling),
     /** Nada foi gravado ainda: falta o peso ou o resultado. */
     ASK_WEIGHT(Tone.COUNTING, R.string.ask_weight, true),
-    ASK_DIAGNOSIS(Tone.COUNTING, R.string.ask_diagnosis, true);
+    ASK_DIAGNOSIS(Tone.COUNTING, R.string.ask_diagnosis, true),
+    /** O animal está na tela à espera da leitura do brinco novo. */
+    ASK_TAG(Tone.COUNTING, R.string.ask_tag, true),
+    TAG_SWAPPED(Tone.OK, R.string.tag_swapped, true),
+    TAG_NOT_SWAPPED(Tone.ERROR, R.string.tag_not_swapped),
+    TAKEN_OUT(Tone.COUNTING, R.string.taken_out, true);
 
     companion object {
         fun of(result: StockResult) = valueOf(result.name)
@@ -63,8 +70,19 @@ data class Scan(
     val result: ScanResult, val label: Label? = null, val detail: String = "", val key: String? = null, val phrase: String = ""
 )
 
-/** O animal que está na tela à espera do peso ou do resultado. [animal] é nulo se o chip não é de nenhum. */
-class Waiting(val animal: Animal?, val chip: String, val rawLine: String)
+/**
+ * O animal que está na tela à espera do peso ou do resultado de [asks], um de cada vez. [animal] é nulo se o chip
+ * não é de nenhum e nada foi gravado ainda. [notices] é o que ainda há a dizer dele.
+ */
+class Waiting(
+    val animal: Animal?, val chip: String, val rawLine: String, val asks: List<Handling>, val notices: List<String> = emptyList(),
+    val results: Set<HandlingResult> = emptySet()
+) {
+    val type get() = asks.first().type
+}
+
+/** O animal que espera a leitura do brinco novo. */
+class Swapping(val animal: Animal, val reason: String)
 
 /** Um resultado que toma a tela como uma leitura, mas não veio do bastão: a troca com o computador. */
 data class Notice(val tone: Tone, val phrase: String, val title: String, val detail: String = "")
@@ -116,6 +134,9 @@ class BastaoApp : Application() {
     var waiting: Waiting? = null
         private set
 
+    var swapping: Swapping? = null
+        private set
+
     /** Últimas linhas exatamente como o bastão mandou, para diagnosticar formatos novos. */
     val rawLines = ArrayDeque<String>()
 
@@ -164,7 +185,7 @@ class BastaoApp : Application() {
         database = Database(this)
         stock = StockStore(database)
         herd = HerdStore(database)
-        handlings = HandlingStore(database, herd)
+        handlings = HandlingStore(database, herd, stock, ListStore(database))
     }
 
     /** O estoque e o rebanho que vieram do computador. */
@@ -310,69 +331,123 @@ class BastaoApp : Application() {
     // --- manejo
 
     private fun handle(key: String, rawLine: String) {
+        swapping?.let { return swap(it, key, rawLine) }
         val animal = herd.animalByTag(key)
         if (animal != null) return handle(animal, rawLine)
-        val handling = handlings.open() ?: return publish(Scan(ScanResult.NO_HANDLING, Label.ofTag(key)))
-        if (handling.type.hasValue) ask(handling, Waiting(null, key, rawLine)) else recordNew(handling, key, rawLine)
+        if (key.startsWith("V-")) return handleNew(visual = key)
+        pass(null, key, rawLine)
     }
 
     /** Um animal do rebanho, lido pelo bastão ou escolhido na mão. */
-    fun handle(animal: Animal, rawLine: String = "") {
-        val handling = handlings.open() ?: return publish(Scan(ScanResult.NO_HANDLING, animal.label, herd.describe(animal)))
-        if (!handling.type.hasValue) return record(handling, animal, rawLine)
-        try {
-            HandlingRules.checkAnimal(handling.type, animal)
-        } catch (e: HandlingRefused) {
-            return publish(Scan(ScanResult.NOT_HANDLED, animal.label, e.message.orEmpty()))
-        }
-        if (handlings.alreadyDone(handling, animal)) return publish(alreadyDone(handling, animal))
-        ask(handling, Waiting(animal, animal.chip, rawLine))
+    fun handle(animal: Animal, rawLine: String = "") = pass(animal, animal.chip, rawLine)
+
+    /** Um animal sem chip que ainda não tem perfil: cria e passa. */
+    fun handleNew(visual: String = "", brand: String = "") {
+        val job = handlings.openJob()
+        val first = job.firstOrNull() ?: return publish(Scan(ScanResult.NO_HANDLING))
+        val female = handlings.current(job).any { it.type.onlyFemales }
+        pass(herd.register(first, visual = visual, brand = brand, female = female), "", "", listOf(getString(R.string.profile_made)))
     }
 
-    private fun ask(handling: Handling, new: Waiting) {
-        val skipped = waiting?.let { it.chip != new.chip || it.animal?.id != new.animal?.id } ?: false
-        val result = if (handling.type == HandlingType.WEIGHING) ScanResult.ASK_WEIGHT else ScanResult.ASK_DIAGNOSIS
-        val detail = if (skipped) getString(R.string.skipped_one) else new.animal?.let(::profileLine).orEmpty()
+    private fun pass(animal: Animal?, chip: String, rawLine: String, notices: List<String> = emptyList()) {
+        val label = animal?.label ?: Label.ofTag(chip)
+        if (handlings.open() == null) return publish(Scan(ScanResult.NO_HANDLING, label, animal?.let(herd::describe).orEmpty()))
+        val skipped = waiting?.let { it.chip != chip || animal != null && it.animal?.id != animal.id } ?: false
+        val passed = try {
+            handlings.pass(animal, chip, rawLine, System.currentTimeMillis())
+        } catch (e: HandlingRefused) {
+            dropUnused()
+            return publish(Scan(ScanResult.NOT_HANDLED, label, e.message.orEmpty()))
+        }
+        val all = (if (skipped) listOf(getString(R.string.skipped_one)) else emptyList()) + notices +
+            passed.refused.map { (h, why) -> getString(R.string.without, h.title, why.replaceFirstChar(Char::lowercase)) }
+        if (passed.asks.isNotEmpty()) return ask(Waiting(passed.animal, chip, rawLine, passed.asks, all, passed.results))
+        val results = if (passed.repeated) setOf(HandlingResult.ALREADY_DONE) else passed.results
+        showDone(checkNotNull(passed.animal), results, all, rawLine)
+    }
+
+    private fun ask(new: Waiting) {
+        val result = if (new.type == HandlingType.WEIGHING) ScanResult.ASK_WEIGHT else ScanResult.ASK_DIAGNOSIS
+        val detail = new.notices.joinToString(" · ").ifEmpty { new.animal?.let(::profileLine).orEmpty() }
         publish(Scan(result, new.animal?.label ?: Label.ofTag(new.chip), withTemperature(new.rawLine, detail)), new)
     }
 
     /** O peso ou o resultado do animal que está na tela. Lança [HandlingRefused] se não serve. */
     fun answer(text: String) {
-        val handling = handlings.open() ?: return
-        val value = HandlingRules.parseValue(handling.type, text)
         val asked = waiting ?: return
-        if (asked.animal == null) recordNew(handling, asked.chip, asked.rawLine, value)
-        else record(handling, asked.animal, asked.rawLine, value)
-    }
-
-    /** O perfil e o manejo entram juntos, ou nenhum dos dois. */
-    private fun recordNew(handling: Handling, chip: String, rawLine: String, value: String = "") = database.transaction {
-        record(handling, herd.register(handling, chip), rawLine, value, isNew = true)
-    }
-
-    private fun record(handling: Handling, animal: Animal, rawLine: String, value: String = "", isNew: Boolean = false) {
-        val result = try {
-            handlings.record(handling, animal, rawLine, System.currentTimeMillis(), value, isNew)
-        } catch (e: HandlingRefused) {
-            return publish(Scan(ScanResult.NOT_HANDLED, animal.label, e.message.orEmpty()))
-        }
-        val title = HandlingRules.valueText(handling.type, value).ifEmpty { handling.title }
-        publish(
-            when (result) {
-                HandlingResult.ALREADY_DONE -> alreadyDone(handling, animal)
-                HandlingResult.NOT_IN_D0 -> Scan(
-                    ScanResult.NOT_IN_D0, animal.label, withTemperature(rawLine, getString(R.string.not_in_d0)), phrase = title
-                )
-                else -> Scan(
-                    ScanResult.HANDLED, animal.label,
-                    withTemperature(rawLine, if (isNew) getString(R.string.new_profile) else profileLine(animal)), phrase = title
-                )
+        val handling = asked.asks.first()
+        val value = HandlingRules.parseValue(handling.type, text)
+        lateinit var animal: Animal
+        lateinit var result: HandlingResult
+        try {
+            // O perfil e o manejo entram juntos, ou nenhum dos dois.
+            database.transaction {
+                animal = asked.animal ?: herd.register(handling, asked.chip, female = asked.asks.any { it.type.onlyFemales })
+                result = handlings.record(handling, animal, asked.rawLine, System.currentTimeMillis(), value, isNew = asked.animal == null)
             }
-        )
+        } catch (e: HandlingRefused) {
+            return publish(Scan(ScanResult.NOT_HANDLED, asked.animal?.label ?: Label.ofTag(asked.chip), e.message.orEmpty()))
+        }
+        val results = asked.results + result
+        val rest = asked.asks.drop(1)
+        if (rest.isNotEmpty()) ask(Waiting(animal, asked.chip, asked.rawLine, rest, asked.notices, results))
+        else showDone(animal, results, asked.notices, asked.rawLine)
     }
 
-    private fun alreadyDone(handling: Handling, animal: Animal) =
-        Scan(ScanResult.ALREADY_HANDLED, animal.label, getString(R.string.already_handled), phrase = handling.title)
+    /** O painel diz tudo o que ficou gravado neste animal. */
+    private fun showDone(animal: Animal, results: Set<HandlingResult>, notices: List<String>, rawLine: String) {
+        val job = handlings.openJob()
+        val done = handlings.itemsOf(job, animal.id).filterKeys { it.type != HandlingType.SWAP }
+        val phrase = job.mapNotNull { h -> done.entries.firstOrNull { it.key.id == h.id } }
+            .joinToString(" + ") { (h, item) -> if (h.type.hasValue) HandlingRules.valueText(h.type, item.value) else h.title }
+        val (result, extra) = when {
+            HandlingResult.ALREADY_DONE in results -> ScanResult.ALREADY_HANDLED to getString(R.string.already_handled)
+            HandlingResult.NOT_IN_D0 in results -> ScanResult.NOT_IN_D0 to getString(R.string.not_in_d0)
+            else -> (if (notices.isEmpty()) ScanResult.HANDLED else ScanResult.NOTICED) to
+                (if (HandlingResult.NEW_ANIMAL in results) getString(R.string.new_profile) else "")
+        }
+        val detail = (notices + extra).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { profileLine(animal) }
+        publish(Scan(result, animal.label, withTemperature(rawLine, detail), animal.chip.ifEmpty { null }, phrase))
+    }
+
+    /** Um perfil criado para um manejo que acabou não sendo feito. */
+    fun dropUnused() = database.transaction { herd.dropOrphans(it) }
+
+    /** Põe ou tira um manejo só deste animal. Lança [HandlingRefused]. */
+    fun change(handling: Handling, animal: Animal, done: Boolean) {
+        if (done && handling.type.hasValue) {
+            HandlingRules.checkAnimal(handling.type, animal)
+            return ask(Waiting(animal, animal.chip, "", listOf(handling)))
+        }
+        handlings.change(handling, animal, done, System.currentTimeMillis())
+        val now = herd.animal(animal.id)
+        if (now == null || handlings.itemsOf(handlings.openJob(), animal.id).isEmpty()) {
+            return publish(Scan(ScanResult.TAKEN_OUT, animal.label, if (now == null) getString(R.string.profile_gone) else ""))
+        }
+        showDone(now, setOf(HandlingResult.DONE), emptyList(), "")
+    }
+
+    /** A próxima leitura é o brinco novo deste animal. */
+    fun startSwap(animal: Animal, reason: String) {
+        val scan = Scan(ScanResult.ASK_TAG, animal.label, if (animal.chip.isEmpty()) "" else getString(R.string.old_tag_was, reason.lowercase()))
+        publish(scan, swapping = Swapping(animal, reason))
+    }
+
+    /** Troca e já passa o animal: quem perdeu o brinco não tinha como ser lido. */
+    private fun swap(asked: Swapping, key: String, rawLine: String) {
+        try {
+            handlings.swap(asked.animal, key, asked.reason, rawLine, System.currentTimeMillis())
+        } catch (e: HandlingRefused) {
+            // O animal continua esperando o brinco certo.
+            return publish(Scan(ScanResult.TAG_NOT_SWAPPED, Label.ofTag(key), e.message.orEmpty()), swapping = asked)
+        }
+        val animal = checkNotNull(herd.animal(asked.animal.id))
+        val job = handlings.openJob()
+        val passed = handlings.itemsOf(job, animal.id).keys.any { it.type != HandlingType.SWAP }
+        val news = getString(R.string.tag_swapped_for, HandlingRules.tagText(key))
+        if (passed || handlings.current(job).isEmpty()) publish(Scan(ScanResult.TAG_SWAPPED, animal.label, news))
+        else pass(animal, animal.chip, "", listOf(news))
+    }
 
     private fun profileLine(animal: Animal) =
         listOf(animal.category, Age.describe(animal.birth)).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -381,9 +456,10 @@ class BastaoApp : Application() {
         listOf(TagParser.temperature(rawLine)?.let(::formatTemperature).orEmpty(), detail)
             .filter { it.isNotEmpty() }.joinToString("\n")
 
-    private fun publish(scan: Scan, waiting: Waiting? = null) {
+    private fun publish(scan: Scan, waiting: Waiting? = null, swapping: Swapping? = null) {
         notice = null
         this.waiting = waiting
+        this.swapping = swapping
         lastScan = scan
         listener?.onScan(scan)
     }
@@ -391,6 +467,7 @@ class BastaoApp : Application() {
     fun show(notice: Notice) {
         lastScan = null
         waiting = null
+        swapping = null
         this.notice = notice
     }
 
@@ -399,6 +476,7 @@ class BastaoApp : Application() {
         lastScan = null
         notice = null
         waiting = null
+        swapping = null
     }
 }
 

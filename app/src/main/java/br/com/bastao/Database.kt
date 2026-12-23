@@ -7,12 +7,12 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** O banco do aplicativo. Quem usa as tabelas é [StockStore] (brincos e sessões), [HerdStore] (rebanho e contagens) e [HandlingStore] (manejos). */
-class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 5) {
+class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 6) {
 
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     // Um banco novo passa pelas mesmas versões que um antigo, para os dois ficarem iguais.
-    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 5)
+    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 6)
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 1) version1(db)
@@ -20,6 +20,7 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
         if (oldVersion < 3) version3(db)
         if (oldVersion < 4) version4(db)
         if (oldVersion < 5) version5(db)
+        if (oldVersion < 6) version6(db)
     }
 
     private fun version1(db: SQLiteDatabase) {
@@ -137,6 +138,21 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
         db.execSQL("CREATE TABLE animal_history (animal_id INTEGER NOT NULL, date INTEGER NOT NULL, text TEXT NOT NULL)")
         db.execSQL("CREATE INDEX animal_history_animal ON animal_history(animal_id)")
         db.execSQL("CREATE TABLE suggestion (kind TEXT NOT NULL, text TEXT NOT NULL)")
+    }
+
+    /** Vários manejos de uma vez, listas guardadas, lote e troca de brinco. */
+    private fun version6(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE handling ADD COLUMN job TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE handling ADD COLUMN in_list INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("UPDATE handling SET job = key")
+        db.execSQL("CREATE INDEX handling_job ON handling(job)")
+        db.execSQL("ALTER TABLE handling_item ADD COLUMN before TEXT NOT NULL DEFAULT ''")
+        // As listas com que algum animal já passou em cada trabalho: números de handling.
+        db.execSQL("CREATE TABLE job_list (job TEXT NOT NULL, handlings TEXT NOT NULL, UNIQUE(job, handlings))")
+        db.execSQL(
+            "CREATE TABLE saved_list (key TEXT PRIMARY KEY, name TEXT NOT NULL, items TEXT NOT NULL, " +
+                "from_computer INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)"
+        )
     }
 
     /** Até a versão 4, uma edição guardava os quatro campos do brinco, mesmo os que ninguém mudou. */

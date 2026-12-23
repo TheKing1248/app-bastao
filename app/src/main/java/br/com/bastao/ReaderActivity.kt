@@ -32,6 +32,8 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.PopupMenu
 import android.widget.Spinner
@@ -67,7 +69,8 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     private lateinit var phrase: TextView
     private lateinit var prefix: TextView
     private lateinit var lastTag: TextView
-    private var tone = Tone.ENTRY
+    protected var tone = Tone.ENTRY
+        private set
     private var shown: Scan? = null
     private lateinit var lastInfo: TextView
     private lateinit var count: TextView
@@ -239,6 +242,26 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         countLabel.text = label
     }
 
+    protected class Choosable(val text: String, val on: Boolean = false, val action: () -> Unit)
+
+    /** Uma fileira de botões embaixo do painel, que rola para o lado. Chame depois de [showPanel], que dá a cor. */
+    protected fun showRow(choices: List<Choosable>) {
+        val scroll = findViewById<HorizontalScrollView>(R.id.row_scroll)
+        val row = findViewById<LinearLayout>(R.id.row)
+        scroll.visibility = if (choices.isEmpty()) View.GONE else View.VISIBLE
+        row.removeAllViews()
+        for (c in choices) row.addView(Button(this, null, 0, R.style.Pill).apply {
+            text = c.text
+            maxWidth = dp(230)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            isSelected = c.on
+            background = roundedButton(if (c.on) tone.text else tone.card, dp(22).toFloat())
+            setTextColor(if (c.on) tone.background else tone.text)
+            setOnClickListener { c.action() }
+            if (c.on) post { requestRectangleOnScreen(Rect(0, 0, width, height)) }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)).apply { marginEnd = dp(8) })
+    }
+
     /**
      * A tela inteira muda de cor, para dar para ver de longe. Antes da primeira leitura, [task] diz numa linha
      * o que a tarefa faz e [idle] é o que fazer agora.
@@ -255,6 +278,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         prefix.visibility = if (label?.prefix.isNullOrEmpty()) View.GONE else View.VISIBLE
         prefix.setCompoundDrawables(earTagDot(label?.earTagColor.orEmpty(), dp(18)), null, null, null)
         lastTag.text = label?.number ?: getString(if (scan == null) idle else R.string.read_again)
+        phrase.textSize = if (phrase.text.length > LONG_PHRASE) 17f else 22f
         lastInfo.text = scan?.detail.orEmpty()
         if (scan != null && scan !== shown) {
             lastTag.pivotX = 0f
@@ -268,6 +292,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     private fun showNotice(notice: Notice) {
         paint(notice.tone)
         phrase.text = notice.phrase
+        phrase.textSize = 22f
         showIcon(notice.tone)
         prefix.visibility = View.GONE
         lastTag.text = notice.title
@@ -761,13 +786,14 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val countings = app.herd.countingsToSend()
         val handlings = app.handlings.toSend()
         val profiles = app.herd.edits().mapNotNull { (id, edit) -> app.herd.animal(id)?.let { it to edit } }
-        if (!evenIfEmpty && listOf(sessions, edits, countings, handlings, profiles).all { it.isEmpty() }) return null
+        val lists = app.handlings.lists.toSend()
+        if (!evenIfEmpty && listOf(sessions, edits, countings, handlings, profiles, lists.first, lists.second).all { it.isEmpty() }) return null
         // Antes de sair: se a confirmação se perder, uma sessão que já chegou lá não pode ser continuada aqui.
         app.stock.markSent(sessions)
         app.handlings.markSent(handlings)
         return TransferFile.forComputer(
             sessions.map { it to app.stock.readings(it.id) }, edits, countings.map { it to app.herd.items(it.id) },
-            System.currentTimeMillis(), handlings.map { it to app.handlings.items(it.id) }, profiles
+            System.currentTimeMillis(), handlings.map { it to app.handlings.items(it.id) }, profiles, lists
         )
     }
 
@@ -897,6 +923,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING, R.id.mode_handling to Mode.HANDLING
         )
         const val MIN_TAB_TEXT_DP = 11
+        const val LONG_PHRASE = 34 // letras: menor que isso cabe em duas linhas grandes
         const val TYPING_PAUSE = 2000L // milésimos
         const val REQUEST_BLUETOOTH = 1
         const val REQUEST_SAVE = 2

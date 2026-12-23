@@ -2,6 +2,15 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.12 (23/12/2026)
+
+- **Listas de manejos:** cada animal que passa recebe a lista toda, como "Compra de gado". São montadas aqui ou no computador e vão de um para o outro.
+- **Mudar a lista no meio do trabalho** vale para os próximos animais, e um toque volta para a anterior. Corrigir um animal só continua possível.
+- **Trocar brinco** perdido ou estragado em qualquer manejo. O animal continua com o mesmo perfil e histórico.
+- **Lote** é mais um manejo da lista: o animal que passa vai para ele.
+- **Animal sem chip:** criado pela marca de fogo ou pelo número do brinco, recebe manejo e ganha o chip depois.
+- Arquivo de troca na versão 5. **Só troca com o programa do computador que tem as listas (PR 6): atualize os dois juntos.**
+
 ## 0.11 (22/12/2026)
 
 - **Celular e computador diferentes?** O celular manda só o que foi mudado e o valor de antes, para o computador perguntar o que manter. A tela amarela avisa quando há escolhas a fazer lá.

@@ -8,13 +8,20 @@ enum class HandlingType(val key: String, val title: String) {
     CURE("cura", "Cura"),
     WEIGHING("pesagem", "Pesagem"),
     DIAGNOSIS("diagnostico", "Diagnóstico"),
-    OTHER("outro", "Outro");
+    /** Põe o animal num lote da fazenda do trabalho. */
+    PLACE("lugar", "Lote"),
+    OTHER("outro", "Outro"),
+    /** O animal ganha um brinco novo e continua o mesmo. É sempre num animal só, nunca na lista. */
+    SWAP("troca", "Troca de brinco");
 
     /** Cada animal tem o seu valor, pedido depois da leitura. */
     val hasValue get() = this == WEIGHING || this == DIAGNOSIS
     val onlyFemales get() = this == IATF || this == DIAGNOSIS
 
     companion object {
+        /** Os que podem ser feitos em todos os animais. */
+        val LISTABLE = entries - SWAP
+
         fun of(key: String) = entries.firstOrNull { it.key == key }
     }
 }
@@ -56,20 +63,19 @@ data class Handling(
     val sent: Boolean,
     val received: Boolean,
     val animals: Int,
+    /** O trabalho: os manejos feitos juntos têm a mesma chave. */
+    val job: String = "",
+    /** Os próximos animais também recebem este manejo. */
+    val inList: Boolean = true,
 ) {
     /** O nome curto: "IATF D8", "Vacina Raiva", "Castração". */
-    val title: String
-        get() = when (type) {
-            HandlingType.IATF -> "IATF D$day"
-            HandlingType.OTHER -> fields.name
-            HandlingType.WEIGHING, HandlingType.DIAGNOSIS -> type.title
-            HandlingType.CURE -> "${type.title} ${fields.reason}"
-            else -> "${type.title} ${fields.product}"
-        }
+    val title: String get() = HandlingRules.title(type, fields, day)
+
+    fun planned() = Planned(type, fields, iatf, day, iatf?.days ?: HandlingRules.parseDays(HandlingRules.DEFAULT_DAYS))
 
     /** O manejo por inteiro, como na linha do tempo do computador. [value] é o do animal. */
     fun describe(value: String = ""): String = listOf(
-        title, HandlingRules.valueText(type, value), iatf?.name.orEmpty(),
+        title, HandlingRules.valueText(type, value), iatf?.name.orEmpty(), if (type == HandlingType.PLACE) farm.name else "",
         if (type == HandlingType.MEDICINE || type == HandlingType.VACCINE) "" else fields.product, fields.dose,
         if (type == HandlingType.CURE) "" else fields.reason,
         if (fields.semen.isEmpty()) "" else "sêmen ${fields.semen}",
@@ -86,9 +92,34 @@ data class HandlingItem(
     val value: String,
     val doneAt: Long,
     val rawLine: String,
+    /** Como o animal estava antes do lote ou da troca de brinco. */
+    val before: Before? = null,
+    val handlingId: Long = 0,
 ) {
     val label: Label get() = Label.of(visual, brand, chip).let { if (it.number.isEmpty()) Label("Animal nº", "$animalId") else it }
 }
+
+/** O lugar do animal antes do lote; na troca, a situação que o brinco novo tinha no estoque. */
+data class Before(val farmId: Long = 0, val lot: String = "", val tagStatus: String = "") {
+    fun pack(): String = org.json.JSONArray(listOf(farmId, lot, tagStatus)).toString()
+
+    companion object {
+        fun unpack(text: String): Before? =
+            if (text.isEmpty()) null else org.json.JSONArray(text).let { Before(it.getLong(0), it.getString(1), it.getString(2)) }
+    }
+}
+
+/** O que aconteceu com um animal que passou. */
+class Passed(
+    /** Nulo enquanto o perfil espera a primeira resposta. */
+    val animal: Animal?,
+    val results: Set<HandlingResult>,
+    /** Os que não puderam ser feitos nele, com o motivo. */
+    val refused: List<Pair<Handling, String>>,
+    /** Os que ainda pedem o peso ou o resultado. */
+    val asks: List<Handling>,
+    val repeated: Boolean,
+)
 
 /** Uma etapa da IATF: quantos passaram e quantos eram esperados. */
 data class IatfStage(val day: Int, val done: Set<Long>, val expected: Set<Long>)
@@ -139,14 +170,40 @@ object HandlingRules {
 
     private const val WEIGHT_HELP = "Digite o peso em kg, entre 10 e 1500."
 
-    fun valueText(type: HandlingType, value: String) =
-        if (type == HandlingType.WEIGHING && value.isNotEmpty()) "$value kg" else value
+    fun valueText(type: HandlingType, value: String) = when {
+        value.isEmpty() -> ""
+        type == HandlingType.WEIGHING -> "$value kg"
+        type == HandlingType.SWAP -> "novo: ${tagText(value)}"
+        else -> value
+    }
+
+    /** Como o computador escreve um brinco. */
+    fun tagText(key: String) = if (key.startsWith("V-")) Label.ofTag(key).oneLine else Tag(key).formatted
+
+    const val CHIP = "chip"
+    const val NUMBER = "número"
+    const val LOST = "Perdido"
+    const val DAMAGED = "Estragado"
+
+    /** A situação do brinco antigo no estoque. */
+    fun statusOfOld(reason: String) = if (reason == LOST) "perdido" else "removido"
+
+    fun title(type: HandlingType, f: HandlingFields, day: Int): String = when (type) {
+        HandlingType.IATF -> "IATF D$day"
+        HandlingType.OTHER -> f.name
+        HandlingType.WEIGHING, HandlingType.DIAGNOSIS -> type.title
+        HandlingType.CURE -> "${type.title} ${f.reason}"
+        HandlingType.PLACE -> "${type.title} ${f.name}"
+        HandlingType.SWAP -> if (f.name == NUMBER) type.title else "Troca de chip"
+        else -> "${type.title} ${f.product}"
+    }
 
     /** O que falta para começar, ou nulo. */
     fun missingField(type: HandlingType, f: HandlingFields): String? = when {
         type == HandlingType.MEDICINE && f.product.isEmpty() -> "Informe o remédio."
         type == HandlingType.VACCINE && f.product.isEmpty() -> "Informe a vacina."
         type == HandlingType.CURE && f.reason.isEmpty() -> "Informe o que foi curado."
+        type == HandlingType.PLACE && f.name.isEmpty() -> "Informe o lote."
         type == HandlingType.OTHER && f.name.isEmpty() -> "Informe o nome do manejo."
         else -> null
     }

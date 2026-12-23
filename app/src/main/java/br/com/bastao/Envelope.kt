@@ -35,7 +35,7 @@ class RejectedFile(val problem: FileProblem) : Exception(problem.name)
  * e atualize os dois programas juntos.
  */
 object Envelope {
-    const val VERSION = 4
+    const val VERSION = 5
 
     fun wrap(format: String, content: JSONObject): String {
         val text = content.toString()

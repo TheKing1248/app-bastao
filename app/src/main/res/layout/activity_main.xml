@@ -168,6 +168,23 @@
             android:textSize="18sp" />
     </LinearLayout>
 
+    <HorizontalScrollView
+        android:id="@+id/row_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/row"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
     <ListView
         android:id="@+id/list"
         android:layout_width="match_parent"

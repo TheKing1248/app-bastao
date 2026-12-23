@@ -97,12 +97,13 @@ class Form(private val activity: Activity) {
     }
 
     /** [onSave] recusa com [HandlingRefused]: o motivo aparece e a janela continua aberta. */
-    fun show(title: String, action: Int, onSave: () -> Unit): AlertDialog {
+    fun show(title: String, action: Int, other: Pair<Int, () -> Unit>? = null, onSave: () -> Unit): AlertDialog {
         val dialog = AlertDialog.Builder(activity)
             .setTitle(title)
             .setView(ScrollView(activity).apply { addView(fields) })
             .setPositiveButton(action, null)
             .setNegativeButton(R.string.cancel, null)
+            .apply { other?.let { (text, open) -> setNeutralButton(text) { _, _ -> open() } } }
             .show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             try {

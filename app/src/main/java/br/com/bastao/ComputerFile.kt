@@ -27,6 +27,10 @@ class ComputerFile(
     val receivedEdits: Set<String> = emptySet(),
     /** Quantas diferenças entre os dois ainda esperam uma escolha no computador. */
     val divergences: Int = 0,
+    /** As listas de manejos guardadas no computador, a mais nova primeiro. */
+    val lists: List<SavedList> = emptyList(),
+    /** As que foram apagadas lá, ou que ele não quis. */
+    val deletedLists: Set<String> = emptySet(),
 ) {
     companion object {
         private const val FORMAT = "rebanho-para-o-celular"
@@ -59,6 +63,8 @@ class ComputerFile(
                 suggestions(root.getJSONObject("sugestoes")),
                 root.getJSONArray("edicoes_recebidas").strings().toSet(),
                 root.getInt("divergencias"),
+                root.list("conjuntos") { SavedList(it.getString("chave"), it.optString("nome"), SavedList.fromJson(it.getJSONArray("itens"))) },
+                root.getJSONArray("conjuntos_apagados").strings().toSet(),
             )
 
         private fun animal(a: JSONObject) = Animal(

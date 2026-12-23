@@ -2,13 +2,13 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Tem as mesmas tarefas, com os mesmos nomes: **Entrada, Saída, Conferência, Brincos, Contagem e Manejo**. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.11)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.11.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.12)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.12.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.11.** O Manejo e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.12.** O Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -29,6 +29,8 @@ Abra este link no celular Android. Depois toque no arquivo baixado e autorize a 
 - Aceita **informações extras** por brinco: número visual, descrição, local ou pasto e observação.
 - **Conta o rebanho** por fazenda ou lote e mostra quem falta. Também conta **do zero**, sem ter recebido nada do computador, e cadastra os animais novos.
 - **Registra os manejos:** IATF com D0, D8 e D10, remédio, vacina, cura, pesagem, diagnóstico de gestação e outros. Tudo fica no **perfil do animal**, com categoria, sexo e idade.
+- **Listas de manejos:** cada animal que passa recebe a lista toda, como "Compra de gado". Dá para mudar a lista no meio do trabalho.
+- **Troca o brinco** perdido ou estragado, e o animal continua com o mesmo histórico.
 - **Recebe do computador** o estoque de brincos e o rebanho, e mostra de quem é cada chip lido.
 - **Sincroniza com o computador por Bluetooth**, direto, ou por um arquivo: sessões, informações extras e contagens. O computador confere e decide o que muda no banco dele.
 - **Confere todo arquivo trocado com o computador.** Se um byte mudar no caminho, o arquivo é recusado, e nada muda.
@@ -85,15 +87,19 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 
 ![Telas do manejo](docs/imagens/manejo.png)
 
-1. Em **Manejo**, toque em **Novo manejo**, escolha qual é e preencha o que a janela pede. Data anterior serve para lançar o que já foi feito.
-2. Passe o bastão. Cada animal é gravado na hora. Sem chip, toque em **Digitar**.
+1. Em **Manejo**, toque numa **lista guardada**, ou em **Novo manejo** para começar com um só. Data anterior serve para lançar o que já foi feito.
+2. Passe o bastão. Cada animal recebe todos os manejos da lista, e a tela diz o que foi gravado nele. Sem chip, toque em **Digitar** e escreva a marca de fogo ou o número do brinco. Se houver mais de um animal com o número, o app pergunta qual é.
 3. Na **pesagem** e no **diagnóstico**, o animal só é gravado depois do peso, ou de **Prenha** ou **Vazia**. **Pular** desiste dele.
 4. Toque em **Finalizar** e, quando puder, sincronize.
 
+- **Mudar a lista:** toque em **Mudar…** e ligue, desligue ou acrescente manejos. **Vale para os próximos animais**, até mudar de novo. As listas já usadas ficam lado a lado: um toque troca de uma para a outra.
+- **Mudar um animal só:** toque nele na lista e em **Mudar só este animal**.
+- **Listas prontas:** em **Novo manejo → Nova lista…**, ou no computador, de onde vêm na sincronização. Podem ter lote, vacinas, remédio, brinco de mosca, uma etapa de IATF e o que mais você escrever. Uma lista com dois ou mais manejos é guardada sozinha quando o trabalho termina.
+- **Trocar brinco:** toque em **Trocar brinco**, diga o animal e se o antigo foi **perdido** ou está **estragado**, e leia o novo. O histórico continua no mesmo animal, e o brinco antigo fica anotado nele. Serve também para pôr o primeiro chip num animal que só tem número.
 - **IATF:** depois do D0, ela aparece na lista com a próxima etapa e a data. Toque nela para lançar o D8 e o D10. **Faltam** mostra quem passou no D0 e ainda não passou na etapa.
 - **Chip sem animal:** o perfil é criado na hora, com a fazenda e a "categoria dos sem perfil".
 - **Perfil:** toque no animal e em **Abrir o perfil**, ou use **••• → Procurar animal**. Em **Editar perfil** dá para escrever categoria, sexo, idade, raça e marca de fogo.
-- **Engano:** toque no animal da lista e em **Tirar deste manejo**.
+- **Engano:** toque no animal da lista e em **Tirar deste trabalho**.
 
 ### Sincronizar por Bluetooth
 
@@ -123,7 +129,7 @@ Também dá para abrir o arquivo direto do WhatsApp ou de outro aplicativo. Ness
 
 O que foi feito no celular e ainda não chegou ao computador continua no celular.
 
-**Atualize os dois programas juntos:** o app só troca arquivos com o Inventário de Brincos que usa a versão 4 do formato, no [PR 8](https://github.com/TheKing1248/inventario-brincos/pull/8). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
+**Atualize os dois programas juntos:** o app só troca arquivos com o Inventário de Brincos que usa a versão 5 do formato, no [PR 6](https://github.com/TheKing1248/inventario-brincos/pull/6). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
 
 ### Apagar as leituras do bastão
 
