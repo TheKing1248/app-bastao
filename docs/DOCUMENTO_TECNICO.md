@@ -1,6 +1,6 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.9.2, 22 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.13, 23 de dezembro de 2026.
 
 ## Resumo
 
@@ -35,6 +35,7 @@ O aplicativo precisa, portanto:
 | `ReaderSearch.kt` | Procura os bastões por perto |
 | `BleConnection.kt` | Conexão Bluetooth LE |
 | `ReaderConnection.kt` | Conexão Bluetooth clássica (SPP) |
+| `SearchLimit.kt` | Quando parar de procurar o bastão com o aplicativo fora da tela |
 | `LineFramer.kt` | Junta os pedaços recebidos em linhas inteiras |
 | `ReaderCommands.kt` | Comandos de hora, bateria e memória, e separação das respostas do bastão |
 | `VerificationCode.kt` | Calcula e confere o código de verificação |
@@ -44,6 +45,8 @@ O aplicativo precisa, portanto:
 | `StockStore.kt` | Brincos, sessões e leituras, no banco |
 | `HerdStore.kt` | Rebanho e contagens, no banco |
 | `Herd.kt` | Animal e fazenda |
+| `Handling.kt`, `HandlingStore.kt` | Manejos e IATF: regras e banco |
+| `Profile.kt` | Perfil do animal: categoria, sexo, nascimento e idade |
 | `ComputerFile.kt` | Lê o arquivo que vem do computador |
 | `Counting.kt` | Regras da contagem |
 | `ComputerSync.kt` | Conversa com o computador por Bluetooth: passos, pedaços e recusas |
@@ -52,9 +55,12 @@ O aplicativo precisa, portanto:
 | `TransferFile.kt` | Gera o arquivo para o computador |
 | `Palette.kt`, `Label.kt`, `CardAdapter.kt` | Cores, forma de mostrar um brinco e cartões das leituras |
 | `BastaoApp.kt` | Estado que sobrevive à rotação da tela: conexão, tarefa, lote e local, última leitura |
-| `ReaderActivity.kt` | O que as duas telas têm em comum: bastão, painel, arquivos |
-| `MainActivity.kt` | Telas Entrada, Saída, Conferência e Brincos |
+| `ReaderActivity.kt` | O que as telas têm em comum: bastão, painel, arquivos |
+| `MainActivity.kt` | Tela inicial, com os dois modos |
+| `StockActivity.kt` | Telas Entrada, Saída, Conferência e Brincos |
+| `AnimalsActivity.kt` | Tela Animais: consulta e troca de brinco |
 | `CountActivity.kt` | Tela Contagem |
+| `HandlingActivity.kt`, `Form.kt` | Tela Manejo e as janelas com campos |
 
 Fora o próprio Android, a única biblioteca é a `androidx.core`, usada para entregar o arquivo a outros aplicativos com segurança.
 
@@ -105,6 +111,8 @@ Ao conectar no `RFID_UART` por Bluetooth LE, o aplicativo manda dois comandos pe
 - O acerto automático é silencioso; se o bastão não aceitar, o aplicativo avisa uma vez e continua lendo.
 - **••• → Acertar data e hora do bastão** repete o acerto e mostra a data e a hora que o bastão aceitou. É sempre a hora do celular: uma hora escolhida à mão seria trocada na conexão seguinte.
 - Outros bastões e a conexão SPP não recebem nenhum comando.
+
+**Reconexão.** Se o bastão some, o aplicativo tenta de novo sem parar enquanto alguma tela dele estiver aberta. Por Bluetooth LE, cada tentativa leva cerca de 30 segundos. Fora da tela, desiste depois de 10 minutos seguidos sem conexão (`SearchLimit.kt`): é tempo para o bastão cair e voltar com o celular no bolso, sem gastar bateria a noite toda. Ao voltar ao aplicativo, a procura recomeça na hora. O prazo usa o relógio que não para com o celular dormindo e é conferido a cada tentativa. Quem tocou em desconectar continua desconectado.
 
 Os comandos foram descobertos e confirmados numa gravação do bastão real, descrita em [DATA_E_HORA_DO_BASTAO.md](https://github.com/TheKing1248/inventario-brincos/blob/claude/project-thread-bruvie/docs/DATA_E_HORA_DO_BASTAO.md). **O aplicativo não tem, e não deve ter, o comando `23`, que grava ajustes de função desconhecida.** Um teste garante que só existem os quatro da tabela.
 
@@ -163,7 +171,14 @@ SQLite, no arquivo `leituras.db`, dentro da área privada do aplicativo.
 | `session_reading` (leitura) | `id`, `session_id`, `tag`, `read_at`, `result`, `new_status`, `lot`, `place`, `reason`, `chip_type`, `raw_line` |
 | `tag_info` (informações extras) | `number`, `visual_number`, `description`, `place`, `note`, `updated_at` |
 | `farm` (fazenda) | `id`, `name` |
-| `animal` | `id`, `chip`, `visual`, `brand`, `name`, `category`, `farm_id`, `lot`, `paddock`, `status` |
+| `animal` | `id`, `chip`, `visual`, `brand`, `name`, `category`, `farm_id`, `lot`, `paddock`, `status`, `sex`, `breed`, `birth`, `updated_at` |
+| `profile_edit` (o que mudou no perfil) | `animal_id`, `category`, `sex`, `birth`, `breed`, `brand`, `changed_at` |
+| `handling` (manejo) | `id`, `key`, `type`, `name`, `product`, `dose`, `reason`, `semen`, `inseminator`, `note`, `iatf_key`, `iatf_name`, `iatf_days`, `iatf_d0`, `day`, `farm_id`, `farm_name`, `category`, `date`, `started_at`, `finished_at`, `sent`, `received`, `job`, `in_list` |
+| `handling_item` (animal do manejo) | `id`, `handling_id`, `animal_id`, `chip`, `visual`, `brand`, `value`, `done_at`, `raw_line`, `before` |
+| `job_list` | as listas já usadas no trabalho aberto |
+| `saved_list` (lista guardada) | `key`, `name`, `items`, `from_computer`, `deleted` |
+| `iatf`, `iatf_done` | IATFs em andamento, e quem o computador diz que passou em cada etapa |
+| `animal_history`, `suggestion` | os últimos manejos de cada animal e o que já foi escrito em cada campo, vindos do computador |
 | `counting` (contagem) | `id`, `name`, `farm_id`, `farm_name`, `lot`, `responsible`, `started_at`, `finished_at`, `registers`, `received` |
 | `count_item` (item da contagem) | `id`, `counting_id`, `animal_id`, `chip`, `visual`, `brand`, `label`, `read_at`, `result`, `detail`, `raw_line` |
 
@@ -176,9 +191,19 @@ SQLite, no arquivo `leituras.db`, dentro da área privada do aplicativo.
 - Uma leitura recusada não entra no banco. As últimas 100 linhas recebidas, boas ou não, ficam na memória até o aplicativo fechar, em **••• → Dados recebidos do bastão**.
 - `farm` e `animal` são uma cópia do computador, trocada a cada recebimento. Fazendas e animais criados no campo têm número negativo e continuam no celular até o computador confirmar que chegaram.
 - `count_item` guarda a identificação do animal, e não só o número interno. Assim, um rebanho novo não muda contagens antigas.
+- O que foi feito aqui num manejo soma ao que veio do computador até ele confirmar, pela `key`, que recebeu. O animal criado no celular passa então a ter o número de lá.
+- Uma edição de brinco (`tag_info`) ou de perfil (`profile_edit`) fica guardada até o computador devolver a chave dela.
 - Apagar uma sessão ou uma leitura não apaga as informações extras do chip.
 
 ## 6. Tarefas
+
+### Os dois modos
+
+A tela inicial separa **Estoque de brincos** (Entrada, Saída, Conferência e Brincos) de **Manejo com gado** (Contagem, Manejo e Animais). As abas mostram só as tarefas do modo aberto.
+
+- Cada botão volta à última tarefa daquele modo. No do gado, uma contagem ou um manejo em andamento tem preferência.
+- Uma leitura na tela inicial ou em Animais é só consulta: nada é gravado.
+- A troca de brinco fora de um manejo grava um trabalho próprio, já finalizado, e não mexe na contagem aberta. **Desfazer** o apaga.
 
 ### Estoque de brincos
 
@@ -211,6 +236,25 @@ As regras são as mesmas de `inventario/contagem.py`, no programa do computador.
 - Só há uma contagem aberta por vez, e ela continua aberta se o aplicativo fechar. Não é possível receber outro rebanho enquanto ela estiver aberta, porque a lista de quem falta mudaria no meio.
 - Finalizar grava a lista de quem faltou, que não muda mais.
 
+### Manejo
+
+As regras são as de `inventario/manejo.py`, e o computador as confere de novo na importação.
+
+- Cada animal passa uma vez por manejo e, na IATF, uma vez por etapa. Quem não passou no D0 é gravado com aviso em amarelo.
+- IATF e diagnóstico recusam macho. Animal vendido, morto ou desaparecido é recusado em todos.
+- O que se pergunta de cada animal fica em `value`. Com mais de uma parte, elas são separadas por ` / `, e `-` marca a parte vazia no meio. As regras de cada tipo estão em `HandlingRules.VALUES`. Sem a resposta obrigatória, nada é gravado.
+- O peso vai de 10 a 1500 kg, o escore e o tônus de 1 a 5, a ordenha de 0 a 80 kg e a gestação de 1 a 300 dias.
+- Cio, aborto, castração e desmame são do tipo `outro`, com o nome já escrito.
+- A IATF sai da lista quando todos os do D0 passam na última etapa.
+- Um **trabalho** é um ou mais manejos abertos juntos, com o mesmo `job`. `in_list` diz quais o próximo animal recebe: mudar a lista não mexe em quem já passou.
+- Só há um trabalho aberto por vez, e ele continua aberto se o aplicativo fechar. É preciso finalizá-lo para receber do computador. O enviado não pode ser continuado.
+- Se um manejo da lista não serve ao animal, como IATF num macho, os outros são gravados, e o aviso diz qual ficou de fora.
+- Uma lista guardada nunca muda: alterar é apagar e criar outra. Assim, não há conflito com o computador. A apagada fica marcada até ele confirmar.
+- **Lote** (`lugar`) e **troca de brinco** (`troca`) também são manejos. `before` guarda o lote ou o brinco de antes, para desfazer, e para o computador saber se o animal mudou lá nesse meio-tempo. Se mudou, vale o do computador, e ele avisa.
+- Desfazer um lote só devolve o animal ao anterior se aquele foi o último. Se ele recebeu outro depois, fica no mais novo.
+- Um brinco que já está em outro animal é recusado na troca.
+- O perfil segue as regras do computador: a categoria diz o sexo, a idade vira nascimento, campo vazio não apaga e a marca de fogo só entra em quem não tem.
+
 ## 7. Troca de dados com o computador
 
 ### Dois caminhos, os mesmos dados
@@ -225,7 +269,7 @@ O que passa é o mesmo arquivo, com a mesma verificação e as mesmas regras.
 Os dois arquivos têm o mesmo envelope, em JSON e UTF-8. O conteúdo vai dentro dele, como texto:
 
 ```json
-{"formato": "rebanho-para-o-celular", "versao": 3, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
+{"formato": "rebanho-para-o-celular", "versao": 6, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
 ```
 
 `sha256` é o SHA-256 de `formato`, `versao` e `conteudo`, separados por quebra de linha. Quem recebe confere o formato, a versão e a conta, nesta ordem, antes de ler o conteúdo.
@@ -258,7 +302,9 @@ Formato `rebanho-para-o-celular`, gerado na tela **Celular**. O conteúdo:
  "contagens_recebidas": [{"nome": "Balanço 2026", "inicio": "2026-12-22 07:50:00"}]}
 ```
 
-As duas últimas listas dizem ao celular o que já chegou. Só então ele deixa de somar aquelas leituras à cópia do estoque.
+Desde a versão 4 vão também `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes`; na volta, `iatfs`, `manejos` e `perfis`. A ida leva ainda `edicoes_recebidas` e `divergencias` (ver "Quando os dois lados mudaram"). A versão 5 acrescenta `conjuntos` (as listas) nos dois sentidos, `conjuntos_apagados` na ida e, em cada manejo da volta, `lote`, que junta os do mesmo trabalho. A versão 6 acrescenta tipos de manejo, sem mudar os campos. Os campos estão em [Integração com o celular](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/INTEGRACAO_COM_O_CELULAR.md), no repositório do programa do computador.
+
+`sessoes_recebidas` e `contagens_recebidas` dizem ao celular o que já chegou. Só então ele deixa de somar aquelas leituras à cópia do estoque.
 
 Vão os animais de todas as situações, para o aplicativo avisar quando passa um que consta como vendido. Se o arquivo for recusado, tudo fica como estava.
 
@@ -272,7 +318,8 @@ Formato `celular-para-o-computador`, com as sessões finalizadas, as informaçõ
               "leituras": [{"tag": "901025000195597", "lido_em": "2026-12-22 08:00:00", "lote": "Compra 1",
                             "local": "Curral", "tipo_chip": "FDXB",
                             "linha_do_bastao": "UFDXB    901 025000195597*BBC5"}]}],
- "cadastros": [{"tag": "901025000195597", "numero_visual": "0123", "alterado_em": "2026-12-22 08:03:10"}],
+ "cadastros": [{"tag": "901025000195597", "numero_visual": "0123", "chave": "4669f88b17a34f3fb3ca5547aa393eb4",
+                "antes": {"numero_visual": ""}, "alterado_em": "2026-12-22 08:03:10"}],
  "contagens": [{"nome": "Balanço 2026", "fazenda": "Boa Vista", "lote": "A", "responsavel": "Ana",
                 "inicio": "2026-12-22 07:50:00", "fim": "2026-12-22 09:00:00", "fazenda_nova": false,
                 "itens": [{"animal": 7, "chip": "901025000195597", "visual": "V-AMARELO-0123", "marca_fogo": "",
@@ -289,6 +336,19 @@ Formato `celular-para-o-computador`, com as sessões finalizadas, as informaçõ
 - O arquivo é compartilhado com o tipo `text/plain`, porque o Bluetooth do Android só aceita uma lista fixa de tipos, que não inclui JSON nem CSV.
 
 **••• → Enviar planilha** gera um CSV para o Excel, só com as leituras: separado por `;`, com BOM e com um apóstrofo antes de textos que começam com `=`, `+`, `-` ou `@`, para não virarem fórmula. Para o computador, use **Enviar ao computador**.
+
+### Quando os dois lados mudaram
+
+O mesmo campo pode ser mudado no celular e no computador antes de uma troca. Nenhum dos dois decide sozinho: o computador pergunta o que manter.
+
+- Cada item de `cadastros` e `perfis` leva só os campos escritos no celular. `antes` tem os mesmos campos, com o valor do computador que o celular conhecia.
+- O computador compara o valor dele com `antes`. Se é igual, só o celular mudou, e a mudança entra. Se é diferente de `antes` e do valor do celular, é uma divergência: fica o do computador até a escolha.
+- `chave` identifica a edição. O computador devolve em `edicoes_recebidas` as que chegaram, aplicadas ou à espera da escolha, e só então o celular as apaga. A data não decide mais nada: uma edição que ainda não chegou ao computador não some quando vem um arquivo mais novo de lá.
+- Editar de novo antes da troca gera outra chave, com tudo o que está pendente. `antes` continua com o valor original.
+- `divergencias` é quantas escolhas faltam no computador. Com alguma, a tela do celular fica amarela e diz quantas são. O que for escolhido chega na troca seguinte.
+- Campo apagado no celular não apaga o do computador.
+
+O código fica em `Edit.kt`.
 
 ### Sincronizar por Bluetooth
 
@@ -323,7 +383,7 @@ Ficam em `inventario/armazenamento/celular.py`, no repositório do Inventário d
 - **se o brinco mudou no computador depois da leitura no campo, vale o que está no computador**. O aviso diz quantas leituras não mudaram nada;
 - uma data no futuro, por relógio adiantado, conta como a hora da importação;
 - cada sessão aparece como "Celular: …", e a que está aberta no computador não é afetada;
-- nas informações extras, um campo vazio no celular nunca apaga o que está no computador, e com valores diferentes vale o mais recente;
+- nas informações extras, um campo vazio no celular nunca apaga o que está no computador, e, se os dois lados mudaram, ele pergunta o que manter;
 - cada contagem aparece em "Contagens anteriores", com os resultados do dia, e entra no histórico dos animais;
 - o animal é achado pelo brinco ou pela marca de fogo. O número interno só desempata uma marca repetida;
 - fazenda e animais novos são cadastrados. Se o computador recusar um animal, por exemplo porque o brinco consta como vendido, só ele fica de fora;
@@ -340,17 +400,22 @@ Mudou uma cor ou uma frase em um dos programas? Mude no outro também.
 
 - O aplicativo não tem permissão de internet. Os dados só saem do celular quando alguém os envia ou toca em Permitir.
 - O arquivo é entregue apenas ao aplicativo escolhido na lista de compartilhar.
-- O arquivo e a troca por Bluetooth não são cifrados pelo aplicativo.
+- O arquivo e a troca por Bluetooth não são cifrados pelo aplicativo. O SHA-256 mostra que o arquivo chegou inteiro, e não quem o mandou.
+- Qualquer aplicativo do celular pode abrir o Bastão com um arquivo. Por isso, ele só entra depois de a pessoa confirmar.
+- Todo arquivo tem limite de 20 MB, por arquivo ou por Bluetooth, também depois de descompactado. Um conteúdo fora do combinado é recusado, mesmo com o SHA-256 certo.
+- O que vem do computador é gravado numa transação só: uma falha no meio não deixa o estoque novo com o rebanho velho.
+- **A chave que assina o APK é pública**, porque está no repositório. Alguém poderia fazer um APK falso que o Android aceitaria como atualização, se a pessoa o instalasse à mão. Instale só o APK deste repositório. Trocar a chave exige desinstalar o aplicativo, o que apaga os dados do celular: sincronize antes.
 - O Android pode incluir o banco no backup da conta Google do aparelho, se esse backup estiver ligado.
 - A permissão de localização só é pedida até o Android 11, onde o sistema a exige para procurar aparelhos Bluetooth LE. O aplicativo não usa a localização.
 
 ## 10. Testes
 
-Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras do estoque e da contagem, os comandos do bastão, os arquivos nos dois sentidos e a conversa por Bluetooth.
+Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras do estoque, da contagem, do manejo e do perfil, os comandos do bastão, os arquivos nos dois sentidos e a conversa por Bluetooth.
 
 Também foram simulados, fora do repositório:
 
 - conexão, queda, reconexão e espera esgotada com um bastão Bluetooth LE simulado, no Android 11 e no 15;
+- a procura fora da tela, por Bluetooth LE e SPP: para depois de 10 minutos, volta com o aplicativo, e uma queda curta no meio de um manejo não perde a leitura seguinte;
 - leitura, repetição, recusa, ficha, número digitado e modo teclado, no Android 7 e no 15;
 - atualização do banco das versões 0.2 e 0.7;
 - acerto da hora, bateria, respostas atrasadas ou ausentes e leitura com temperatura, no Android 11 e no 15;
@@ -358,14 +423,18 @@ Também foram simulados, fora do repositório:
 - arquivos do rebanho com um dado trocado e de outro tipo;
 - apagar a memória do bastão, com número que muda no meio, resposta ausente e leituras que restam, no Android 11 e no 15;
 - o ciclo completo: entrada, saída, conferência e contagem num celular vazio, importação, duas vezes, no programa do computador, volta do estoque para o celular e um segundo envio;
-- a sincronização por Bluetooth entre o aplicativo e o código do programa do computador, com o rádio simulado, no Android 11 e no 15: dois sincronismos seguidos, cancelamento, recusa, queda no meio, um bit trocado e um segundo computador.
+- a sincronização por Bluetooth entre o aplicativo e o código do programa do computador, com o rádio simulado, no Android 11 e no 15: dois sincronismos seguidos, cancelamento, recusa, queda no meio, um bit trocado e um segundo computador;
+- o manejo, no Android 15: D8 de uma IATF começada no computador, pesagem, diagnóstico, IATF nova em fazenda nova e perfil editado, com ida e volta pelo código do programa do computador, duas vezes, e a atualização do banco da 0.9;
+- o manejo em lote, no Android 15, com o código do programa do computador: lista vinda de lá, mudança no meio, correção de um animal, troca de brinco aceita e recusada, animal sem chip, lista criada e apagada aqui, rebanho novo recebido antes do envio, brinco e lote mudados dos dois lados, e a atualização do banco da 0.11;
+- os dois modos, no Android 15, com o código do programa do computador: contagem com troca de brinco no meio, trocas desfeitas, consulta que não grava, e cada registro novo da resposta à planilha do Fertili 360.
 
 ## 11. Limites conhecidos
 
-- **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo na 0.8 e na 0.9, só foi testado em simulação.
+- **Apagar um campo no celular não apaga no computador:** campo vazio nunca apaga o que está lá, e o valor volta na próxima sincronização.
+- **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo desde a 0.8, só foi testado em simulação.
 - No Android 7, só a posição dos elementos da tela foi conferida: o simulador não desenha essa versão corretamente.
 - A fórmula do código foi confirmada com três brincos.
 - Nem o envio de arquivo nem a sincronização por Bluetooth foram testados em aparelhos reais. Alguns celulares não conseguem se anunciar por Bluetooth LE: neles, o aplicativo avisa, e resta o arquivo.
-- O cadastro de animais só é alterado no computador. Um animal sem chip, brinco e marca de fogo não é reconhecido na volta: ele entra no aviso de linhas ignoradas.
+- Fazenda, lote, chip e brinco numerado de um animal só mudam no computador ou por um manejo de lote ou de troca de brinco. Um animal sem chip, brinco e marca de fogo não é reconhecido na volta: ele entra no aviso de linhas ignoradas.
 - O aplicativo não busca as leituras guardadas na memória do bastão. **Apagá-las sem copiar antes é perdê-las.**
 - O APK usa uma chave de teste e não serve para a Play Store.

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:fontFamily">@font/archivo</item>
@@ -86,12 +86,51 @@
         <item name="android:stateListAnimator">@null</item>
     </style>
 
-    <!-- As cinco tarefas; dividem a largura e, se não couberem, rolam para o lado. -->
+    <!-- As tarefas do modo; dividem a largura e, se não couberem, rolam para o lado. -->
     <style name="Tab" parent="Pill">
         <item name="android:layout_weight">1</item>
         <item name="android:paddingStart">6dp</item>
         <item name="android:paddingEnd">6dp</item>
         <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- Os dois botões da tela inicial: a metade da tela cada um. -->
+    <style name="HomeButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">24dp</item>
+    </style>
+
+    <style name="HomeTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item tools:targetApi="26" name="android:autoSizeMaxTextSize">52sp</item>
+        <item tools:targetApi="26" name="android:autoSizeMinTextSize">20sp</item>
+        <item tools:targetApi="26" name="android:autoSizeTextType">uniform</item>
+        <item name="android:fontFamily">@font/archivo_giant</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:textSize">44sp</item>
+    </style>
+
+    <style name="HomeText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/archivo</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <style name="HomeTotal" parent="HomeText">
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:fontFamily">@font/archivo_bold</item>
     </style>
 
     <style name="FootButton" parent="android:Widget.Material.Button">

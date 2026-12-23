@@ -10,8 +10,8 @@ android {
         applicationId = "br.com.bastao"
         minSdk = 23
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.9.2"
+        versionCode = 17
+        versionName = "0.13"
     }
     signingConfigs {
         // Chave de teste fixa: um APK novo atualiza o anterior sem desinstalar.

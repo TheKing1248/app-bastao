@@ -12,20 +12,39 @@ object TransferFile {
 
     /** O arquivo para o Inventário de Brincos: o que foi feito no campo e ele ainda não confirmou. */
     fun forComputer(
-        sessions: List<Pair<Session, List<Reading>>>, edits: List<Pair<String, TagInfo>>,
-        countings: List<Pair<Counting, List<CountItem>>>, now: Long
+        sessions: List<Pair<Session, List<Reading>>>, edits: List<Pair<String, Edit>>,
+        countings: List<Pair<Counting, List<CountItem>>>, now: Long,
+        handlings: List<Pair<Handling, List<HandlingItem>>> = emptyList(),
+        profiles: List<Pair<Animal, Edit>> = emptyList(),
+        lists: Pair<List<SavedList>, List<String>> = emptyList<SavedList>() to emptyList()
     ): String = Envelope.wrap(
         FORMAT, JSONObject()
             .put("gerado_em", formatDate(now))
             .put("sessoes", array(sessions) { (session, readings) -> session(session, readings) })
-            .put("cadastros", array(edits) { (key, info) ->
-                compact(
-                    "tag" to key, "numero_visual" to info.visualNumber, "descricao" to info.description,
-                    "local" to info.place, "observacao" to info.note, "alterado_em" to formatDate(info.updatedAt)
-                )
-            })
+            .put("cadastros", array(edits) { (tag, edit) -> compact("tag" to tag).putEdit(edit, TagInfo.FIELDS) })
             .put("contagens", array(countings) { (counting, items) -> counting(counting, items) })
+            .put("iatfs", array(handlings.mapNotNull { it.first.iatf }.distinctBy { it.key }) { i ->
+                compact("chave" to i.key, "nome" to i.name, "d0" to dayKey(i.d0)).put("dias", JSONArray(i.days))
+            })
+            .put("manejos", array(handlings) { (handling, items) -> handling(handling, items) })
+            .put("perfis", array(profiles) { (animal, edit) ->
+                compact("chip" to animal.chip, "visual" to animal.visual, "marca_fogo" to animal.brand)
+                    .putEdit(edit, Profile.FIELDS).apply { if (!animal.isLocal) put("animal", animal.id) }
+            })
+            .put("conjuntos", array(lists.first) { l ->
+                JSONObject().put("chave", l.key).put("nome", l.name).put("itens", SavedList.toJson(l.items))
+            }.apply { for (key in lists.second) put(JSONObject().put("chave", key).put("apagado", true)) })
     )
+
+    /** Só os campos que mudaram. "antes" tem os mesmos campos, com o valor do computador que o celular conhecia. */
+    private fun JSONObject.putEdit(edit: Edit, fields: List<String>): JSONObject {
+        val before = JSONObject()
+        for ((i, field) in fields.withIndex()) if (edit.changed[i].isNotEmpty()) {
+            put(field, edit.changed[i])
+            before.put(field, edit.before[i])
+        }
+        return put("chave", edit.key).put("antes", before).put("alterado_em", formatDate(edit.changedAt))
+    }
 
     private fun session(s: Session, readings: List<Reading>) = compact(
         "modo" to s.mode.key, "nome" to s.name, "inicio" to formatDate(s.startedAt),
@@ -48,6 +67,25 @@ object TransferFile {
         ).apply {
             // O número de um animal cadastrado aqui não diz nada para o computador.
             if (i.isNew) put("novo", true) else put("animal", i.animalId)
+        }
+    })
+
+    private fun handling(h: Handling, items: List<HandlingItem>) = compact(
+        "chave" to h.key, "tipo" to h.type.key, "nome" to h.fields.name, "produto" to h.fields.product,
+        "dose" to h.fields.dose, "motivo" to h.fields.reason, "semen" to h.fields.semen,
+        "inseminador" to h.fields.inseminator, "observacao" to h.fields.note, "fazenda" to h.farm.name,
+        "categoria" to h.category, "data" to dayKey(h.date), "inicio" to formatDate(h.startedAt),
+        "fim" to formatDate(checkNotNull(h.finishedAt)), "lote" to h.job
+    ).put("fazenda_nova", h.farm.isLocal).apply {
+        if (h.iatf != null) put("iatf", h.iatf.key).put("dia", h.day)
+    }.put("animais", array(items.sortedBy { it.id }) { i ->
+        compact(
+            "chip" to i.chip, "visual" to i.visual, "marca_fogo" to i.brand, "feito_em" to formatDate(i.doneAt),
+            "valor" to i.value, "linha_do_bastao" to i.rawLine
+        ).apply {
+            if (i.animalId > 0) put("animal", i.animalId)
+            // Vazio também diz algo: o animal não tinha lote.
+            if (h.type == HandlingType.PLACE && i.before != null) put("lote_antes", i.before.lot)
         }
     })
 

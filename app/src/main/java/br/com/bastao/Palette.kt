@@ -14,6 +14,7 @@ enum class Tone(text: String, soft: String, faint: String, background: String, c
     ENTRY("#ffffff", "#b9d6c6", "#8fbfa5", "#07331e", "#0d472b", "#052616"),
     EXIT("#ffffff", "#d9c6ea", "#b393d1", "#2b1040", "#3c1a57", "#200b31"),
     CHECK("#ffffff", "#c0d3ea", "#8badd6", "#0a2540", "#123559", "#071b30"),
+    /** Contagem e Manejo. */
     COUNTING("#ffffff", "#e2cdb8", "#c9a27d", "#3a2113", "#50301e", "#2b170c"),
     OK("#ffffff", "#d3f5e2", "#a8e6c6", "#0b8f4d", "#0a7f44", "#07331e"),
     /** Saiu do estoque. */
