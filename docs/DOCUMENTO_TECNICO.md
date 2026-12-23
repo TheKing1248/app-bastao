@@ -236,6 +236,7 @@ As regras são as de `inventario/manejo.py`, e o computador as confere de novo n
 - Se um manejo da lista não serve ao animal, como IATF num macho, os outros são gravados, e o aviso diz qual ficou de fora.
 - Uma lista guardada nunca muda: alterar é apagar e criar outra. Assim, não há conflito com o computador. A apagada fica marcada até ele confirmar.
 - **Lote** (`lugar`) e **troca de brinco** (`troca`) também são manejos. `before` guarda o lote ou o brinco de antes, para desfazer, e para o computador saber se o animal mudou lá nesse meio-tempo. Se mudou, vale o do computador, e ele avisa.
+- Desfazer um lote só devolve o animal ao anterior se aquele foi o último. Se ele recebeu outro depois, fica no mais novo.
 - Um brinco que já está em outro animal é recusado na troca.
 - O perfil segue as regras do computador: a categoria diz o sexo, a idade vira nascimento, campo vazio não apaga e a marca de fogo só entra em quem não tem.
 

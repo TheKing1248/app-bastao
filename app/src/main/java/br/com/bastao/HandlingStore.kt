@@ -39,7 +39,8 @@ class HandlingStore(
     /** Os lotes e as trocas de brinco que o computador ainda não recebeu valem por cima do que veio dele,
      * menos quando ele também mudou o animal: aí vale o de lá, como ele mesmo vai decidir. */
     private fun reapply(db: SQLiteDatabase) {
-        for (h in handlings("h.received = 0 AND h.type IN ('lugar', 'troca')").reversed()) for (i in items(h.id).reversed()) {
+        val waiting = handlings("h.received = 0 AND h.type IN ('lugar', 'troca')").flatMap { h -> items(h.id).map { h to it } }
+        for ((h, i) in waiting.sortedBy { it.second.id }) {
             val animal = herd.animal(i.animalId) ?: continue
             val before = i.before ?: continue
             if (h.type == HandlingType.PLACE) {
@@ -319,11 +320,24 @@ class HandlingStore(
         db.update("stock_tag", values("status" to TagStatus.ON_ANIMAL), "tag = ?", arrayOf(new))
     }
 
+    /** O animal só volta ao lote de antes se este foi o último. Se recebeu outro depois, é o outro que passa a voltar para lá. */
+    private fun undoPlace(db: SQLiteDatabase, h: Handling, item: HandlingItem, before: Before, animal: Animal) {
+        val next = itemsWhere(
+            "animal_id = ? AND id > ? AND before <> '' AND handling_id IN (SELECT id FROM handling WHERE type = 'lugar')", item.animalId, item.id
+        ).lastOrNull()
+        val after = next?.before
+        if (after == null) {
+            if (animal.lot.equals(h.fields.name, ignoreCase = true)) herd.move(db, animal.id, before.farmId, before.lot)
+        } else if (after.lot.equals(h.fields.name, ignoreCase = true)) {
+            db.update("handling_item", values("before" to before.pack()), "id = ?", arrayOf(next.id.toString()))
+        }
+    }
+
     private fun undo(db: SQLiteDatabase, h: Handling, item: HandlingItem) {
         val animal = herd.animal(item.animalId)
         val before = item.before
         if (animal != null && before != null) when (h.type) {
-            HandlingType.PLACE -> if (animal.lot == h.fields.name) herd.move(db, animal.id, before.farmId, before.lot)
+            HandlingType.PLACE -> undoPlace(db, h, item, before, animal)
             HandlingType.SWAP -> {
                 val numbered = item.value.startsWith("V-")
                 val old = if (numbered) item.visual else item.chip
