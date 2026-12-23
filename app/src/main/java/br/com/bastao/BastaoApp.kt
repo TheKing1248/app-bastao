@@ -1,7 +1,12 @@
 package br.com.bastao
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import java.util.Calendar
 import java.util.Locale
 
@@ -122,6 +127,16 @@ class BastaoApp : Application() {
     /** Porcentagem da bateria do bastão; nulo enquanto ele não informa. */
     var battery: Int? = null
         private set
+
+    private val main = Handler(Looper.getMainLooper())
+    private val searchLimit = SearchLimit()
+    private var visibleScreens = 0
+
+    /** O bastão escolhido pela pessoa; nulo se ela desconectou. */
+    private var reader: FoundReader? = null
+
+    /** A procura parou por passar tempo demais fora da tela; recomeça quando a pessoa volta. */
+    private var searchPaused = false
     private var clockFailureShown = false
     private var clockAsked = false
 
@@ -186,6 +201,7 @@ class BastaoApp : Application() {
         stock = StockStore(database)
         herd = HerdStore(database)
         handlings = HandlingStore(database, herd, stock, ListStore(database))
+        registerActivityLifecycleCallbacks(screens)
     }
 
     /** O estoque e o rebanho que vieram do computador. */
@@ -197,14 +213,54 @@ class BastaoApp : Application() {
 
     fun connect(reader: FoundReader) {
         disconnect()
+        this.reader = reader
         readerName = reader.name
         clockFailureShown = false
-        if (reader.ble) ble.connect(reader.device, reader.name) else serial.connect(reader.device)
+        open(reader)
     }
 
+    private fun open(reader: FoundReader) =
+        if (reader.ble) ble.connect(reader.device, reader.name) else serial.connect(reader.device)
+
     fun disconnect() {
+        reader = null
+        searchPaused = false
+        closeConnections()
+    }
+
+    private fun closeConnections() {
         ble.disconnect()
         serial.disconnect() // também avisa a tela
+    }
+
+    /** Todas as telas contam, também as que não falam com o bastão, como a do perfil. */
+    private val screens = object : ActivityLifecycleCallbacks {
+        override fun onActivityStarted(activity: Activity) {
+            visibleScreens++
+            checkSearch()
+            if (searchPaused) {
+                searchPaused = false
+                reader?.let(::open)
+            }
+        }
+
+        override fun onActivityStopped(activity: Activity) {
+            visibleScreens--
+            checkSearch()
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+
+    /** Cada tentativa passa por aqui, então o prazo não precisa de um alarme próprio. */
+    private fun checkSearch() {
+        if (!searchLimit.reached(visibleScreens > 0, connectionState, SystemClock.elapsedRealtime())) return
+        searchPaused = true
+        closeConnections()
     }
 
     /** Acerta a hora do bastão a pedido. Devolve false se ele não está conectado ou não tem esse comando. */
@@ -231,6 +287,7 @@ class BastaoApp : Application() {
             if (clockAsked) clockDone(null)
         }
         listener?.onConnectionChanged()
+        main.post(::checkSearch) // depois que a conexão terminar o que está fazendo
     }
 
     /** Uma linha que chegou do bastão. */

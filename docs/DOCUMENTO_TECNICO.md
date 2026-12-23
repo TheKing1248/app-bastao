@@ -1,6 +1,6 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.12, 23 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.12.1, 23 de dezembro de 2026.
 
 ## Resumo
 
@@ -35,6 +35,7 @@ O aplicativo precisa, portanto:
 | `ReaderSearch.kt` | Procura os bastões por perto |
 | `BleConnection.kt` | Conexão Bluetooth LE |
 | `ReaderConnection.kt` | Conexão Bluetooth clássica (SPP) |
+| `SearchLimit.kt` | Quando parar de procurar o bastão com o aplicativo fora da tela |
 | `LineFramer.kt` | Junta os pedaços recebidos em linhas inteiras |
 | `ReaderCommands.kt` | Comandos de hora, bateria e memória, e separação das respostas do bastão |
 | `VerificationCode.kt` | Calcula e confere o código de verificação |
@@ -108,6 +109,8 @@ Ao conectar no `RFID_UART` por Bluetooth LE, o aplicativo manda dois comandos pe
 - O acerto automático é silencioso; se o bastão não aceitar, o aplicativo avisa uma vez e continua lendo.
 - **••• → Acertar data e hora do bastão** repete o acerto e mostra a data e a hora que o bastão aceitou. É sempre a hora do celular: uma hora escolhida à mão seria trocada na conexão seguinte.
 - Outros bastões e a conexão SPP não recebem nenhum comando.
+
+**Reconexão.** Se o bastão some, o aplicativo tenta de novo sem parar enquanto alguma tela dele estiver aberta. Por Bluetooth LE, cada tentativa leva cerca de 30 segundos. Fora da tela, desiste depois de 10 minutos seguidos sem conexão (`SearchLimit.kt`): é tempo para o bastão cair e voltar com o celular no bolso, sem gastar bateria a noite toda. Ao voltar ao aplicativo, a procura recomeça na hora. O prazo usa o relógio que não para com o celular dormindo e é conferido a cada tentativa. Quem tocou em desconectar continua desconectado.
 
 Os comandos foram descobertos e confirmados numa gravação do bastão real, descrita em [DATA_E_HORA_DO_BASTAO.md](https://github.com/TheKing1248/inventario-brincos/blob/claude/project-thread-bruvie/docs/DATA_E_HORA_DO_BASTAO.md). **O aplicativo não tem, e não deve ter, o comando `23`, que grava ajustes de função desconhecida.** Um teste garante que só existem os quatro da tabela.
 
@@ -400,6 +403,7 @@ Os testes no repositório cobrem o código de verificação (inclusive todas as 
 Também foram simulados, fora do repositório:
 
 - conexão, queda, reconexão e espera esgotada com um bastão Bluetooth LE simulado, no Android 11 e no 15;
+- a procura fora da tela, por Bluetooth LE e SPP: para depois de 10 minutos, volta com o aplicativo, e uma queda curta no meio de um manejo não perde a leitura seguinte;
 - leitura, repetição, recusa, ficha, número digitado e modo teclado, no Android 7 e no 15;
 - atualização do banco das versões 0.2 e 0.7;
 - acerto da hora, bateria, respostas atrasadas ou ausentes e leitura com temperatura, no Android 11 e no 15;

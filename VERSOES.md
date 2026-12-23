@@ -2,6 +2,12 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.12.1 (23/12/2026)
+
+- **Bateria do celular:** com o bastão desligado ou longe e o aplicativo fora da tela, a procura para depois de 10 minutos. Antes, continuava sem fim. Ao voltar ao aplicativo, ele procura de novo na hora.
+- Um bastão conectado continua conectado com o celular no bolso, como antes.
+- O formato da troca não mudou: funciona com o mesmo programa do computador da 0.12.
+
 ## 0.12 (23/12/2026)
 
 - **Listas de manejos:** cada animal que passa recebe a lista toda, como "Compra de gado". São montadas aqui ou no computador e vão de um para o outro.

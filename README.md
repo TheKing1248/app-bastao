@@ -2,13 +2,13 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Tem as mesmas tarefas, com os mesmos nomes: **Entrada, Saída, Conferência, Brincos, Contagem e Manejo**. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.12)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.12.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.12.1)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.12.1.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.12.** O Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.12.1.** O Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -20,7 +20,7 @@ Abra este link no celular Android. Depois toque no arquivo baixado e autorize a 
 
 ## O que faz
 
-- Conecta ao bastão por Bluetooth e reconecta sozinho.
+- Conecta ao bastão por Bluetooth e reconecta sozinho. Fora da tela, desiste depois de 10 minutos sem o bastão, para poupar a bateria, e procura de novo quando você volta ao aplicativo.
 - A cada conexão, **acerta a hora do bastão** pela do celular e mostra a **bateria** dele. Para acertar na hora que quiser e ver o resultado: **••• → Acertar data e hora do bastão**.
 - Mostra e guarda a **temperatura** do animal, quando o chip mede.
 - Confere o **código de verificação** de cada leitura e recusa as que chegaram com erro.
