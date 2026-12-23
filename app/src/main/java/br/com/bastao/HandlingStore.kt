@@ -296,8 +296,17 @@ class HandlingStore(
 
     // --- troca de brinco
 
-    /** O animal continua o mesmo, com outro brinco. [newTag] é um chip ou V-COR-NÚMERO. Lança [HandlingRefused]. */
-    fun swap(animal: Animal, newTag: String, reason: String, rawLine: String, now: Long) = helper.transaction { db ->
+    /**
+     * O animal continua o mesmo, com outro brinco. [newTag] é um chip ou V-COR-NÚMERO. Sem trabalho em andamento, a
+     * troca vira um manejo inteiro, já finalizado, que é devolvido para poder ser desfeito. Lança [HandlingRefused].
+     */
+    fun swap(animal: Animal, newTag: String, reason: String, rawLine: String, now: Long): Handling? {
+        var alone: Handling? = null
+        helper.transaction { db -> alone = swap(db, animal, newTag, reason, rawLine, now) }
+        return alone
+    }
+
+    private fun swap(db: SQLiteDatabase, animal: Animal, newTag: String, reason: String, rawLine: String, now: Long): Handling? {
         val numbered = newTag.startsWith("V-")
         val old = if (numbered) animal.visual else animal.chip
         if (newTag == old) throw HandlingRefused("O animal já está com este brinco.")
@@ -307,11 +316,20 @@ class HandlingStore(
             throw HandlingRefused("Este brinco consta como ${TagStatus.describe(status).lowercase()}. Dê entrada nele antes de usar.")
         }
         val kind = if (numbered) HandlingRules.NUMBER else HandlingRules.CHIP
-        if (itemsOf(openJob(), animal.id).keys.any { it.type == HandlingType.SWAP && it.fields.name == kind }) {
+        val job = openJob()
+        if (job.isNotEmpty() && itemsOf(job, animal.id).keys.any { it.type == HandlingType.SWAP && it.fields.name == kind }) {
             throw HandlingRefused("O brinco deste animal já foi trocado neste trabalho. Para corrigir, tire a troca antes.")
         }
-        val id = add(Planned(HandlingType.SWAP, HandlingFields(name = kind, reason = reason)), inList = false, now = now)
+        val item = Planned(HandlingType.SWAP, HandlingFields(name = kind, reason = reason))
+        val alone = open() == null
+        val id = if (alone) {
+            val farm = herd.farms().firstOrNull { it.id == animal.farmId } ?: throw HandlingRefused("O animal está sem fazenda.")
+            insert(db, item, Edit.newKey(), farm, HandlingRules.midnight(now), "", now, inList = false)
+        } else add(item, inList = false, now = now)
         record(openJob().first { it.id == id }, animal, rawLine, now, newTag)
+        if (!alone) return null
+        db.update("handling", values("finished_at" to now), "id = ?", arrayOf(id.toString()))
+        return finished().first { it.id == id }
     }
 
     private fun putTag(db: SQLiteDatabase, animalId: Long, old: String, new: String, reason: String) {

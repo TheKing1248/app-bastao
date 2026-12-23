@@ -53,14 +53,17 @@ enum class ScanResult(val tone: Tone, val phrase: Int, val good: Boolean = false
     NOTICED(Tone.REPEATED, R.string.mode_handling, true),
     NOT_HANDLED(Tone.ERROR, R.string.scan_not_handled),
     NO_HANDLING(Tone.ERROR, R.string.scan_no_handling),
-    /** Nada foi gravado ainda: falta o peso ou o resultado. */
-    ASK_WEIGHT(Tone.COUNTING, R.string.ask_weight, true),
-    ASK_DIAGNOSIS(Tone.COUNTING, R.string.ask_diagnosis, true),
+    /** Nada foi gravado ainda: falta o peso, o resultado. A frase é a pergunta. */
+    ASK_VALUE(Tone.COUNTING, R.string.mode_handling, true),
     /** O animal está na tela à espera da leitura do brinco novo. */
     ASK_TAG(Tone.COUNTING, R.string.ask_tag, true),
     TAG_SWAPPED(Tone.OK, R.string.tag_swapped, true),
     TAG_NOT_SWAPPED(Tone.ERROR, R.string.tag_not_swapped),
-    TAKEN_OUT(Tone.COUNTING, R.string.taken_out, true);
+    SWAP_UNDONE(Tone.COUNTING, R.string.swap_undone, true),
+    TAKEN_OUT(Tone.COUNTING, R.string.taken_out, true),
+
+    // Animais: só consulta
+    ANIMAL_SHOWN(Tone.OK, R.string.scan_animal, true);
 
     companion object {
         fun of(result: StockResult) = valueOf(result.name)
@@ -69,10 +72,11 @@ enum class ScanResult(val tone: Tone, val phrase: Int, val good: Boolean = false
 
 /**
  * [label] é o que aparece grande no painel; nulo quando a leitura não serviu. [key] é a chave do brinco.
- * [phrase], se houver, aparece no lugar da frase do resultado.
+ * [phrase], se houver, aparece no lugar da frase do resultado. [animalId] é o animal que está na tela.
  */
 data class Scan(
-    val result: ScanResult, val label: Label? = null, val detail: String = "", val key: String? = null, val phrase: String = ""
+    val result: ScanResult, val label: Label? = null, val detail: String = "", val key: String? = null, val phrase: String = "",
+    val animalId: Long? = null
 )
 
 /**
@@ -152,6 +156,10 @@ class BastaoApp : Application() {
     var swapping: Swapping? = null
         private set
 
+    /** A troca de brinco que está na tela, feita fora de um manejo: ainda pode ser desfeita. */
+    var swapped: Handling? = null
+        private set
+
     /** Últimas linhas exatamente como o bastão mandou, para diagnosticar formatos novos. */
     val rawLines = ArrayDeque<String>()
 
@@ -171,6 +179,21 @@ class BastaoApp : Application() {
     var stockMode: Mode
         get() = Mode.entries.firstOrNull { it.name == prefs.getString("mode", "") } ?: Mode.ENTRY
         set(value) = prefs.edit().putString("mode", value.name).apply()
+
+    /** Por onde o Estoque de brincos abre: a sessão em andamento ou, sem nenhuma, a última tarefa. */
+    fun stockStart(): Mode = stock.openSessions().map { it.mode }.let { open -> stockMode.takeIf { it in open } ?: open.firstOrNull() ?: stockMode }
+
+    /** O trabalho com o gado que ficou aberto, ou nulo. */
+    fun openCattle(): Mode? = when {
+        handlings.open() != null -> Mode.HANDLING
+        herd.openCounting() != null -> Mode.COUNTING
+        else -> null
+    }
+
+    /** A última tarefa aberta no Manejo com gado. */
+    var cattleMode: Mode
+        get() = Mode.entries.firstOrNull { it.name == prefs.getString("cattle_mode", "") } ?: Mode.COUNTING
+        set(value) = prefs.edit().putString("cattle_mode", value.name).apply()
 
     /** Valem para os próximos brincos que entrarem. */
     var entryLot: String
@@ -307,11 +330,29 @@ class BastaoApp : Application() {
     /** Um brinco digitado: 15 dígitos ou V-COR-NÚMERO. */
     fun type(key: String) = record(key, "", "")
 
-    private fun record(key: String, chipType: String, rawLine: String) = when (mode) {
-        Mode.COUNTING -> count(key, rawLine)
-        Mode.TAGS -> look(key, rawLine)
-        Mode.HANDLING -> handle(key, rawLine)
-        else -> recordInSession(key, chipType, rawLine)
+    private fun record(key: String, chipType: String, rawLine: String) {
+        swapping?.let { return swap(it, key, rawLine) }
+        // Na tela inicial, a leitura só mostra o que é o brinco, na tela que cuida dele.
+        if (mode == Mode.HOME) mode = if (herd.animalByTag(key) != null) Mode.ANIMALS else Mode.TAGS
+        when (mode) {
+            Mode.COUNTING -> count(key, rawLine)
+            Mode.TAGS, Mode.HOME -> look(key, rawLine)
+            Mode.HANDLING -> handle(key, rawLine)
+            Mode.ANIMALS -> lookAnimal(key, rawLine)
+            Mode.ENTRY, Mode.EXIT, Mode.CHECK -> recordInSession(key, chipType, rawLine)
+        }
+    }
+
+    private fun lookAnimal(key: String, rawLine: String) {
+        val animal = herd.animalByTag(key) ?: return publish(Scan(ScanResult.NO_ANIMAL, Label.ofTag(key), withTemperature(rawLine)))
+        look(animal, rawLine)
+    }
+
+    /** Mostra um animal na tela, sem gravar nada. */
+    fun look(animal: Animal, rawLine: String = "") {
+        val inHerd = animal.status == Animal.IN_HERD
+        val detail = if (inHerd) herd.whoIs(animal) else "consta como ${animal.status}"
+        publish(Scan(if (inHerd) ScanResult.ANIMAL_SHOWN else ScanResult.NOT_IN_HERD, animal.label, withTemperature(rawLine, detail), animalId = animal.id))
     }
 
     private fun recordInSession(key: String, chipType: String, rawLine: String) {
@@ -365,7 +406,7 @@ class BastaoApp : Application() {
             animal = herd.register(counting, chip, visual, brand)
             herd.countAnimal(counting, animal, rawLine, System.currentTimeMillis())
         }
-        publish(Scan(ScanResult.REGISTERED, animal.label, withTemperature(rawLine)))
+        publish(Scan(ScanResult.REGISTERED, animal.label, withTemperature(rawLine), animalId = animal.id))
     }
 
     /** Conta um animal, lido pelo bastão ou escolhido na mão. */
@@ -382,13 +423,17 @@ class BastaoApp : Application() {
             CountResult.OTHER_LOT -> ScanResult.OTHER_LOT
             else -> ScanResult.OTHER_FARM
         }
-        publish(Scan(result, animal.label, withTemperature(rawLine, item?.detail.orEmpty())))
+        val left = if (counting.registers) 0 else herd.summary(counting).missing
+        val detail = listOf(
+            item?.detail.orEmpty().ifEmpty { herd.whoIs(animal) },
+            if (left == 0) "" else resources.getQuantityString(R.plurals.still_missing, left, left)
+        ).filter { it.isNotEmpty() }.joinToString(" · ")
+        publish(Scan(result, animal.label, withTemperature(rawLine, detail), animalId = animal.id))
     }
 
     // --- manejo
 
     private fun handle(key: String, rawLine: String) {
-        swapping?.let { return swap(it, key, rawLine) }
         val animal = herd.animalByTag(key)
         if (animal != null) return handle(animal, rawLine)
         if (key.startsWith("V-")) return handleNew(visual = key)
@@ -424,16 +469,35 @@ class BastaoApp : Application() {
     }
 
     private fun ask(new: Waiting) {
-        val result = if (new.type == HandlingType.WEIGHING) ScanResult.ASK_WEIGHT else ScanResult.ASK_DIAGNOSIS
         val detail = new.notices.joinToString(" · ").ifEmpty { new.animal?.let(::profileLine).orEmpty() }
-        publish(Scan(result, new.animal?.label ?: Label.ofTag(new.chip), withTemperature(new.rawLine, detail)), new)
+        val label = new.animal?.label ?: Label.ofTag(new.chip)
+        publish(Scan(ScanResult.ASK_VALUE, label, withTemperature(new.rawLine, detail), phrase = getString(question(new.type)), animalId = new.animal?.id), new)
     }
 
-    /** O peso ou o resultado do animal que está na tela. Lança [HandlingRefused] se não serve. */
+    private fun question(type: HandlingType) = when (type) {
+        HandlingType.DIAGNOSIS -> R.string.ask_diagnosis
+        HandlingType.BIRTH -> R.string.ask_birth
+        HandlingType.BODY_SCORE -> R.string.ask_score
+        HandlingType.TONE -> R.string.ask_tone
+        HandlingType.OVARIES -> R.string.ask_ovaries
+        HandlingType.MUCUS -> R.string.ask_mucus
+        HandlingType.GENETICS -> R.string.ask_result
+        HandlingType.MILKING -> R.string.ask_milking
+        else -> R.string.ask_weight
+    }
+
+    /** A resposta do animal que está na tela, num texto só. Lança [HandlingRefused] se não serve. */
     fun answer(text: String) {
-        val asked = waiting ?: return
+        waiting?.let { save(it, HandlingRules.parseValue(it.type, text)) }
+    }
+
+    /** O mesmo, com uma resposta para cada parte. */
+    fun answer(parts: List<String>) {
+        waiting?.let { save(it, HandlingRules.parseValue(it.type, parts)) }
+    }
+
+    private fun save(asked: Waiting, value: String) {
         val handling = asked.asks.first()
-        val value = HandlingRules.parseValue(handling.type, text)
         lateinit var animal: Animal
         lateinit var result: HandlingResult
         try {
@@ -456,7 +520,7 @@ class BastaoApp : Application() {
         val job = handlings.openJob()
         val done = handlings.itemsOf(job, animal.id).filterKeys { it.type != HandlingType.SWAP }
         val phrase = job.mapNotNull { h -> done.entries.firstOrNull { it.key.id == h.id } }
-            .joinToString(" + ") { (h, item) -> if (h.type.hasValue) HandlingRules.valueText(h.type, item.value) else h.title }
+            .joinToString(" + ") { (h, item) -> HandlingRules.doneText(h, item.value) }
         val (result, extra) = when {
             HandlingResult.ALREADY_DONE in results -> ScanResult.ALREADY_HANDLED to getString(R.string.already_handled)
             HandlingResult.NOT_IN_D0 in results -> ScanResult.NOT_IN_D0 to getString(R.string.not_in_d0)
@@ -464,7 +528,7 @@ class BastaoApp : Application() {
                 (if (HandlingResult.NEW_ANIMAL in results) getString(R.string.new_profile) else "")
         }
         val detail = (notices + extra).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { profileLine(animal) }
-        publish(Scan(result, animal.label, withTemperature(rawLine, detail), animal.chip.ifEmpty { null }, phrase))
+        publish(Scan(result, animal.label, withTemperature(rawLine, detail), animal.chip.ifEmpty { null }, phrase, animal.id))
     }
 
     /** Um perfil criado para um manejo que acabou não sendo feito. */
@@ -492,18 +556,32 @@ class BastaoApp : Application() {
 
     /** Troca e já passa o animal: quem perdeu o brinco não tinha como ser lido. */
     private fun swap(asked: Swapping, key: String, rawLine: String) {
-        try {
+        val alone = try {
             handlings.swap(asked.animal, key, asked.reason, rawLine, System.currentTimeMillis())
         } catch (e: HandlingRefused) {
             // O animal continua esperando o brinco certo.
             return publish(Scan(ScanResult.TAG_NOT_SWAPPED, Label.ofTag(key), e.message.orEmpty()), swapping = asked)
         }
         val animal = checkNotNull(herd.animal(asked.animal.id))
-        val job = handlings.openJob()
-        val passed = handlings.itemsOf(job, animal.id).keys.any { it.type != HandlingType.SWAP }
-        val news = getString(R.string.tag_swapped_for, HandlingRules.tagText(key))
-        if (passed || handlings.current(job).isEmpty()) publish(Scan(ScanResult.TAG_SWAPPED, animal.label, news))
-        else pass(animal, animal.chip, "", listOf(news))
+        // Fora da tela de manejo, trocar o brinco não passa o animal pelo trabalho que ficou aberto.
+        if (mode == Mode.HANDLING) {
+            val job = handlings.openJob()
+            val passed = handlings.itemsOf(job, animal.id).keys.any { it.type != HandlingType.SWAP }
+            if (!passed && handlings.current(job).isNotEmpty()) {
+                return pass(animal, animal.chip, "", listOf(getString(R.string.tag_swapped_for, HandlingRules.tagText(key))))
+            }
+        }
+        val scan = Scan(ScanResult.TAG_SWAPPED, animal.label, getString(R.string.new_tag, HandlingRules.tagText(key)), animalId = animal.id)
+        publish(scan, swapped = alone)
+    }
+
+    /** O animal volta ao brinco antigo. Lança [HandlingRefused] se ele já está em outro. */
+    fun undoSwap() {
+        val swap = swapped ?: return
+        val id = handlings.items(swap.id).single().animalId
+        handlings.delete(swap)
+        val animal = checkNotNull(herd.animal(id))
+        publish(Scan(ScanResult.SWAP_UNDONE, animal.label, getString(R.string.old_tag_back), animalId = id))
     }
 
     private fun profileLine(animal: Animal) =
@@ -513,10 +591,11 @@ class BastaoApp : Application() {
         listOf(TagParser.temperature(rawLine)?.let(::formatTemperature).orEmpty(), detail)
             .filter { it.isNotEmpty() }.joinToString("\n")
 
-    private fun publish(scan: Scan, waiting: Waiting? = null, swapping: Swapping? = null) {
+    private fun publish(scan: Scan, waiting: Waiting? = null, swapping: Swapping? = null, swapped: Handling? = null) {
         notice = null
         this.waiting = waiting
         this.swapping = swapping
+        this.swapped = swapped
         lastScan = scan
         listener?.onScan(scan)
     }
@@ -525,6 +604,7 @@ class BastaoApp : Application() {
         lastScan = null
         waiting = null
         swapping = null
+        swapped = null
         this.notice = notice
     }
 
@@ -534,6 +614,7 @@ class BastaoApp : Application() {
         notice = null
         waiting = null
         swapping = null
+        swapped = null
     }
 }
 

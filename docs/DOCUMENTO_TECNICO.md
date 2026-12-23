@@ -1,6 +1,6 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.12.1, 23 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.13, 23 de dezembro de 2026.
 
 ## Resumo
 
@@ -55,8 +55,10 @@ O aplicativo precisa, portanto:
 | `TransferFile.kt` | Gera o arquivo para o computador |
 | `Palette.kt`, `Label.kt`, `CardAdapter.kt` | Cores, forma de mostrar um brinco e cartões das leituras |
 | `BastaoApp.kt` | Estado que sobrevive à rotação da tela: conexão, tarefa, lote e local, última leitura |
-| `ReaderActivity.kt` | O que as três telas têm em comum: bastão, painel, arquivos |
-| `MainActivity.kt` | Telas Entrada, Saída, Conferência e Brincos |
+| `ReaderActivity.kt` | O que as telas têm em comum: bastão, painel, arquivos |
+| `MainActivity.kt` | Tela inicial, com os dois modos |
+| `StockActivity.kt` | Telas Entrada, Saída, Conferência e Brincos |
+| `AnimalsActivity.kt` | Tela Animais: consulta e troca de brinco |
 | `CountActivity.kt` | Tela Contagem |
 | `HandlingActivity.kt`, `Form.kt` | Tela Manejo e as janelas com campos |
 
@@ -195,6 +197,14 @@ SQLite, no arquivo `leituras.db`, dentro da área privada do aplicativo.
 
 ## 6. Tarefas
 
+### Os dois modos
+
+A tela inicial separa **Estoque de brincos** (Entrada, Saída, Conferência e Brincos) de **Manejo com gado** (Contagem, Manejo e Animais). As abas mostram só as tarefas do modo aberto.
+
+- Cada botão volta à última tarefa daquele modo. No do gado, uma contagem ou um manejo em andamento tem preferência.
+- Uma leitura na tela inicial ou em Animais é só consulta: nada é gravado.
+- A troca de brinco fora de um manejo grava um trabalho próprio, já finalizado, e não mexe na contagem aberta. **Desfazer** o apaga.
+
 ### Estoque de brincos
 
 As regras são as de `inventario/estoque.py`, no programa do computador. Quem decide é ele: o resultado no celular é uma previsão, feita com o que o celular conhece.
@@ -232,7 +242,9 @@ As regras são as de `inventario/manejo.py`, e o computador as confere de novo n
 
 - Cada animal passa uma vez por manejo e, na IATF, uma vez por etapa. Quem não passou no D0 é gravado com aviso em amarelo.
 - IATF e diagnóstico recusam macho. Animal vendido, morto ou desaparecido é recusado em todos.
-- O peso vai de 10 a 1500 kg. Sem o peso ou o resultado, nada é gravado.
+- O que se pergunta de cada animal fica em `value`. Com mais de uma parte, elas são separadas por ` / `, e `-` marca a parte vazia no meio. As regras de cada tipo estão em `HandlingRules.VALUES`. Sem a resposta obrigatória, nada é gravado.
+- O peso vai de 10 a 1500 kg, o escore e o tônus de 1 a 5, a ordenha de 0 a 80 kg e a gestação de 1 a 300 dias.
+- Cio, aborto, castração e desmame são do tipo `outro`, com o nome já escrito.
 - A IATF sai da lista quando todos os do D0 passam na última etapa.
 - Um **trabalho** é um ou mais manejos abertos juntos, com o mesmo `job`. `in_list` diz quais o próximo animal recebe: mudar a lista não mexe em quem já passou.
 - Só há um trabalho aberto por vez, e ele continua aberto se o aplicativo fechar. É preciso finalizá-lo para receber do computador. O enviado não pode ser continuado.
@@ -257,7 +269,7 @@ O que passa é o mesmo arquivo, com a mesma verificação e as mesmas regras.
 Os dois arquivos têm o mesmo envelope, em JSON e UTF-8. O conteúdo vai dentro dele, como texto:
 
 ```json
-{"formato": "rebanho-para-o-celular", "versao": 5, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
+{"formato": "rebanho-para-o-celular", "versao": 6, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
 ```
 
 `sha256` é o SHA-256 de `formato`, `versao` e `conteudo`, separados por quebra de linha. Quem recebe confere o formato, a versão e a conta, nesta ordem, antes de ler o conteúdo.
@@ -290,7 +302,7 @@ Formato `rebanho-para-o-celular`, gerado na tela **Celular**. O conteúdo:
  "contagens_recebidas": [{"nome": "Balanço 2026", "inicio": "2026-12-22 07:50:00"}]}
 ```
 
-Desde a versão 4 vão também `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes`; na volta, `iatfs`, `manejos` e `perfis`. A ida leva ainda `edicoes_recebidas` e `divergencias` (ver "Quando os dois lados mudaram"). A versão 5 acrescenta `conjuntos` (as listas) nos dois sentidos, `conjuntos_apagados` na ida e, em cada manejo da volta, `lote`, que junta os do mesmo trabalho. Os campos estão em [Integração com o celular](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/INTEGRACAO_COM_O_CELULAR.md), no repositório do programa do computador.
+Desde a versão 4 vão também `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes`; na volta, `iatfs`, `manejos` e `perfis`. A ida leva ainda `edicoes_recebidas` e `divergencias` (ver "Quando os dois lados mudaram"). A versão 5 acrescenta `conjuntos` (as listas) nos dois sentidos, `conjuntos_apagados` na ida e, em cada manejo da volta, `lote`, que junta os do mesmo trabalho. A versão 6 acrescenta tipos de manejo, sem mudar os campos. Os campos estão em [Integração com o celular](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/INTEGRACAO_COM_O_CELULAR.md), no repositório do programa do computador.
 
 `sessoes_recebidas` e `contagens_recebidas` dizem ao celular o que já chegou. Só então ele deixa de somar aquelas leituras à cópia do estoque.
 
@@ -413,12 +425,13 @@ Também foram simulados, fora do repositório:
 - o ciclo completo: entrada, saída, conferência e contagem num celular vazio, importação, duas vezes, no programa do computador, volta do estoque para o celular e um segundo envio;
 - a sincronização por Bluetooth entre o aplicativo e o código do programa do computador, com o rádio simulado, no Android 11 e no 15: dois sincronismos seguidos, cancelamento, recusa, queda no meio, um bit trocado e um segundo computador;
 - o manejo, no Android 15: D8 de uma IATF começada no computador, pesagem, diagnóstico, IATF nova em fazenda nova e perfil editado, com ida e volta pelo código do programa do computador, duas vezes, e a atualização do banco da 0.9;
-- o manejo em lote, no Android 15, com o código do programa do computador: lista vinda de lá, mudança no meio, correção de um animal, troca de brinco aceita e recusada, animal sem chip, lista criada e apagada aqui, rebanho novo recebido antes do envio, brinco e lote mudados dos dois lados, e a atualização do banco da 0.11.
+- o manejo em lote, no Android 15, com o código do programa do computador: lista vinda de lá, mudança no meio, correção de um animal, troca de brinco aceita e recusada, animal sem chip, lista criada e apagada aqui, rebanho novo recebido antes do envio, brinco e lote mudados dos dois lados, e a atualização do banco da 0.11;
+- os dois modos, no Android 15, com o código do programa do computador: contagem com troca de brinco no meio, trocas desfeitas, consulta que não grava, e cada registro novo da resposta à planilha do Fertili 360.
 
 ## 11. Limites conhecidos
 
 - **Apagar um campo no celular não apaga no computador:** campo vazio nunca apaga o que está lá, e o valor volta na próxima sincronização.
-- **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo na 0.8, na 0.9 e depois dela, só foi testado em simulação.
+- **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo desde a 0.8, só foi testado em simulação.
 - No Android 7, só a posição dos elementos da tela foi conferida: o simulador não desenha essa versão corretamente.
 - A fórmula do código foi confirmada com três brincos.
 - Nem o envio de arquivo nem a sincronização por Bluetooth foram testados em aparelhos reais. Alguns celulares não conseguem se anunciar por Bluetooth LE: neles, o aplicativo avisa, e resta o arquivo.

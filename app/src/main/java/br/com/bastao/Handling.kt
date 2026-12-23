@@ -8,23 +8,44 @@ enum class HandlingType(val key: String, val title: String) {
     CURE("cura", "Cura"),
     WEIGHING("pesagem", "Pesagem"),
     DIAGNOSIS("diagnostico", "Diagnóstico"),
+    BIRTH("parto", "Parto"),
     /** Põe o animal num lote da fazenda do trabalho. */
     PLACE("lugar", "Lote"),
+    /** Monta natural; o touro fica no produto. */
+    MATING("monta", "Monta natural"),
+    BODY_SCORE("escore", "Escore corporal"),
+    TONE("tonus", "Tônus uterino"),
+    OVARIES("ovarios", "Ovários"),
+    MUCUS("muco", "Muco e marca de bastão"),
+    /** O procedimento fica no produto. */
+    GENETICS("genetica", "Genética"),
+    MILKING("ordenha", "Ordenha"),
     OTHER("outro", "Outro"),
     /** O animal ganha um brinco novo e continua o mesmo. É sempre num animal só, nunca na lista. */
     SWAP("troca", "Troca de brinco");
 
     /** Cada animal tem o seu valor, pedido depois da leitura. */
-    val hasValue get() = this == WEIGHING || this == DIAGNOSIS
-    val onlyFemales get() = this == IATF || this == DIAGNOSIS
+    val hasValue get() = this in HandlingRules.VALUES
+    val onlyFemales get() = this in FEMALE_ONLY
+
+    /** Começa sem perguntar nada. */
+    val asksNothing get() = hasValue && this != GENETICS
 
     companion object {
         /** Os que podem ser feitos em todos os animais. */
         val LISTABLE = entries - SWAP
 
+        /** Os que a tela mostra de cara; os outros ficam em "Mais manejos…". */
+        val MAIN = listOf(IATF, MEDICINE, VACCINE, CURE, WEIGHING, DIAGNOSIS, BIRTH, PLACE)
+        val MORE = LISTABLE - MAIN.toSet() - OTHER
+        private val FEMALE_ONLY = setOf(IATF, DIAGNOSIS, BIRTH, MATING, TONE, OVARIES, MUCUS, MILKING)
+
         fun of(key: String) = entries.firstOrNull { it.key == key }
     }
 }
+
+/** Uma parte do valor de cada animal. [limits] é nulo quando é texto; [shown] é como se lê, com %s no lugar do valor. */
+class ValuePart(val label: String, val limits: IntRange? = null, val required: Boolean = false, val shown: String = "%s")
 
 /** Uma inseminação em etapas. O [key] é o mesmo nos dois programas. */
 data class Iatf(val key: String, val name: String, val days: List<Int>, val d0: Long) {
@@ -76,7 +97,7 @@ data class Handling(
     /** O manejo por inteiro, como na linha do tempo do computador. [value] é o do animal. */
     fun describe(value: String = ""): String = listOf(
         title, HandlingRules.valueText(type, value), iatf?.name.orEmpty(), if (type == HandlingType.PLACE) farm.name else "",
-        if (type == HandlingType.MEDICINE || type == HandlingType.VACCINE) "" else fields.product, fields.dose,
+        if (type in HandlingRules.PRODUCT_IN_TITLE) "" else fields.product, fields.dose,
         if (type == HandlingType.CURE) "" else fields.reason,
         if (fields.semen.isEmpty()) "" else "sêmen ${fields.semen}",
         if (fields.inseminator.isEmpty()) "" else "inseminador ${fields.inseminator}", fields.note
@@ -116,7 +137,7 @@ class Passed(
     val results: Set<HandlingResult>,
     /** Os que não puderam ser feitos nele, com o motivo. */
     val refused: List<Pair<Handling, String>>,
-    /** Os que ainda pedem o peso ou o resultado. */
+    /** Os que ainda pedem uma resposta: o peso, o resultado. */
     val asks: List<Handling>,
     val repeated: Boolean,
 )
@@ -154,27 +175,86 @@ object HandlingRules {
         return days
     }
 
-    private val WEIGHT = Regex("(\\d{1,4})(?:[.,](\\d{1,2}))?\\s*(?:kg)?", RegexOption.IGNORE_CASE)
+    /** O que se pergunta de cada animal. Os rótulos e os limites são os de VALORES, em inventario/manejo.py. */
+    val VALUES: Map<HandlingType, List<ValuePart>> = mapOf(
+        HandlingType.WEIGHING to listOf(ValuePart("Peso em kg", 10..1500, true, "%s kg")),
+        HandlingType.DIAGNOSIS to listOf(ValuePart("Prenha ou vazia", required = true)),
+        HandlingType.BIRTH to listOf(ValuePart("Número da cria", shown = "cria %s"), ValuePart("Segunda cria", shown = "cria %s")),
+        HandlingType.BODY_SCORE to listOf(ValuePart("Escore, de 1 a 5", 1..5, true)),
+        HandlingType.TONE to listOf(ValuePart("Tônus, de 1 a 5", 1..5, true)),
+        HandlingType.OVARIES to listOf(ValuePart("Ovário esquerdo", shown = "esquerdo %s"), ValuePart("Ovário direito", shown = "direito %s")),
+        HandlingType.MUCUS to listOf(ValuePart("Muco", shown = "muco %s"), ValuePart("Marca de bastão", shown = "marca %s")),
+        HandlingType.GENETICS to listOf(ValuePart("Escore ou resultado", required = true)),
+        HandlingType.MILKING to listOf(
+            ValuePart("1ª ordenha, em kg", 0..80, true, "%s kg"), ValuePart("2ª ordenha", 0..80, shown = "%s kg"),
+            ValuePart("3ª ordenha", 0..80, shown = "%s kg")
+        ),
+    )
+    val PRODUCT_IN_TITLE = setOf(HandlingType.MEDICINE, HandlingType.VACCINE, HandlingType.MATING, HandlingType.GENETICS)
 
-    /** "402,50 kg" vira "402,5". */
-    fun parseValue(type: HandlingType, text: String): String {
-        if (type == HandlingType.DIAGNOSIS) {
-            return listOf(PREGNANT, EMPTY).firstOrNull { it.equals(text.trim(), ignoreCase = true) }
-                ?: throw HandlingRefused("Responda prenha ou vazia.")
+    /** Nomes do tipo Outro, a um toque. */
+    val READY = listOf("Cio", "Aborto", "Castração", "Desmame")
+    private const val NO_NUMBER = "Sem número"
+    private const val LONGEST = 60
+    private val NUMBER_TYPED = Regex("(\\d{1,4})(?:[.,](\\d{1,2}))?\\s*(?:kg)?", RegexOption.IGNORE_CASE)
+    private val RESULT_TYPED = Regex("(?:(p|prenha|prenhe)(?:,? (\\d{1,3})(?: dias?)?)?|(v|vazia))", RegexOption.IGNORE_CASE)
+
+    /** "402,50 kg" vira "402,5". O que tem mais de uma parte vem separado por barra; a vazia no meio vira "-". */
+    fun parseValue(type: HandlingType, text: String): String =
+        if (type == HandlingType.DIAGNOSIS) parseResult(clean(text)) else parseValue(type, text.split("/"))
+
+    /** O mesmo, com uma resposta para cada parte. */
+    fun parseValue(type: HandlingType, answers: List<String>): String {
+        val parts = VALUES.getValue(type)
+        val typed = answers.map { clean(it.replace("/", " ")).let { t -> if (t == "-" || t == NO_NUMBER) "" else t } }
+        if (typed.size > parts.size) throw HandlingRefused("Há respostas a mais.")
+        val read = parts.mapIndexed { i, part -> parsePart(part, typed.getOrElse(i) { "" }) }
+        if (read.all { it.isEmpty() }) {
+            // A cria ainda sem brinco.
+            if (type == HandlingType.BIRTH) return NO_NUMBER
+            throw HandlingRefused("Preencha ao menos um campo.")
         }
-        val (kilos, rest) = WEIGHT.matchEntire(text.trim())?.destructured ?: throw HandlingRefused(WEIGHT_HELP)
-        if (kilos.toInt() !in 10..1500) throw HandlingRefused(WEIGHT_HELP)
-        val decimals = rest.trimEnd('0')
-        return kilos.toInt().toString() + if (decimals.isEmpty()) "" else ",$decimals"
+        return read.dropLastWhile { it.isEmpty() }.joinToString(" / ") { it.ifEmpty { "-" } }
     }
 
-    private const val WEIGHT_HELP = "Digite o peso em kg, entre 10 e 1500."
+    private fun clean(text: String) = text.trim().replace(Regex("\\s+"), " ")
 
-    fun valueText(type: HandlingType, value: String) = when {
-        value.isEmpty() -> ""
-        type == HandlingType.WEIGHING -> "$value kg"
-        type == HandlingType.SWAP -> "novo: ${tagText(value)}"
-        else -> value
+    private fun parseResult(text: String): String {
+        val help = "Responda prenha ou vazia. Na prenha, a gestação vai até 300 dias."
+        val (_, days, empty) = RESULT_TYPED.matchEntire(text)?.destructured ?: throw HandlingRefused(help)
+        if (empty.isNotEmpty()) return EMPTY
+        if (days.isEmpty()) return PREGNANT
+        if (days.toInt() !in 1..300) throw HandlingRefused(help)
+        return "$PREGNANT ${days.toInt()} dias"
+    }
+
+    private fun parsePart(part: ValuePart, text: String): String {
+        if (text.isEmpty() && !part.required) return ""
+        val limits = part.limits
+        if (limits == null) {
+            if (text.isEmpty()) throw HandlingRefused("Preencha: ${part.label.lowercase()}.")
+            return text.take(LONGEST)
+        }
+        val help = "${part.label}: digite um número entre ${limits.first} e ${limits.last}."
+        val (whole, rest) = NUMBER_TYPED.matchEntire(text)?.destructured ?: throw HandlingRefused(help)
+        if ("$whole.${rest.ifEmpty { "0" }}".toDouble() !in limits.first.toDouble()..limits.last.toDouble()) throw HandlingRefused(help)
+        val decimals = rest.trimEnd('0')
+        return whole.toInt().toString() + if (decimals.isEmpty()) "" else ",$decimals"
+    }
+
+    fun valueText(type: HandlingType, value: String): String {
+        if (value.isEmpty() || value == NO_NUMBER) return value
+        if (type == HandlingType.SWAP) return "novo: ${tagText(value)}"
+        val parts = VALUES[type] ?: return value
+        return value.split(" / ").zip(parts).filter { it.first != "-" }.joinToString(", ") { (text, part) -> part.shown.replace("%s", text) }
+    }
+
+    /** O que ficou gravado num animal, curto: "402 kg", "Prenha", "Escore corporal 3,5", "Vacina Raiva". */
+    fun doneText(handling: Handling, value: String): String {
+        if (!handling.type.hasValue) return handling.title
+        val text = valueText(handling.type, value)
+        if (handling.type == HandlingType.WEIGHING || handling.type == HandlingType.DIAGNOSIS) return text
+        return "${handling.title} ${text.replaceFirstChar(Char::lowercase)}"
     }
 
     /** Como o computador escreve um brinco. */
@@ -191,11 +271,10 @@ object HandlingRules {
     fun title(type: HandlingType, f: HandlingFields, day: Int): String = when (type) {
         HandlingType.IATF -> "IATF D$day"
         HandlingType.OTHER -> f.name
-        HandlingType.WEIGHING, HandlingType.DIAGNOSIS -> type.title
         HandlingType.CURE -> "${type.title} ${f.reason}"
         HandlingType.PLACE -> "${type.title} ${f.name}"
         HandlingType.SWAP -> if (f.name == NUMBER) type.title else "Troca de chip"
-        else -> "${type.title} ${f.product}"
+        else -> if (type.asksNothing) type.title else "${type.title} ${f.product}"
     }
 
     /** O que falta para começar, ou nulo. */
@@ -204,6 +283,8 @@ object HandlingRules {
         type == HandlingType.VACCINE && f.product.isEmpty() -> "Informe a vacina."
         type == HandlingType.CURE && f.reason.isEmpty() -> "Informe o que foi curado."
         type == HandlingType.PLACE && f.name.isEmpty() -> "Informe o lote."
+        type == HandlingType.MATING && f.product.isEmpty() -> "Informe o touro."
+        type == HandlingType.GENETICS && f.product.isEmpty() -> "Informe o procedimento."
         type == HandlingType.OTHER && f.name.isEmpty() -> "Informe o nome do manejo."
         else -> null
     }

@@ -206,6 +206,15 @@ class HerdStore(private val helper: Database) {
      * Animais com este chip, número do brinco (de qualquer cor) ou marca de fogo; os do rebanho primeiro.
      * Sem um número igual, aceita diferença nos zeros à esquerda.
      */
+    /** Os que estão no rebanho, os do computador primeiro. */
+    fun all(): List<Animal> = animals("status = ?", Animal.IN_HERD).sortedBy { it.isLocal }
+
+    /** O que mais ajuda a reconhecer o animal, além do que já está grande na tela: "Vaca · 4 anos · marca 77 · lote Dez". */
+    fun whoIs(a: Animal): String = listOf(
+        a.category, Age.describe(a.birth), if (a.brand.isEmpty() || a.visual.isEmpty()) "" else "marca ${a.brand}",
+        if (a.lot.isEmpty()) "" else lotLabel(a.lot)
+    ).filter { it.isNotEmpty() }.joinToString(" · ")
+
     fun find(text: String): List<Animal> {
         val clean = text.replace(Regex("[\\s.\\-_/]"), "").uppercase()
         if (clean.isEmpty()) return emptyList()

@@ -20,22 +20,28 @@ class HandlingActivity : ReaderActivity() {
     override val mode = Mode.HANDLING
     override val idleTone = Tone.COUNTING
 
-    /** A janela do peso e o animal de quem ela é. */
-    private var weightDialog: AlertDialog? = null
-    private var weightOf: Waiting? = null
+    /** A janela da pergunta e o animal de quem ela é. */
+    private var questionDialog: AlertDialog? = null
+    private var questionOf: Waiting? = null
 
     override fun refresh() {
         val job = app.handlings.openJob()
         if (job.isEmpty()) showPrevious() else showOpen(job)
         val task = job.singleOrNull()?.describe() ?: getString(R.string.task_handling)
         showPanel(task, if (job.isEmpty()) R.string.handling_what else R.string.waiting)
-        showRow(if (job.isEmpty() || app.waiting != null || app.swapping != null) emptyList() else jobRow(job))
-        if (app.waiting !== weightOf) closeWeight()
-        if (app.waiting?.type == HandlingType.WEIGHING && weightDialog == null) askWeight()
+        val asked = app.waiting
+        showRow(when {
+            job.isEmpty() || app.swapping != null -> emptyList()
+            asked?.type == HandlingType.DIAGNOSIS -> listOf(Choosable(getString(R.string.pregnant_with_days), action = ::askPregnantDays))
+            asked != null -> emptyList()
+            else -> jobRow(job)
+        })
+        if (asked !== questionOf) closeQuestion()
+        if (asked != null && asked.type != HandlingType.DIAGNOSIS && questionDialog == null) askValue()
     }
 
     override fun onStop() {
-        closeWeight()
+        closeQuestion()
         super.onStop()
     }
 
@@ -56,11 +62,7 @@ class HandlingActivity : ReaderActivity() {
             Card(label.number, whatWasDone(items, list).ifEmpty { animals[id]?.category.orEmpty() }.ifEmpty { label.prefix },
                 TIME.format(Date(items.values.maxOf { it.doneAt })), label.earTagColor) { showPassed(id, label) }
         })
-        if (app.swapping != null) {
-            button(sideAction, R.string.cancel, ::skip)
-            optionAction.visibility = View.GONE
-            return button(mainAction, R.string.type_number) { askTag(R.string.swap_tag, app::type) }
-        }
+        if (showSwap()) return
         if (app.waiting != null) return showQuestion()
         button(sideAction, R.string.type_animal, ::typeAnimal)
         optionAction.visibility = if (missing > 0) View.VISIBLE else View.GONE
@@ -69,9 +71,9 @@ class HandlingActivity : ReaderActivity() {
         button(mainAction, R.string.finish) { confirmFinish(missing) }
     }
 
-    /** Os pesos e os resultados; e a lista do animal, se não é a de agora. */
+    /** As respostas; e a lista do animal, se não é a de agora. */
     private fun whatWasDone(items: Map<Handling, HandlingItem>, list: List<Long>): String {
-        val texts = items.filter { it.key.type.hasValue }.map { (h, i) -> HandlingRules.valueText(h.type, i.value) }
+        val texts = items.filter { it.key.type.hasValue }.map { (h, i) -> HandlingRules.doneText(h, i.value) }
         val done = items.keys.filter { it.type != HandlingType.SWAP }
         return (texts + if (done.map { it.id } == list) emptyList() else items.keys.filterNot { it.type.hasValue }.map { it.title }).joinToString(" · ")
     }
@@ -82,7 +84,9 @@ class HandlingActivity : ReaderActivity() {
         val names = shortNames(lists)
         return lists.mapIndexed { i, list ->
             Choosable(names[i], list == current) { app.handlings.useList(list.map { it.id }); refresh() }
-        } + Choosable(getString(R.string.change_list)) { changeList(null) } + Choosable(getString(R.string.swap_tag), action = ::swapTag)
+        } + Choosable(getString(R.string.change_list)) { changeList(null) } + Choosable(getString(R.string.swap_tag)) {
+            swapTag(if (app.lastScan == null) null else app.handlings.passedIn(app.handlings.openJob()).firstOrNull()?.first?.let(app.herd::animal))
+        }
     }
 
     /** A lista que tem nome aparece por ele, e as outras pela diferença para ela, como no computador. */
@@ -107,7 +111,7 @@ class HandlingActivity : ReaderActivity() {
                 if (animal == null) app.handlings.setInList(job[i].id, on)
                 else try {
                     app.change(job[i], app.herd.animal(animal.id) ?: animal, on)
-                    // Falta o peso ou o resultado, ou não sobrou nada nele: a resposta está na tela.
+                    // Falta uma resposta, ou não sobrou nada nele: a resposta está na tela.
                     if (app.waiting != null || app.lastScan?.result == ScanResult.TAKEN_OUT) dialog.dismiss()
                 } catch (e: HandlingRefused) {
                     toast(e.message.orEmpty())
@@ -124,22 +128,39 @@ class HandlingActivity : ReaderActivity() {
     private fun addHandling(animal: Animal?) {
         val hasIatf = app.handlings.openJob().any { it.iatf != null }
         val ongoing = if (hasIatf) emptyList() else app.handlings.ongoingIatfs()
-        val types = HandlingType.LISTABLE.filter { it != HandlingType.IATF || !hasIatf }
-        val names = ongoing.map { (iatf, stages) -> getString(R.string.iatf_ongoing, iatf.name, HandlingRules.nextDay(stages)) } +
-            types.map { if (it == HandlingType.IATF) getString(R.string.new_iatf) else it.title }
         fun add(item: Planned) {
             val id = app.handlings.add(item, inList = animal == null, now = System.currentTimeMillis())
             if (animal != null) app.change(app.handlings.openJob().first { it.id == id }, app.herd.animal(animal.id) ?: animal, true)
             refresh()
         }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.add_handling)
-            .setItems(names.toTypedArray()) { _, i ->
-                val iatf = ongoing.getOrNull(i)
-                planHandling(if (iatf != null) HandlingType.IATF else types[i - ongoing.size], iatf, R.string.add, onPlan = ::add)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        val stages = ongoing.map { o ->
+            getString(R.string.iatf_ongoing, o.first.name, HandlingRules.nextDay(o.second)) to
+                { planHandling(HandlingType.IATF, o, R.string.add, onPlan = ::add) }
+        }
+        pickType(R.string.add_handling, first = stages, withIatf = !hasIatf, iatfTitle = R.string.new_iatf) { type, ready ->
+            if (ready != null) add(ready) else planHandling(type, null, R.string.add, onPlan = ::add)
+        }
+    }
+
+    /** Os manejos mais usados e, em "Mais manejos…", os outros. O que já vem pronto, como Cio, só tem o nome. */
+    private fun pickType(
+        title: Int, first: List<Pair<String, () -> Unit>> = emptyList(), last: List<Pair<String, () -> Unit>> = emptyList(),
+        withIatf: Boolean = true, iatfTitle: Int = R.string.iatf, onCancel: () -> Unit = {}, onPick: (HandlingType, Planned?) -> Unit
+    ) {
+        fun show(options: List<Pair<String, () -> Unit>>) {
+            AlertDialog.Builder(this)
+                .setTitle(title)
+                .setItems(options.map { it.first }.toTypedArray()) { _, i -> options[i].second() }
+                .setNegativeButton(R.string.cancel) { _, _ -> onCancel() }
+                .show()
+        }
+        fun option(type: HandlingType, name: String = type.title) = name to { onPick(type, null) }
+        val more = HandlingType.MORE.map { option(it) } +
+            HandlingRules.READY.map { name -> name to { onPick(HandlingType.OTHER, Planned(HandlingType.OTHER, HandlingFields(name))) } } +
+            option(HandlingType.OTHER, getString(R.string.other_named))
+        val main = HandlingType.MAIN.filter { withIatf || it != HandlingType.IATF }
+            .map { if (it == HandlingType.IATF) option(it, getString(iatfTitle)) else option(it) }
+        show(first + main + (getString(R.string.more_handlings) to { show(more) }) + last)
     }
 
     private fun chooseSaved() {
@@ -154,19 +175,13 @@ class HandlingActivity : ReaderActivity() {
     /** O rodapé enquanto o animal lido espera a resposta. */
     private fun showQuestion() {
         button(sideAction, R.string.skip, ::skip)
-        if (app.waiting?.type == HandlingType.WEIGHING) {
+        if (app.waiting?.type != HandlingType.DIAGNOSIS) {
             optionAction.visibility = View.GONE
-            button(mainAction, R.string.type_weight, ::askWeight)
+            button(mainAction, R.string.answer, ::askValue)
         } else {
             button(optionAction, R.string.not_pregnant) { app.answer(HandlingRules.EMPTY) }
             button(mainAction, R.string.pregnant) { app.answer(HandlingRules.PREGNANT) }
         }
-    }
-
-    private fun button(button: android.widget.Button, text: Int, action: () -> Unit) {
-        button.visibility = View.VISIBLE
-        button.setText(text)
-        button.setOnClickListener { action() }
     }
 
     private fun skip() {
@@ -175,42 +190,33 @@ class HandlingActivity : ReaderActivity() {
         refresh()
     }
 
-    private fun askWeight() {
-        closeWeight()
+    /** Um campo para cada parte da resposta. */
+    private fun askValue() {
+        closeQuestion()
         val asked = app.waiting ?: return
-        val field = newField().apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            // O teclado de números de alguns celulares só tem ponto, e o de outros só vírgula: valem os dois.
-            keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789.,")
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            setHint(R.string.weight)
-        }
-        fun save() = try {
-            app.answer(field.value())
-        } catch (e: HandlingRefused) {
-            toast(e.message.orEmpty())
+        val form = Form(this)
+        val answers = HandlingRules.VALUES.getValue(asked.type).map { part ->
+            form.answer(part.label, number = part.limits != null)
         }
         val name = asked.animal?.label ?: Label.ofTag(asked.chip)
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(name.oneLine)
-            .setView(framed(field))
-            .setPositiveButton(R.string.save, null)
-            .setNegativeButton(R.string.skip) { _, _ -> skip() }
-            .create()
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-        dialog.show()
-        field.requestFocus()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { save() }
-        field.setOnEditorActionListener { _, action, _ -> (action == EditorInfo.IME_ACTION_DONE).also { if (it) save() } }
         // Fechada pelo botão Voltar, o animal continua na tela à espera.
-        weightDialog = dialog
-        weightOf = asked
+        questionDialog = form.show(name.oneLine, R.string.save, R.string.skip to ::skip) { app.answer(answers.map { it.value() }) }
+        form.typeInto(answers)
+        questionOf = asked
     }
 
-    private fun closeWeight() {
-        weightDialog?.dismiss()
-        weightDialog = null
-        weightOf = null
+    private fun askPregnantDays() {
+        val form = Form(this)
+        val days = form.answer(getString(R.string.pregnant_days), number = true)
+        questionDialog = form.show(getString(R.string.pregnant), R.string.save) { app.answer("${HandlingRules.PREGNANT} ${days.value()}") }
+        form.typeInto(listOf(days))
+        questionOf = app.waiting
+    }
+
+    private fun closeQuestion() {
+        questionDialog?.dismiss()
+        questionDialog = null
+        questionOf = null
     }
 
     private fun typeAnimal() = askAnimal(R.string.include_animal, R.string.add) { text ->
@@ -231,36 +237,6 @@ class HandlingActivity : ReaderActivity() {
             .setTitle(getString(R.string.create_as, number))
             .setItems(options.toTypedArray()) { _, i ->
                 if (i == 0) app.handleNew(brand = number) else app.handleNew(visual = NumberedTag.key(colors[i - 1], number).orEmpty())
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    // --- troca de brinco
-
-    private fun swapTag() {
-        val job = app.handlings.openJob()
-        val last = if (app.lastScan == null) null else app.handlings.passedIn(job).firstOrNull()?.first?.let(app.herd::animal)
-        if (last == null) return typeForSwap()
-        AlertDialog.Builder(this)
-            .setTitle(R.string.swap_of_whom)
-            .setItems(arrayOf(getString(R.string.on_screen, last.label.oneLine), getString(R.string.type_other))) { _, i ->
-                if (i == 0) askWhy(last) else typeForSwap()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun typeForSwap() = askAnimal(R.string.swap_of_whom, R.string.find) { text ->
-        val found = app.herd.find(text)
-        if (found.isEmpty()) toast(R.string.animal_not_found) else pickAnimal(found, ::askWhy)
-    }
-
-    private fun askWhy(animal: Animal) {
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.swap_why, animal.label.oneLine))
-            .setItems(arrayOf(getString(R.string.lost), getString(R.string.damaged))) { _, i ->
-                app.startSwap(animal, if (i == 0) HandlingRules.LOST else HandlingRules.DAMAGED)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -340,22 +316,17 @@ class HandlingActivity : ReaderActivity() {
     }
 
     private fun chooseType() {
-        val types = HandlingType.LISTABLE
-        AlertDialog.Builder(this)
-            .setTitle(R.string.handling_what)
-            .setItems((types.map { it.title } + getString(R.string.new_list)).toTypedArray()) { _, i ->
-                types.getOrNull(i)?.let { startOne(it, null) } ?: composeList(null)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        pickType(R.string.handling_what, last = listOf(getString(R.string.new_list) to { composeList(null) })) { type, ready ->
+            startOne(type, null, ready)
+        }
     }
 
-    private fun startOne(type: HandlingType, ongoing: Pair<Iatf, List<IatfStage>>?) {
+    private fun startOne(type: HandlingType, ongoing: Pair<Iatf, List<IatfStage>>?, ready: Planned? = null) {
         val form = Form(this)
-        val item = itemFields(form, type, ongoing)
-        val where = whereFields(form, type == HandlingType.IATF, isD0 = type == HandlingType.IATF && ongoing == null)
+        val item = if (ready != null) ({ ready }) else itemFields(form, type, ongoing)
+        val where = whereFields(form, type.onlyFemales, isD0 = type == HandlingType.IATF && ongoing == null)
         val note = form.text(R.string.note_optional)
-        form.show(ongoing?.first?.name ?: type.title, R.string.start) {
+        form.show(ongoing?.first?.name ?: ready?.title ?: type.title, R.string.start) {
             val plan = item()
             start(listOf(plan.copy(fields = plan.fields.copy(note = note.value()))), where())
         }
@@ -405,8 +376,9 @@ class HandlingActivity : ReaderActivity() {
         val cured = if (type == HandlingType.CURE) form.text(R.string.cured, suggestions = used(SuggestedField.REASON, type)) else null
         val semen = iatf?.let { form.text(R.string.semen, suggestions = used(SuggestedField.SEMEN)) }
         val inseminator = iatf?.let { form.text(R.string.inseminator, suggestions = used(SuggestedField.INSEMINATOR)) }
-        val product = if (type.hasValue || type == HandlingType.PLACE) null else form.text(
-            when (type) { HandlingType.MEDICINE -> R.string.medicine; HandlingType.VACCINE -> R.string.vaccine; else -> R.string.product_optional },
+        val product = if (type.asksNothing || type == HandlingType.PLACE) null else form.text(
+            when (type) { HandlingType.MEDICINE -> R.string.medicine; HandlingType.VACCINE -> R.string.vaccine
+                HandlingType.MATING -> R.string.bull; HandlingType.GENETICS -> R.string.procedure; else -> R.string.product_optional },
             suggestions = used(SuggestedField.PRODUCT, type)
         )
         val dose = if (type in WITH_DOSE) form.text(R.string.dose_optional, suggestions = used(SuggestedField.DOSE)) else null
@@ -430,9 +402,9 @@ class HandlingActivity : ReaderActivity() {
         }
     }
 
-    /** Pergunta o que falta de um manejo. A pesagem e o diagnóstico não pedem nada. */
+    /** Pergunta o que falta de um manejo. Os que só têm a resposta de cada animal não pedem nada. */
     private fun planHandling(type: HandlingType, ongoing: Pair<Iatf, List<IatfStage>>?, action: Int, forList: Boolean = false, onPlan: (Planned) -> Unit) {
-        if (type.hasValue) {
+        if (type.asksNothing) {
             return try { onPlan(Planned(type)) } catch (e: HandlingRefused) { toast(e.message.orEmpty()) }
         }
         val form = Form(this)
@@ -506,14 +478,10 @@ class HandlingActivity : ReaderActivity() {
     }
 
     private fun chooseForList(old: SavedList?, items: List<Planned>) {
-        val types = HandlingType.LISTABLE
-        AlertDialog.Builder(this)
-            .setTitle(R.string.add_handling)
-            .setItems(types.map { it.title }.toTypedArray()) { _, i ->
-                planHandling(types[i], null, R.string.add, forList = true) { composeList(old, items + it) }
-            }
-            .setNegativeButton(R.string.cancel) { _, _ -> composeList(old, items) }
-            .show()
+        pickType(R.string.add_handling, onCancel = { composeList(old, items) }) { type, ready ->
+            if (ready != null) composeList(old, items + ready)
+            else planHandling(type, null, R.string.add, forList = true) { composeList(old, items + it) }
+        }
     }
 
     private fun nameList(old: SavedList?, items: List<Planned>) {
@@ -535,7 +503,7 @@ class HandlingActivity : ReaderActivity() {
     private fun showHandling(handling: Handling) {
         val actions = buildList<Pair<Int, () -> Unit>> {
             add(R.string.see_animals to { showAnimals(handling) })
-            if (!handling.sent && !handling.received) add(R.string.continue_handling to { app.handlings.reopen(handling); refresh() })
+            if (!handling.sent && !handling.received && handling.type != HandlingType.SWAP) add(R.string.continue_handling to { app.handlings.reopen(handling); refresh() })
             add(R.string.delete_handling to {
                 confirm(getString(R.string.delete_handling_confirm, handling.title), R.string.delete) {
                     try { app.handlings.delete(handling) } catch (e: HandlingRefused) { toast(e.message.orEmpty()) }
@@ -562,18 +530,12 @@ class HandlingActivity : ReaderActivity() {
 
     override fun fillMenu(menu: Menu) {
         menu.item(R.string.find_animal, ::findAnimal)
-        menu.item(R.string.sync, ::syncByBluetooth)
-        menu.item(R.string.transfer, ::sendFile)
-        menu.item(R.string.receive, ::chooseComputerFile)
-        menu.item(R.string.save_file, ::saveFile)
-        menu.item(R.string.set_clock, ::setClock)
-        menu.item(R.string.erase_reader, ::eraseReader)
-        menu.item(R.string.raw_title, ::showRawLines)
+        commonMenu(menu)
     }
 
     private companion object {
         val TIME = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
-        val SOME_OTHERS = listOf("Brinco de mosca", "Castração", "Desmama")
+        val SOME_OTHERS = listOf("Brinco de mosca") + HandlingRules.READY
         val WITH_DOSE = setOf(HandlingType.IATF, HandlingType.MEDICINE, HandlingType.VACCINE)
     }
 }

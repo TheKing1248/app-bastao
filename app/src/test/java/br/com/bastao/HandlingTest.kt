@@ -34,7 +34,33 @@ class HandlingTest {
         }
         for (bad in listOf("", "9", "4000", "901025000195597")) refused { HandlingRules.parseValue(HandlingType.WEIGHING, bad) }
         assertEquals("Prenha", HandlingRules.parseValue(HandlingType.DIAGNOSIS, "prenha"))
-        refused { HandlingRules.parseValue(HandlingType.DIAGNOSIS, "talvez") }
+        for (bad in listOf("talvez", "", "prenha 400", "prenha 0")) refused { HandlingRules.parseValue(HandlingType.DIAGNOSIS, bad) }
+        assertEquals("Prenha 60 dias", HandlingRules.parseValue(HandlingType.DIAGNOSIS, "p 60"))
+    }
+
+    /** Os mesmos casos de testes/test_modos.py. */
+    @Test fun respostasComVariasPartes() {
+        fun check(type: HandlingType, typed: List<String>, value: String, shown: String) {
+            assertEquals(value, HandlingRules.parseValue(type, typed))
+            assertEquals("lido de volta", value, HandlingRules.parseValue(type, value))
+            assertEquals(shown, HandlingRules.valueText(type, value))
+        }
+        check(HandlingType.BIRTH, listOf("12", ""), "12", "cria 12")
+        check(HandlingType.BIRTH, listOf("", ""), "Sem número", "Sem número")
+        check(HandlingType.BODY_SCORE, listOf("3,50"), "3,5", "3,5")
+        check(HandlingType.OVARIES, listOf("", "CL / 2"), "- / CL 2", "direito CL 2")
+        check(HandlingType.MILKING, listOf("8", "6,50", ""), "8 / 6,5", "8 kg, 6,5 kg")
+        for ((type, typed) in listOf(
+            HandlingType.BODY_SCORE to listOf("6"), HandlingType.BODY_SCORE to listOf(""), HandlingType.MILKING to listOf("", "5"),
+            HandlingType.OVARIES to listOf("", ""), HandlingType.TONE to listOf("1", "2"), HandlingType.GENETICS to listOf("")
+        )) refused { HandlingRules.parseValue(type, typed) }
+    }
+
+    @Test fun todoTipoEstaNoMenu() {
+        assertEquals(HandlingType.LISTABLE.toSet(), (HandlingType.MAIN + HandlingType.MORE + HandlingType.OTHER).toSet())
+        assertEquals("Informe o touro.", HandlingRules.missingField(HandlingType.MATING, HandlingFields()))
+        assertEquals("Genética Ultrassom", HandlingRules.title(HandlingType.GENETICS, HandlingFields(product = "Ultrassom"), 0))
+        assertEquals("Escore corporal", HandlingRules.title(HandlingType.BODY_SCORE, HandlingFields(), 0))
     }
 
     @Test fun machoEForaDoRebanho() {

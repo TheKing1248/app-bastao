@@ -2,6 +2,15 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.13 (23/12/2026)
+
+- **Dois botões ao abrir:** Estoque de brincos e Manejo com gado. Cada um tem só as suas tarefas, e **Início** volta aos dois.
+- **Contagem:** cada leitura mostra qual é o animal e quantos faltam. Dá para trocar um brinco sem sair dela.
+- **Animais**, tela nova: diz de quem é o brinco, mostra o rebanho e troca brinco.
+- **Registros que o Fertili 360 pede:** parto, monta natural, escore corporal, tônus uterino, ovários, muco, genética, ordenha, cio, aborto, castração, desmame e os dias de gestação.
+- Pai, mãe, registros e baixa do animal ficam só no computador.
+- O banco do celular não mudou. O arquivo de troca passou à versão 6. **Só troca com o programa do computador que tem os dois botões (PR 6): atualize os dois juntos.**
+
 ## 0.12.1 (23/12/2026)
 
 - **Bateria do celular:** com o bastão desligado ou longe e o aplicativo fora da tela, a procura para depois de 10 minutos. Antes, continuava sem fim. Ao voltar ao aplicativo, ele procura de novo na hora.

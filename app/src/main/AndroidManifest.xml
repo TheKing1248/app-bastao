@@ -57,6 +57,20 @@
         </activity>
 
         <activity
+            android:name=".StockActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <activity
+            android:name=".AnimalsActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <activity
             android:name=".HandlingActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:exported="false"

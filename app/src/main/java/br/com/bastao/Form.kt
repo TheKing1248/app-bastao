@@ -4,8 +4,11 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.text.InputType
+import android.text.method.DigitsKeyListener
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.EditText
@@ -29,8 +32,10 @@ class Form(private val activity: Activity) {
     /** O rótulo de cada campo, para esconder os dois juntos. */
     private val labels = HashMap<View, View>()
 
-    private fun <T : View> add(label: Int, field: T): T {
-        val title = TextView(activity, null, 0, R.style.FieldLabel).apply { setText(label) }
+    private fun <T : View> add(label: Int, field: T): T = add(activity.getString(label), field)
+
+    private fun <T : View> add(label: String, field: T): T {
+        val title = TextView(activity, null, 0, R.style.FieldLabel).apply { text = label }
         fields.addView(title, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .let { LinearLayout.LayoutParams(it) }.apply { topMargin = dp(10); bottomMargin = dp(4) })
         fields.addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
@@ -54,6 +59,29 @@ class Form(private val activity: Activity) {
             setOnClickListener { open() }
             setOnFocusChangeListener { _, focused -> if (focused) post { open() } }
         }
+
+    /** Uma resposta curta, com o teclado de números quando [number]. */
+    fun answer(label: String, number: Boolean): EditText = add(label, EditText(activity)).apply {
+        setSingleLine()
+        inputType = if (number) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        // O teclado de números de alguns celulares só tem ponto, e o de outros só vírgula: valem os dois.
+        if (number) keyListener = DigitsKeyListener.getInstance("0123456789.,")
+        imeOptions = EditorInfo.IME_ACTION_NEXT
+    }
+
+    /** Abre o teclado no primeiro campo; o "pronto" do último salva. Chame depois de [show]. */
+    fun typeInto(answers: List<EditText>) {
+        val dialog = checkNotNull(shown)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        answers.first().requestFocus()
+        answers.last().imeOptions = EditorInfo.IME_ACTION_DONE
+        answers.last().setOnEditorActionListener { _, action, _ ->
+            (action == EditorInfo.IME_ACTION_DONE).also { if (it) dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick() }
+        }
+    }
+
+    private var shown: AlertDialog? = null
 
     fun list(label: Int, options: List<String>, selected: Int = 0): Spinner = add(label, Spinner(activity)).apply {
         adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, options).apply {
@@ -105,6 +133,7 @@ class Form(private val activity: Activity) {
             .setNegativeButton(R.string.cancel, null)
             .apply { other?.let { (text, open) -> setNeutralButton(text) { _, _ -> open() } } }
             .show()
+        shown = dialog
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             try {
                 onSave()

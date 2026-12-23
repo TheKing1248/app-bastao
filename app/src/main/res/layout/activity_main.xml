@@ -48,6 +48,11 @@
             android:orientation="horizontal">
 
             <Button
+                android:id="@+id/mode_home"
+                style="@style/Tab"
+                android:text="@string/mode_home" />
+
+            <Button
                 android:id="@+id/mode_entry"
                 style="@style/Tab"
                 android:text="@string/mode_entry" />
@@ -76,6 +81,11 @@
                 android:id="@+id/mode_handling"
                 style="@style/Tab"
                 android:text="@string/mode_handling" />
+
+            <Button
+                android:id="@+id/mode_animals"
+                style="@style/Tab"
+                android:text="@string/mode_animals" />
         </LinearLayout>
     </HorizontalScrollView>
 
@@ -166,6 +176,54 @@
             android:layout_marginBottom="12dp"
             android:fontFamily="@font/archivo"
             android:textSize="18sp" />
+    </LinearLayout>
+
+    <!-- Os dois botões da tela inicial. -->
+    <LinearLayout
+        android:id="@+id/home"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="9"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="40dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/home_stock"
+            style="@style/HomeButton"
+            android:layout_marginBottom="14dp">
+
+            <TextView
+                style="@style/HomeTitle"
+                android:text="@string/home_stock" />
+
+            <TextView
+                style="@style/HomeText"
+                android:text="@string/home_stock_text" />
+
+            <TextView
+                android:id="@+id/home_stock_total"
+                style="@style/HomeTotal" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/home_cattle"
+            style="@style/HomeButton">
+
+            <TextView
+                style="@style/HomeTitle"
+                android:text="@string/home_cattle" />
+
+            <TextView
+                style="@style/HomeText"
+                android:text="@string/home_cattle_text" />
+
+            <TextView
+                android:id="@+id/home_cattle_total"
+                style="@style/HomeTotal" />
+        </LinearLayout>
     </LinearLayout>
 
     <HorizontalScrollView

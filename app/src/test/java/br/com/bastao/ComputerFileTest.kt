@@ -67,8 +67,8 @@ class ComputerFileTest {
     fun `recusa outros arquivos`() {
         assertEquals(FileProblem.NOT_OURS, problem("chip;lido_em"))
         assertEquals(FileProblem.NOT_OURS, problem(file.replace("rebanho-para-o-celular", "celular-para-o-computador")))
-        assertEquals(FileProblem.OLD_PROGRAM, problem(file.replace("\"versao\": 5", "\"versao\": 4")))
-        assertEquals(FileProblem.NEWER_PROGRAM, problem(file.replace("\"versao\": 5", "\"versao\": 6")))
+        assertEquals(FileProblem.OLD_PROGRAM, problem(file.replace("\"versao\": 6", "\"versao\": 5")))
+        assertEquals(FileProblem.NEWER_PROGRAM, problem(file.replace("\"versao\": 6", "\"versao\": 7")))
         assertEquals(FileProblem.CORRUPTED, problem(file.take(300)))
         assertEquals(FileProblem.CORRUPTED, problem(file.replace("Boa Vista", "Boa Vesta")))
     }

@@ -116,6 +116,21 @@
     <string name="scan_no_counting">Nenhuma contagem em andamento</string>
 
     <!-- Tarefas; nomes e frases do programa do computador (inventario/interface/textos.py). -->
+    <!-- Tela inicial -->
+    <string name="mode_home">Início</string>
+    <string name="home_stock">Estoque de brincos</string>
+    <string name="home_stock_text">Brincos que ainda não estão no gado</string>
+    <string name="home_cattle">Manejo com gado</string>
+    <string name="home_cattle_text">Contar, trocar brinco e fazer manejo</string>
+    <string name="in_progress">%1$s · %2$s em andamento</string>
+
+    <string name="mode_animals">Animais</string>
+    <string name="task_animals">Mostra quem é o animal</string>
+    <string name="scan_animal">No rebanho</string>
+    <plurals name="still_missing">
+        <item quantity="one">Falta %1$d</item>
+        <item quantity="other">Faltam %1$d</item>
+    </plurals>
     <string name="mode_entry">Entrada</string>
     <string name="mode_exit">Saída</string>
     <string name="mode_check">Conferência</string>
@@ -251,6 +266,13 @@
     <string name="new_handling">Novo manejo</string>
     <string name="scan_not_handled">Não gravado</string>
     <string name="scan_no_handling">Escolha o manejo primeiro</string>
+    <string name="ask_birth">Qual a cria?</string>
+    <string name="ask_score">Qual o escore?</string>
+    <string name="ask_tone">Qual o tônus?</string>
+    <string name="ask_ovaries">Como estão os ovários?</string>
+    <string name="ask_mucus">Muco e marca de bastão?</string>
+    <string name="ask_result">Qual o resultado?</string>
+    <string name="ask_milking">Quanto deu a ordenha?</string>
     <string name="ask_weight">Qual o peso?</string>
     <string name="ask_diagnosis">Prenha ou vazia?</string>
     <string name="skipped_one">O anterior ficou sem resposta</string>
@@ -260,8 +282,13 @@
     <string name="pregnant">Prenha</string>
     <string name="not_pregnant">Vazia</string>
     <string name="skip">Pular</string>
-    <string name="type_weight">Digitar peso</string>
-    <string name="weight">Peso em kg</string>
+    <string name="answer">Responder</string>
+    <string name="pregnant_with_days">Prenha, com os dias…</string>
+    <string name="pregnant_days">Dias de prenhez</string>
+    <string name="bull">Touro</string>
+    <string name="procedure">Procedimento</string>
+    <string name="more_handlings">Mais manejos…</string>
+    <string name="other_named">Outro, com o nome que eu quiser…</string>
     <string name="stage">Etapa</string>
     <string name="stage_today">%1$s é hoje</string>
     <string name="stage_on">%1$s em %2$s</string>
@@ -318,6 +345,10 @@
     <string name="old_tag_was">O antigo fica como %1$s</string>
     <string name="tag_swapped">Brinco trocado</string>
     <string name="tag_swapped_for">Brinco trocado: %1$s</string>
+    <string name="new_tag">Brinco novo: %1$s</string>
+    <string name="undo">Desfazer</string>
+    <string name="swap_undone">Troca desfeita</string>
+    <string name="old_tag_back">O brinco antigo voltou</string>
     <string name="tag_not_swapped">Brinco não trocado</string>
     <string name="taken_out">Tirado do trabalho</string>
     <string name="profile_gone">O perfil criado agora também saiu</string>

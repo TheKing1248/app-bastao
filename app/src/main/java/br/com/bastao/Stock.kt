@@ -7,10 +7,17 @@ enum class Mode(val key: String) {
     TAGS(""),
     COUNTING(""),
     /** Manejo. */
-    HANDLING("");
+    HANDLING(""),
+    /** Consulta dos animais. */
+    ANIMALS(""),
+    /** A tela inicial, com os dois botões. */
+    HOME("");
 
     /** Entrada, Saída e Conferência gravam sessões. */
     val hasSessions get() = key.isNotEmpty()
+
+    /** Do botão Manejo com gado; as outras, menos a inicial, são do Estoque de brincos. */
+    val isCattle get() = this == COUNTING || this == HANDLING || this == ANIMALS
 }
 
 /** Situação de um brinco, como no banco do computador. */

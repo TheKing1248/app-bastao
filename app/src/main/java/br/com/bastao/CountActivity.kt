@@ -51,6 +51,8 @@ class CountActivity : ReaderActivity() {
             else -> R.string.count_what
         }
         showPanel(counting?.place ?: getString(R.string.task_counting), idle)
+        val swap = Choosable(getString(R.string.swap_tag)) { swapTag(app.lastScan?.animalId?.let(app.herd::animal)) }
+        showRow(if (counting == null || showSwap()) emptyList() else listOf(swap))
     }
 
     private fun showOpen(counting: Counting) {
@@ -93,13 +95,7 @@ class CountActivity : ReaderActivity() {
     override fun fillMenu(menu: Menu) {
         val counting = app.herd.openCounting()
         if (counting != null) menu.item(R.string.find_animal, ::findAnimal)
-        menu.item(R.string.sync, ::syncByBluetooth)
-        menu.item(R.string.transfer, ::sendFile)
-        menu.item(R.string.receive, ::chooseComputerFile)
-        menu.item(R.string.save_file, ::saveFile)
-        menu.item(R.string.set_clock, ::setClock)
-        menu.item(R.string.erase_reader, ::eraseReader)
-        menu.item(R.string.raw_title, ::showRawLines)
+        commonMenu(menu)
         if (counting != null) menu.item(R.string.delete_count) { confirmDelete(counting) }
     }
 
