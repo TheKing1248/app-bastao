@@ -2,6 +2,15 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.14 (29/12/2026)
+
+- **Pontos da fazenda**, terceiro botão ao abrir: um toque marca com o GPS um cocho de água, cocho de ração, cocho de sal, porteira, curral, represa, poço ou cerca. **Outro…** traz mais oito tipos e aceita o que for escrito.
+- O app espera a precisão ficar boa (até 10 metros), avisa quando ficou fraca e não marca sem sinal.
+- Cada ponto pode ter observação e guarda a fazenda, a hora e a precisão. Funciona sem internet.
+- Os pontos vão para o mapa do computador, por Bluetooth ou por arquivo. O que é corrigido ou apagado lá volta para o celular.
+- O app passa a pedir a localização exata, só nessa tela.
+- O banco do celular passou à versão 7, e o arquivo de troca também. **Só troca com o programa do computador que tem os pontos: atualize os dois juntos.**
+
 ## 0.13 (23/12/2026)
 
 - **Dois botões ao abrir:** Estoque de brincos e Manejo com gado. Cada um tem só as suas tarefas, e **Início** volta aos dois.

@@ -1,14 +1,14 @@
 # Bastão
 
-Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Abre com os mesmos dois botões: **Estoque de brincos**, para o que ainda não está no gado, e **Manejo com gado**, para tudo que se faz no animal. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
+Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Abre com os mesmos três botões: **Estoque de brincos**, para o que ainda não está no gado, **Manejo com gado**, para tudo que se faz no animal, e **Pontos da fazenda**, para marcar cochos, porteiras e cercas com o GPS. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.13)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.13.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.14)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.14.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.13.** A tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.14.** Os pontos por GPS, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -31,6 +31,7 @@ Abra este link no celular Android. Depois toque no arquivo baixado e autorize a 
 - **Registra os manejos:** IATF com D0, D8 e D10, remédio, vacina, cura, pesagem, diagnóstico de gestação, parto, monta, cio, aborto, ordenha e o resto do que o Fertili 360 pede. Tudo fica no **perfil do animal**, com categoria, sexo e idade.
 - **Listas de manejos:** cada animal que passa recebe a lista toda, como "Compra de gado". Dá para mudar a lista no meio do trabalho.
 - **Troca o brinco** perdido ou estragado, e o animal continua com o mesmo histórico.
+- **Marca os pontos da fazenda com o GPS:** cocho de água, cocho de ração, cocho de sal, porteira, curral, represa, poço, cerca e o que mais você escrever. Eles vão para o mapa do computador.
 - **Recebe do computador** o estoque de brincos e o rebanho, e mostra de quem é cada chip lido.
 - **Sincroniza com o computador por Bluetooth**, direto, ou por um arquivo: sessões, informações extras e contagens. O computador confere e decide o que muda no banco dele.
 - **Confere todo arquivo trocado com o computador.** Se um byte mudar no caminho, o arquivo é recusado, e nada muda.
@@ -42,7 +43,7 @@ Abra este link no celular Android. Depois toque no arquivo baixado e autorize a 
 
 1. Instale o APK da pasta [apk](apk/), que tem sempre a versão atual, e autorize a instalação de fora da Play Store.
 2. Deixe o bastão no modo **BLE** e ligado. Toque em **Conectar** e escolha o bastão na lista. Não precisa parear. Até o Android 11, a localização do celular precisa estar ligada para a busca funcionar.
-3. Escolha um dos dois botões, depois a tarefa no alto, e passe o bastão. **Início** volta aos dois botões. O que estiver aberto continua aberto.
+3. Escolha um dos botões, depois a tarefa no alto, e passe o bastão. **Início** volta aos botões. Os **Pontos da fazenda** não usam o bastão. O que estiver aberto continua aberto.
 
 | Estoque de brincos | O que faz |
 |---|---|
@@ -111,6 +112,28 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 - **Perfil:** toque no animal e em **Abrir o perfil**, ou use **••• → Procurar animal**. Em **Editar perfil** dá para escrever categoria, sexo, idade, raça e marca de fogo.
 - **Engano:** toque no animal da lista e em **Tirar deste trabalho**.
 
+### Marcar os pontos da fazenda
+
+![Telas dos pontos](docs/imagens/pontos.png)
+
+1. Em **Pontos da fazenda**, permita a **localização exata** e ligue a localização do celular. O app pede o que faltar.
+2. Fique ao lado do cocho ou da porteira e toque no botão dele. Tela **verde**: marcado.
+3. Se o GPS ainda não está preciso, aparece **Fique parado**: o ponto é marcado sozinho quando a precisão melhora.
+4. Se quiser, toque em **Pôr observação**, como "arrumar a boia". **Desfazer** apaga o último.
+5. Quando puder, sincronize com o computador. Os pontos aparecem lá, no mapa.
+
+| Cor | Significado |
+|---|---|
+| Verde | Marcado, com erro de até 10 metros |
+| Amarelo | Marcado, mas pouco preciso: erro de 10 a 50 metros |
+| Vermelho | Não marcou: 2 minutos sem sinal que sirva. Vá para um lugar aberto |
+
+- **Outro…** traz bomba d'água, caixa d'água, casa, cerca quebrada, galpão, mata-burro, nascente e ponte, e aceita o nome que você escrever.
+- Toque num ponto da lista para ver no mapa, alterar ou apagar. Depois de enviado, ele só muda no computador.
+- Com mais de uma fazenda no celular, o app pergunta em qual você está. Com uma só, usa ela.
+- Não precisa de internet. O GPS só fica ligado com esta tela aberta.
+- A cerca é marcada como um ponto, e não como uma linha.
+
 ### Sincronizar por Bluetooth
 
 É o jeito mais prático: manda o que foi feito no campo e traz o que há de novo no computador, de uma vez.
@@ -139,7 +162,7 @@ Também dá para abrir o arquivo direto do WhatsApp ou de outro aplicativo. Ness
 
 O que foi feito no celular e ainda não chegou ao computador continua no celular.
 
-**Atualize os dois programas juntos:** o app só troca arquivos com o Inventário de Brincos que usa a versão 6 do formato, no [PR 6](https://github.com/TheKing1248/inventario-brincos/pull/6). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
+**Atualize os dois programas juntos:** o app só troca arquivos com o Inventário de Brincos que usa a versão 7 do formato, no [PR 9](https://github.com/TheKing1248/inventario-brincos/pull/9). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
 
 ### Apagar as leituras do bastão
 
