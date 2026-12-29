@@ -1,0 +1,388 @@
+package br.com.bastao
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.text.InputType
+import android.view.Menu
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Pontos da fazenda: um toque em Porteira, Cocho de água… marca o lugar com o GPS. O painel diz se o sinal está bom
+ * e o que ficou marcado. O bastão não é usado aqui.
+ */
+class PointsActivity : ReaderActivity() {
+
+    override val mode = Mode.POINTS
+    override val idleTone = Tone.FIELD
+
+    private val gps by lazy { Gps(this, ::update) }
+    private val clock = Handler(Looper.getMainLooper())
+
+    /** O que foi tocado e espera uma posição boa. */
+    private class Pending(val type: String, val farm: Farm?, val tappedAt: Long)
+
+    private var pending: Pending? = null
+
+    /** O ponto que acabou de ser marcado e está no painel. */
+    private var last: FieldPoint? = null
+    private var lastAt = 0L
+    private var failed = false
+    private var asked = false
+    private val typeButtons = ArrayList<Button>()
+
+    /** O que está desenhado: o GPS avisa duas vezes por segundo, e redesenhar igual atrapalharia o toque. */
+    private var drawn: Any? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        findViewById<View>(R.id.connect).visibility = View.GONE
+        asked = savedInstanceState?.getBoolean(ASKED) ?: false
+        buildButtons()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(ASKED, asked)
+    }
+
+    /** Uma grade de botões grandes, com a cor que o ponto tem no mapa do computador. */
+    private fun buildButtons() {
+        val grid = findViewById<LinearLayout>(R.id.point_types)
+        grid.visibility = View.VISIBLE
+        val short = resources.configuration.screenHeightDp < SHORT_SCREEN
+        val height = if (short) 54 else 66
+        // Numa tela baixa, os botões e o painel valem mais que a lista.
+        if (short) findViewById<View>(R.id.list).visibility = View.GONE
+        for (types in (PointTypes.QUICK + "").chunked(COLUMNS)) {
+            val row = LinearLayout(this)
+            for (type in types) row.addView(Button(this, null, 0, R.style.PointButton).apply {
+                text = type.ifEmpty { getString(R.string.point_other) }
+                if (type.isNotEmpty()) setCompoundDrawables(dot(PointTypes.color(type), dp(14)), null, null, null)
+                setOnClickListener { if (type.isEmpty()) chooseOther() else mark(type) }
+                typeButtons.add(this)
+            }, LinearLayout.LayoutParams(0, dp(height), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+            grid.addView(row)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (gps.state == Gps.State.NO_PERMISSION && !asked) askPermission()
+        gps.start()
+        tick()
+    }
+
+    override fun onStop() {
+        clock.removeCallbacksAndMessages(null)
+        gps.stop()
+        pending = null // o ponto seria de outro lugar
+        super.onStop()
+    }
+
+    /** Sem sinal o GPS não avisa nada, e o prazo corre do mesmo jeito. */
+    private fun tick() {
+        update()
+        clock.postDelayed(::tick, 1000)
+    }
+
+    // --- marcar
+
+    private fun mark(type: String) {
+        if (pending != null) return
+        // O segundo toque de um toque duplo marcaria o mesmo lugar duas vezes.
+        if (last?.type == type && Gps.now() - lastAt < DOUBLE_TAP) return
+        if (gps.state != Gps.State.ON) return fixGps()
+        val farms = app.herd.farms()
+        val farm = farms.firstOrNull { it.name.equals(app.pointFarm.ifEmpty { app.lastFarm }, ignoreCase = true) } ?: farms.singleOrNull()
+        if (farm == null && farms.isNotEmpty()) return chooseFarm { mark(type) }
+        app.clearLastScan()
+        last = null
+        failed = false
+        pending = Pending(type, farm, Gps.now())
+        update()
+    }
+
+    private fun update() {
+        pending?.let { p ->
+            when (val decision = FixRules.decide(gps.fixes, p.tappedAt, Gps.now())) {
+                is FixRules.Save -> save(p, decision.fix)
+                FixRules.GiveUp -> {
+                    pending = null
+                    failed = true
+                    vibrate(longArrayOf(0, 200, 120, 200))
+                }
+                FixRules.Wait -> if (gps.state != Gps.State.ON) pending = null
+            }
+        }
+        if (last != null && Gps.now() - lastAt > SHOW_LAST) last = null
+        draw()
+    }
+
+    private fun save(p: Pending, fix: Fix) {
+        pending = null
+        last = app.points.mark(p.type, p.farm, fix, System.currentTimeMillis())
+        lastAt = Gps.now()
+        vibrate(if (fix.accuracy <= FixRules.GOOD) longArrayOf(0, 80) else longArrayOf(0, 80, 80, 80))
+        refresh()
+    }
+
+    private fun chooseOther() {
+        if (pending != null) return
+        val types = (PointTypes.OTHERS + app.points.customTypes()) + getString(R.string.point_write)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.point_what)
+            .setItems(types.toTypedArray()) { _, i -> if (i == types.lastIndex) writeType() else mark(types[i]) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun writeType() {
+        val field = newField().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setHint(R.string.point_write_hint)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.point_what)
+            .setView(framed(field))
+            .setPositiveButton(R.string.point_mark) { _, _ ->
+                val type = PointTypes.clean(field.value(), app.points.customTypes())
+                if (type.isNotEmpty()) mark(type)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show().window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        field.requestFocus()
+    }
+
+    private fun chooseFarm(then: () -> Unit = {}) {
+        val farms = app.herd.farms()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.point_which_farm)
+            .setItems(farms.map { it.name }.toTypedArray()) { _, i ->
+                app.pointFarm = farms[i].name
+                draw()
+                then()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // --- GPS
+
+    private fun askPermission() {
+        asked = true
+        // O Android 12 e os seguintes só deixam pedir a posição exata junto com a aproximada.
+        requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), REQUEST_GPS)
+    }
+
+    /** Leva a pessoa a resolver o que impede o GPS. */
+    private fun fixGps() {
+        when (gps.state) {
+            Gps.State.MISSING -> toast(R.string.gps_missing)
+            Gps.State.OFF -> openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            Gps.State.NO_PERMISSION -> { byHand = true; askPermission() }
+            Gps.State.ON -> Unit
+        }
+    }
+
+    /** O pedido veio de um toque: se o Android já não o mostra, abre os ajustes do aplicativo. */
+    private var byHand = false
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
+        if (code != REQUEST_GPS) return super.onRequestPermissionsResult(code, permissions, results)
+        if (results.isEmpty()) return
+        val granted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        when {
+            granted -> gps.start()
+            byHand && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) -> {
+                toast(R.string.gps_allow_in_settings)
+                openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            }
+        }
+        byHand = false
+        update()
+    }
+
+    private fun openSettings(intent: Intent) = try {
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        startActivity(Intent(Settings.ACTION_SETTINGS))
+    }
+
+    // --- tela
+
+    override fun refresh() {
+        val points = app.points.all()
+        val manyFarms = points.mapTo(HashSet()) { it.farm }.size > 1
+        val waiting = points.count { !it.fromComputer }
+        showCount(points.size.toString(), if (waiting > 0) getString(R.string.points_to_send, waiting) else getString(if (points.size == 1) R.string.point_one else R.string.point_many))
+        cards.show(points.map { p ->
+            Card(p.type, listOf(p.note, if (manyFarms) p.farm else "").filter { it.isNotEmpty() }.joinToString(" · "), time(p.takenAt), dot = PointTypes.color(p.type)) { showPoint(p.key) }
+        })
+        drawn = null
+        draw()
+    }
+
+    private data class Shown(val notice: Notice, val waiting: Boolean, val state: Gps.State, val last: FieldPoint?, val farm: String)
+
+    private fun draw() {
+        val state = gps.state
+        val farms = app.herd.farms()
+        val farm = if (farms.size > 1) app.pointFarm.ifEmpty { app.lastFarm }.ifEmpty { getString(R.string.farm) } else ""
+        val shown = Shown(app.notice ?: notice(state), pending != null, state, last, farm)
+        if (shown == drawn) return
+        drawn = shown
+        showNotice(shown.notice)
+        for (b in typeButtons) {
+            b.background = roundedButton(tone.card, dp(18).toFloat())
+            b.setTextColor(tone.text)
+            b.alpha = if (shown.waiting) 0.4f else 1f
+        }
+        drawFoot(shown)
+    }
+
+    private fun notice(state: Gps.State): Notice {
+        pending?.let { p ->
+            val best = FixRules.best(gps.fixes, p.tappedAt)
+            val detail = if (best == null) getString(R.string.gps_searching) else getString(R.string.gps_improving, FixRules.describe(best.accuracy.toDouble()))
+            return Notice(Tone.FIELD, p.type, getString(R.string.stand_still), detail)
+        }
+        last?.let { p ->
+            val good = p.accuracy <= FixRules.GOOD
+            val detail = listOf(FixRules.describe(p.accuracy), p.note, if (p.note.isEmpty()) p.farm else "").filter { it.isNotEmpty() }.joinToString(" · ")
+            return Notice(if (good) Tone.OK else Tone.REPEATED, getString(if (good) R.string.point_marked else R.string.point_marked_roughly), p.type, detail)
+        }
+        return when (state) {
+            Gps.State.MISSING -> Notice(Tone.ERROR, getString(R.string.gps_missing), getString(R.string.gps_none))
+            Gps.State.NO_PERMISSION -> Notice(Tone.REPEATED, getString(R.string.gps_needs_permission), getString(R.string.gps_blocked))
+            Gps.State.OFF -> Notice(Tone.REPEATED, getString(R.string.gps_needs_on), getString(R.string.gps_off))
+            Gps.State.ON -> {
+                val fix = gps.current
+                when {
+                    failed -> Notice(Tone.ERROR, getString(R.string.point_not_marked), getString(R.string.gps_no_signal), getString(R.string.gps_open_sky))
+                    fix == null -> Notice(Tone.FIELD, getString(R.string.gps_wait), getString(R.string.gps_searching_title), getString(R.string.gps_open_sky))
+                    else -> Notice(
+                        Tone.FIELD, getString(R.string.point_task), FixRules.describe(fix.accuracy.toDouble()),
+                        getString(if (fix.accuracy <= FixRules.GOOD) R.string.gps_good else R.string.gps_poor)
+                    )
+                }
+            }
+        }
+    }
+
+    private fun drawFoot(shown: Shown) {
+        val point = shown.last
+        sideAction.visibility = View.GONE
+        optionAction.visibility = View.GONE
+        when {
+            shown.waiting -> button(mainAction, R.string.cancel) { pending = null; draw() }
+            point != null && app.notice == null -> {
+                button(sideAction, R.string.undo) {
+                    if (app.points.delete(point.key)) toast(R.string.point_undone)
+                    last = null
+                    refresh()
+                }
+                button(mainAction, if (point.note.isEmpty()) R.string.point_add_note else R.string.point_change_note) { editPoint(point) }
+            }
+            else -> {
+                if (shown.farm.isNotEmpty()) button(sideAction, R.string.farm) { chooseFarm() }
+                sideAction.text = shown.farm
+                when (shown.state) {
+                    Gps.State.NO_PERMISSION -> button(mainAction, R.string.gps_allow, ::fixGps)
+                    Gps.State.OFF -> button(mainAction, R.string.gps_turn_on, ::fixGps)
+                    else -> button(mainAction, R.string.send, ::sendToComputer)
+                }
+            }
+        }
+    }
+
+    private fun time(at: Long): String {
+        val today = Calendar.getInstance().apply { for (f in intArrayOf(Calendar.HOUR_OF_DAY, Calendar.MINUTE, Calendar.SECOND, Calendar.MILLISECOND)) set(f, 0) }
+        return SimpleDateFormat(if (at >= today.timeInMillis) "HH:mm" else "dd/MM", Locale("pt", "BR")).format(Date(at))
+    }
+
+    // --- um ponto
+
+    private fun showPoint(key: String) {
+        val p = app.points.point(key) ?: return refresh()
+        val lines = listOf(
+            p.note, p.farm, getString(R.string.point_when, SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(Date(p.takenAt)), FixRules.describe(p.accuracy)),
+            if (p.isEditable) "" else "\n" + getString(R.string.point_change_there)
+        )
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(p.type)
+            .setMessage(lines.filter { it.isNotEmpty() }.joinToString("\n"))
+            .setNeutralButton(R.string.point_map) { _, _ -> openMap(p) }
+        if (p.isEditable) {
+            dialog.setPositiveButton(R.string.point_edit) { _, _ -> editPoint(p) }
+            dialog.setNegativeButton(R.string.delete) { _, _ ->
+                confirm(getString(R.string.point_delete_confirm, p.type), R.string.delete) {
+                    if (!app.points.delete(p.key)) toast(R.string.point_change_there)
+                    if (last?.key == p.key) last = null
+                    refresh()
+                }
+            }
+        } else dialog.setPositiveButton(R.string.close, null)
+        dialog.show()
+    }
+
+    private fun editPoint(p: FieldPoint) {
+        val form = Form(this)
+        val note = form.text(R.string.note, p.note, hint = R.string.point_note_hint)
+        val type = form.text(R.string.point_what, p.type, PointTypes.QUICK + PointTypes.OTHERS + app.points.customTypes())
+        form.show(p.type, R.string.save) {
+            val clean = PointTypes.clean(type.value(), app.points.customTypes())
+            if (clean.isEmpty()) throw HandlingRefused(getString(R.string.point_what))
+            if (!app.points.change(p.key, clean, note.value())) toast(R.string.point_change_there)
+            if (last?.key == p.key) last = app.points.point(p.key)
+            refresh()
+        }
+        form.typeInto(listOf(note))
+    }
+
+    /** Abre o lugar no aplicativo de mapas do celular. */
+    private fun openMap(p: FieldPoint) {
+        val place = "${p.latitude},${p.longitude}"
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$place?q=$place(${Uri.encode(p.type)})")))
+        } catch (_: ActivityNotFoundException) {
+            toast(R.string.point_no_map)
+        }
+    }
+
+    /** O bastão conectado pode ler um brinco sem querer: aqui não vale nada. */
+    override fun onScan(scan: Scan) {
+        app.clearLastScan()
+        toast(R.string.scan_on_points)
+    }
+
+    override fun fillMenu(menu: Menu) {
+        menu.item(R.string.sync, ::syncByBluetooth)
+        menu.item(R.string.transfer, ::sendFile)
+        menu.item(R.string.receive, ::chooseComputerFile)
+        menu.item(R.string.save_file, ::saveFile)
+    }
+
+    private companion object {
+        const val COLUMNS = 3
+        const val SHORT_SCREEN = 600 // dp
+        const val DOUBLE_TAP = 3_000L // milésimos
+        const val SHOW_LAST = 45_000L // depois disso o painel volta a mostrar o sinal; o ponto continua na lista
+        const val REQUEST_GPS = 7
+        const val ASKED = "asked"
+    }
+}

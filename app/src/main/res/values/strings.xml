@@ -122,6 +122,13 @@
     <string name="home_stock_text">Brincos que ainda não estão no gado</string>
     <string name="home_cattle">Manejo com gado</string>
     <string name="home_cattle_text">Contar, trocar brinco e fazer manejo</string>
+    <string name="home_field">Pontos da fazenda</string>
+    <string name="home_field_text">Marcar cochos e porteiras com o GPS</string>
+    <plurals name="points">
+        <item quantity="one">%1$d ponto</item>
+        <item quantity="many">%1$d pontos</item>
+        <item quantity="other">%1$d pontos</item>
+    </plurals>
     <string name="in_progress">%1$s · %2$s em andamento</string>
 
     <string name="mode_animals">Animais</string>
@@ -374,4 +381,49 @@
     <string name="breed">Raça</string>
     <string name="edit_profile">Editar perfil</string>
     <string name="edit_profile_of">Perfil: %1$s</string>
+
+    <!-- Pontos da fazenda -->
+    <string name="mode_points">Pontos</string>
+    <string name="point_task">Toque no que está aqui</string>
+    <string name="point_one">ponto</string>
+    <string name="point_many">pontos</string>
+    <string name="points_to_send">%1$d a enviar</string>
+    <string name="point_other">Outro…</string>
+    <string name="point_what">O que é?</string>
+    <string name="point_write">Escrever outro…</string>
+    <string name="point_write_hint">Pedra, antena, colmeia…</string>
+    <string name="point_mark">Marcar</string>
+    <string name="point_which_farm">Em qual fazenda?</string>
+    <string name="point_marked">Marcado</string>
+    <string name="point_marked_roughly">Marcado, mas pouco preciso</string>
+    <string name="point_not_marked">O ponto não foi marcado</string>
+    <string name="point_undone">Ponto apagado</string>
+    <string name="point_add_note">Pôr observação</string>
+    <string name="point_change_note">Mudar observação</string>
+    <string name="point_note_hint">Pasto do fundo, arrumar a boia…</string>
+    <string name="point_when">Marcado em %1$s, %2$s</string>
+    <string name="point_map">Ver no mapa</string>
+    <string name="point_no_map">Não há aplicativo de mapas neste celular</string>
+    <string name="point_edit">Alterar</string>
+    <string name="point_delete_confirm">Apagar este ponto: %1$s?</string>
+    <string name="point_change_there">Este ponto já foi enviado. Para alterar ou apagar, use o computador.</string>
+    <string name="scan_on_points">Aqui o bastão não grava nada. Volte ao Início para ler brincos.</string>
+    <string name="stand_still">Fique parado</string>
+    <string name="gps_searching">Procurando o sinal do GPS…</string>
+    <string name="gps_improving">Melhorando a precisão: %1$s</string>
+    <string name="gps_wait">Aguarde o GPS</string>
+    <string name="gps_searching_title">Procurando…</string>
+    <string name="gps_open_sky">Fique num lugar aberto, longe de telhado e árvore.</string>
+    <string name="gps_good">Precisão boa</string>
+    <string name="gps_poor">Precisão fraca. Espere um pouco.</string>
+    <string name="gps_no_signal">Sem sinal</string>
+    <string name="gps_missing">Este celular não tem GPS</string>
+    <string name="gps_none">Sem GPS</string>
+    <string name="gps_needs_permission">O aplicativo precisa da localização exata</string>
+    <string name="gps_blocked">Falta permitir</string>
+    <string name="gps_allow">Permitir</string>
+    <string name="gps_allow_in_settings">Toque em Permissões, Localização, e ligue Usar local exato</string>
+    <string name="gps_needs_on">A localização do celular está desligada</string>
+    <string name="gps_off">Ligue o GPS</string>
+    <string name="gps_turn_on">Ligar o GPS</string>
 </resources>

@@ -115,6 +115,8 @@ class BastaoApp : Application() {
         private set
     lateinit var handlings: HandlingStore
         private set
+    lateinit var points: PointStore
+        private set
 
     /** Para onde vai a próxima leitura: a tela aberta por último decide. */
     var mode = Mode.ENTRY
@@ -208,6 +210,11 @@ class BastaoApp : Application() {
         get() = prefs.getString("last_farm", "").orEmpty()
         set(value) = prefs.edit().putString("last_farm", value).apply()
 
+    /** A fazenda dos próximos pontos; vazia enquanto ninguém escolheu. */
+    var pointFarm: String
+        get() = prefs.getString("point_farm", "").orEmpty()
+        set(value) = prefs.edit().putString("point_farm", value).apply()
+
     /** Motivo da próxima saída. */
     var exitReason: String
         get() = prefs.getString("exit_reason", null) ?: TagStatus.REASONS.first()
@@ -224,6 +231,7 @@ class BastaoApp : Application() {
         stock = StockStore(database)
         herd = HerdStore(database)
         handlings = HandlingStore(database, herd, stock, ListStore(database))
+        points = PointStore(database)
         registerActivityLifecycleCallbacks(screens)
     }
 
@@ -232,6 +240,7 @@ class BastaoApp : Application() {
         stock.replaceStock(file)
         herd.replaceHerd(file)
         handlings.replace(file)
+        points.replace(it, file)
     }
 
     fun connect(reader: FoundReader) {
@@ -339,6 +348,7 @@ class BastaoApp : Application() {
             Mode.TAGS, Mode.HOME -> look(key, rawLine)
             Mode.HANDLING -> handle(key, rawLine)
             Mode.ANIMALS -> lookAnimal(key, rawLine)
+            Mode.POINTS -> publish(Scan(ScanResult.UNRECOGNIZED)) // a tela dos pontos só avisa que não gravou
             Mode.ENTRY, Mode.EXIT, Mode.CHECK -> recordInSession(key, chipType, rawLine)
         }
     }

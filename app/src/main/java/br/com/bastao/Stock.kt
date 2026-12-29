@@ -10,15 +10,25 @@ enum class Mode(val key: String) {
     HANDLING(""),
     /** Consulta dos animais. */
     ANIMALS(""),
-    /** A tela inicial, com os dois botões. */
+    /** Pontos da fazenda, marcados com o GPS. */
+    POINTS(""),
+    /** A tela inicial, com os três botões. */
     HOME("");
 
     /** Entrada, Saída e Conferência gravam sessões. */
     val hasSessions get() = key.isNotEmpty()
 
-    /** Do botão Manejo com gado; as outras, menos a inicial, são do Estoque de brincos. */
-    val isCattle get() = this == COUNTING || this == HANDLING || this == ANIMALS
+    /** O botão da tela inicial que leva a esta tarefa. As abas mostram só as do mesmo botão. */
+    val area get() = when (this) {
+        ENTRY, EXIT, CHECK, TAGS -> Area.STOCK
+        COUNTING, HANDLING, ANIMALS -> Area.CATTLE
+        POINTS -> Area.FIELD
+        HOME -> Area.HOME
+    }
 }
+
+/** Os três botões da tela inicial, e ela mesma. */
+enum class Area { HOME, STOCK, CATTLE, FIELD }
 
 /** Situação de um brinco, como no banco do computador. */
 object TagStatus {

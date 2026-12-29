@@ -22,7 +22,9 @@ class ComputerFileTest {
         "manejos_do_animal":{"7":[{"data":"2026-12-14","texto":"IATF D0"}]},
         "sugestoes":{"produtos":{"vacina":["Raiva"]},"doses":["5 ml"],"motivos":[],"nomes":[],"semens":[],"inseminadores":[]},
         "edicoes_recebidas":["cc"],"divergencias":2,"conjuntos_apagados":["dd"],
-        "conjuntos":[{"chave":"ee","nome":"Compra","itens":[{"tipo":"lugar","nome":"Dez"},{"tipo":"iatf","dia":8,"dias":[0,8,10]}]}]}"""))
+        "conjuntos":[{"chave":"ee","nome":"Compra","itens":[{"tipo":"lugar","nome":"Dez"},{"tipo":"iatf","dia":8,"dias":[0,8,10]}]}],
+        "pontos":[{"chave":"ff","tipo":"Porteira","observacao":"","fazenda":"Boa Vista","latitude":-15.8005,"longitude":-47.8612,"precisao":4,
+        "marcado_em":"2026-12-22 07:00:00"}],"pontos_apagados":["gg"]}"""))
 
     @Test
     fun `le fazendas e animais`() {
@@ -61,14 +63,21 @@ class ComputerFileTest {
         assertEquals(items, SavedList.fromJson(SavedList.toJson(items)))
     }
 
+    @Test
+    fun `le os pontos da fazenda`() {
+        val read = ComputerFile.parse(file)
+        val gate = FieldPoint("ff", "Porteira", "", "Boa Vista", false, -15.8005, -47.8612, 4.0, parseDate("2026-12-22 07:00:00"), sent = true, fromComputer = true)
+        assertEquals(listOf(gate) to setOf("gg"), read.points to read.deletedPoints)
+    }
+
     private fun problem(text: String) = assertThrows(RejectedFile::class.java) { ComputerFile.parse(text) }.problem
 
     @Test
     fun `recusa outros arquivos`() {
         assertEquals(FileProblem.NOT_OURS, problem("chip;lido_em"))
         assertEquals(FileProblem.NOT_OURS, problem(file.replace("rebanho-para-o-celular", "celular-para-o-computador")))
-        assertEquals(FileProblem.OLD_PROGRAM, problem(file.replace("\"versao\": 6", "\"versao\": 5")))
-        assertEquals(FileProblem.NEWER_PROGRAM, problem(file.replace("\"versao\": 6", "\"versao\": 7")))
+        assertEquals(FileProblem.OLD_PROGRAM, problem(file.replace("\"versao\": 7", "\"versao\": 6")))
+        assertEquals(FileProblem.NEWER_PROGRAM, problem(file.replace("\"versao\": 7", "\"versao\": 8")))
         assertEquals(FileProblem.CORRUPTED, problem(file.take(300)))
         assertEquals(FileProblem.CORRUPTED, problem(file.replace("Boa Vista", "Boa Vesta")))
     }

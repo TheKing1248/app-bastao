@@ -16,7 +16,8 @@ object TransferFile {
         countings: List<Pair<Counting, List<CountItem>>>, now: Long,
         handlings: List<Pair<Handling, List<HandlingItem>>> = emptyList(),
         profiles: List<Pair<Animal, Edit>> = emptyList(),
-        lists: Pair<List<SavedList>, List<String>> = emptyList<SavedList>() to emptyList()
+        lists: Pair<List<SavedList>, List<String>> = emptyList<SavedList>() to emptyList(),
+        points: List<FieldPoint> = emptyList()
     ): String = Envelope.wrap(
         FORMAT, JSONObject()
             .put("gerado_em", formatDate(now))
@@ -34,6 +35,7 @@ object TransferFile {
             .put("conjuntos", array(lists.first) { l ->
                 JSONObject().put("chave", l.key).put("nome", l.name).put("itens", SavedList.toJson(l.items))
             }.apply { for (key in lists.second) put(JSONObject().put("chave", key).put("apagado", true)) })
+            .put("pontos", array(points, ::point))
     )
 
     /** Só os campos que mudaram. "antes" tem os mesmos campos, com o valor do computador que o celular conhecia. */
@@ -88,6 +90,10 @@ object TransferFile {
             if (h.type == HandlingType.PLACE && i.before != null) put("lote_antes", i.before.lot)
         }
     })
+
+    private fun point(p: FieldPoint) = compact(
+        "chave" to p.key, "tipo" to p.type, "observacao" to p.note, "fazenda" to p.farm, "marcado_em" to formatDate(p.takenAt)
+    ).put("fazenda_nova", p.farmIsNew).put("latitude", p.latitude).put("longitude", p.longitude).put("precisao", p.accuracy)
 
     private fun <T> array(items: List<T>, write: (T) -> JSONObject) = JSONArray(items.map(write))
 

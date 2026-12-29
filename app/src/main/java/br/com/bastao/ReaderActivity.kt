@@ -132,7 +132,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             if (right - left != oldRight - oldLeft) tabs.post { fitTabs(tabs.width - tabs.paddingLeft - tabs.paddingRight) }
         }
         for ((id, target) in TABS) findViewById<View>(id).apply {
-            visibility = if (target == Mode.HOME || target.isCattle == mode.isCattle) View.VISIBLE else View.GONE
+            visibility = if (target == Mode.HOME || target.area == mode.area) View.VISIBLE else View.GONE
             setOnClickListener { if (target != mode) open(target) }
         }
         panel.setOnClickListener { app.lastScan?.animalId?.let(app.herd::animal)?.let(::showAnimal) }
@@ -165,14 +165,15 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         }
     }
 
-    /** A tela inicial fica sempre embaixo, e só uma tarefa por cima dela: o botão Voltar leva aos dois botões. */
+    /** A tela inicial fica sempre embaixo, e só uma tarefa por cima dela: o botão Voltar leva aos três botões. */
     protected fun open(target: Mode) {
-        if (target.isCattle) app.cattleMode = target else if (target != Mode.HOME) app.stockMode = target
+        if (target.area == Area.CATTLE) app.cattleMode = target else if (target.area == Area.STOCK) app.stockMode = target
         val screen = when (target) {
             Mode.HOME -> MainActivity::class.java
             Mode.COUNTING -> CountActivity::class.java
             Mode.HANDLING -> HandlingActivity::class.java
             Mode.ANIMALS -> AnimalsActivity::class.java
+            Mode.POINTS -> PointsActivity::class.java
             else -> StockActivity::class.java
         }
         if (screen == javaClass) return modeChanged()
@@ -307,7 +308,8 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         shown = scan
     }
 
-    private fun showNotice(notice: Notice) {
+    /** Um recado toma a tela, no lugar da leitura. */
+    protected fun showNotice(notice: Notice) {
         paint(notice.tone)
         phrase.text = notice.phrase
         phrase.textSize = 22f
@@ -351,12 +353,12 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         pill.setTextColor(if (filled) text else tone.soft)
     }
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    protected fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     protected fun EditText.value() = text.toString().trim()
 
     @Suppress("DEPRECATION")
-    private fun vibrate(pattern: LongArray) {
+    protected fun vibrate(pattern: LongArray) {
         val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
         if (Build.VERSION.SDK_INT >= 26) {
             vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
@@ -857,13 +859,15 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val handlings = app.handlings.toSend()
         val profiles = app.herd.edits().mapNotNull { (id, edit) -> app.herd.animal(id)?.let { it to edit } }
         val lists = app.handlings.lists.toSend()
-        if (!evenIfEmpty && listOf(sessions, edits, countings, handlings, profiles, lists.first, lists.second).all { it.isEmpty() }) return null
+        val points = app.points.toSend()
+        if (!evenIfEmpty && listOf(sessions, edits, countings, handlings, profiles, lists.first, lists.second, points).all { it.isEmpty() }) return null
         // Antes de sair: se a confirmação se perder, uma sessão que já chegou lá não pode ser continuada aqui.
         app.stock.markSent(sessions)
         app.handlings.markSent(handlings)
+        app.points.markSent(points)
         return TransferFile.forComputer(
             sessions.map { it to app.stock.readings(it.id) }, edits, countings.map { it to app.herd.items(it.id) },
-            System.currentTimeMillis(), handlings.map { it to app.handlings.items(it.id) }, profiles, lists
+            System.currentTimeMillis(), handlings.map { it to app.handlings.items(it.id) }, profiles, lists, points
         )
     }
 
@@ -983,6 +987,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             Mode.COUNTING -> R.string.mode_counting
             Mode.HANDLING -> R.string.mode_handling
             Mode.ANIMALS -> R.string.mode_animals
+            Mode.POINTS -> R.string.mode_points
             Mode.HOME -> R.string.mode_home
         }
 
@@ -993,7 +998,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val TABS = listOf(
             R.id.mode_home to Mode.HOME, R.id.mode_entry to Mode.ENTRY, R.id.mode_exit to Mode.EXIT, R.id.mode_check to Mode.CHECK,
             R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING, R.id.mode_handling to Mode.HANDLING,
-            R.id.mode_animals to Mode.ANIMALS
+            R.id.mode_animals to Mode.ANIMALS, R.id.mode_points to Mode.POINTS
         )
         const val MIN_TAB_TEXT_DP = 11
         const val LONG_PHRASE = 34 // letras: menor que isso cabe em duas linhas grandes

@@ -31,6 +31,9 @@ class ComputerFile(
     val lists: List<SavedList> = emptyList(),
     /** As que foram apagadas lá, ou que ele não quis. */
     val deletedLists: Set<String> = emptySet(),
+    /** Os pontos da fazenda que estão no computador. */
+    val points: List<FieldPoint> = emptyList(),
+    val deletedPoints: Set<String> = emptySet(),
 ) {
     companion object {
         private const val FORMAT = "rebanho-para-o-celular"
@@ -65,6 +68,8 @@ class ComputerFile(
                 root.getInt("divergencias"),
                 root.list("conjuntos") { SavedList(it.getString("chave"), it.optString("nome"), SavedList.fromJson(it.getJSONArray("itens"))) },
                 root.getJSONArray("conjuntos_apagados").strings().toSet(),
+                root.list("pontos", ::point),
+                root.getJSONArray("pontos_apagados").strings().toSet(),
             )
 
         private fun animal(a: JSONObject) = Animal(
@@ -72,6 +77,11 @@ class ComputerFile(
             a.optString("nome"), a.optString("categoria"), a.optLong("fazenda_id"), a.optString("lote"),
             a.optString("pasto"), a.optString("situacao", Animal.IN_HERD),
             a.optString("sexo"), a.optString("raca"), a.optString("nascimento"), parseDate(a.optString("atualizado_em"))
+        )
+
+        private fun point(p: JSONObject) = FieldPoint(
+            p.getString("chave"), p.getString("tipo"), p.optString("observacao"), p.optString("fazenda"), false, p.getDouble("latitude"),
+            p.getDouble("longitude"), p.getDouble("precisao"), parseDate(p.getString("marcado_em")), sent = true, fromComputer = true
         )
 
         private fun iatf(i: JSONObject): Pair<Iatf, Map<Int, List<Long>>> {

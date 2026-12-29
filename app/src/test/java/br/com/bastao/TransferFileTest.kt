@@ -87,4 +87,12 @@ class TransferFileTest {
         assertFalse(edit.has("sexo") || edit.has("animal"))
         assertEquals("Novilha", edit.getJSONObject("antes").getString("categoria"))
     }
+
+    @Test fun pontos() {
+        val point = FieldPoint("ab", "Cocho de água", "", "Nova", true, -15.7995, -47.8612, 4.0, parseDate("2026-12-20 08:00:00"))
+        val p = content(TransferFile.forComputer(emptyList(), emptyList(), emptyList(), 0, points = listOf(point))).getJSONArray("pontos").getJSONObject(0)
+        assertEquals(listOf("ab", "Cocho de água", "Nova", "2026-12-20 08:00:00"), listOf("chave", "tipo", "fazenda", "marcado_em").map(p::getString))
+        assertEquals(listOf(-15.7995, -47.8612, 4.0), listOf("latitude", "longitude", "precisao").map(p::getDouble))
+        assertEquals(true to false, p.getBoolean("fazenda_nova") to p.has("observacao"))
+    }
 }

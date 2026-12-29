@@ -94,7 +94,7 @@
         <item name="android:textSize">14sp</item>
     </style>
 
-    <!-- Os dois botões da tela inicial: a metade da tela cada um. -->
+    <!-- Os três botões da tela inicial: um terço da tela cada um. -->
     <style name="HomeButton">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">0dp</item>
@@ -102,7 +102,8 @@
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:padding">24dp</item>
+        <item name="android:paddingHorizontal">24dp</item>
+        <item name="android:paddingVertical">18dp</item>
     </style>
 
     <style name="HomeTitle">
@@ -131,6 +132,20 @@
     <style name="HomeTotal" parent="HomeText">
         <item name="android:layout_marginTop">8dp</item>
         <item name="android:fontFamily">@font/archivo_bold</item>
+    </style>
+
+    <!-- Um tipo de ponto: a cor dele e o nome, em até duas linhas. -->
+    <style name="PointButton" parent="android:Widget.Material.Button.Borderless">
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:fontFamily">@font/archivo_bold</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">11dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
     </style>
 
     <style name="FootButton" parent="android:Widget.Material.Button">

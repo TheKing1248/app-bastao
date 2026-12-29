@@ -6,13 +6,13 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-/** O banco do aplicativo. Quem usa as tabelas é [StockStore] (brincos e sessões), [HerdStore] (rebanho e contagens) e [HandlingStore] (manejos). */
-class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 6) {
+/** O banco do aplicativo. Quem usa as tabelas é [StockStore] (brincos e sessões), [HerdStore] (rebanho e contagens) , [HandlingStore] (manejos) e [PointStore] (pontos). */
+class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 7) {
 
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     // Um banco novo passa pelas mesmas versões que um antigo, para os dois ficarem iguais.
-    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 6)
+    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 7)
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 1) version1(db)
@@ -21,6 +21,7 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
         if (oldVersion < 4) version4(db)
         if (oldVersion < 5) version5(db)
         if (oldVersion < 6) version6(db)
+        if (oldVersion < 7) version7(db)
     }
 
     private fun version1(db: SQLiteDatabase) {
@@ -152,6 +153,15 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
         db.execSQL(
             "CREATE TABLE saved_list (key TEXT PRIMARY KEY, name TEXT NOT NULL, items TEXT NOT NULL, " +
                 "from_computer INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)"
+        )
+    }
+
+    /** Pontos da fazenda. */
+    private fun version7(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE point (key TEXT PRIMARY KEY, type TEXT NOT NULL, note TEXT NOT NULL, farm TEXT NOT NULL, " +
+                "farm_new INTEGER NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy REAL NOT NULL, " +
+                "taken_at INTEGER NOT NULL, sent INTEGER NOT NULL, from_computer INTEGER NOT NULL)"
         )
     }
 

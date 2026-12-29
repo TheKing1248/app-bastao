@@ -7,8 +7,8 @@ import android.view.View
 import android.widget.TextView
 
 /**
- * A tela inicial, com os dois modos do aplicativo: Estoque de brincos, os que ainda não estão no gado, e Manejo com
- * gado, os animais que já têm brinco. Um brinco lido aqui abre a tela que o mostra, sem gravar nada.
+ * A tela inicial, com os três modos do aplicativo: Estoque de brincos, os que ainda não estão no gado; Manejo com
+ * gado, os animais que já têm brinco; e Pontos da fazenda, marcados com o GPS. Um brinco lido aqui abre a tela que o mostra, sem gravar nada.
  */
 class MainActivity : ReaderActivity() {
 
@@ -28,9 +28,14 @@ class MainActivity : ReaderActivity() {
             background = roundedButton(Color.parseColor("#8a4a22"), radius)
             setOnClickListener { open(app.openCattle() ?: app.cattleMode) }
         }
+        findViewById<View>(R.id.home_field).apply {
+            background = roundedButton(Color.parseColor("#0f7488"), radius)
+            setOnClickListener { open(Mode.POINTS) }
+        }
     }
 
     override fun refresh() {
+        val points = app.points.all().size
         showCount("", "")
         showPanel("", R.string.waiting)
         // O painel só aparece para dizer como foi a troca com o computador.
@@ -40,6 +45,7 @@ class MainActivity : ReaderActivity() {
         val session = app.stock.openSessions().firstOrNull()?.mode
         fill(R.id.home_stock_total, resources.getQuantityString(R.plurals.tags_in_stock, tags, tags), session)
         fill(R.id.home_cattle_total, resources.getQuantityString(R.plurals.animals, animals, animals), app.openCattle())
+        fill(R.id.home_field_total, resources.getQuantityString(R.plurals.points, points, points), null)
     }
 
     private fun fill(id: Int, total: String, open: Mode?) {
