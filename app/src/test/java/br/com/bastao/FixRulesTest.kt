@@ -42,6 +42,7 @@ class FixRulesTest {
     @Test fun tipoEscritoAproveitaOQueJaExiste() {
         assertEquals("Mata-burro", PointTypes.clean("  mata-burro "))
         assertEquals("Pedra grande", PointTypes.clean("pedra  GRANDE", listOf("Pedra grande")))
+        assertEquals("Pedra preta", PointTypes.clean("pedra preta"))
         assertEquals("", PointTypes.clean("  "))
         assertEquals(PointTypes.MAX_TYPE, PointTypes.clean("x".repeat(60)).length)
     }

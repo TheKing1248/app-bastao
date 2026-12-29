@@ -50,7 +50,7 @@ object PointTypes {
     /** Sem espaços sobrando e, se já existe um igual, com as maiúsculas dele. */
     fun clean(text: String, used: List<String> = emptyList()): String {
         val type = text.trim().replace(Regex("\\s+"), " ").take(MAX_TYPE).trim()
-        return (QUICK + OTHERS + used).firstOrNull { it.equals(type, ignoreCase = true) } ?: type
+        return (QUICK + OTHERS + used).firstOrNull { it.equals(type, ignoreCase = true) } ?: type.replaceFirstChar(Char::uppercase)
     }
 }
 

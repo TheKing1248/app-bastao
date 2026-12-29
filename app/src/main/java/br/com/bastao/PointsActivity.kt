@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Menu
 import android.view.View
 import android.view.WindowManager
@@ -69,15 +70,26 @@ class PointsActivity : ReaderActivity() {
         // Numa tela baixa, os botões e o painel valem mais que a lista.
         if (short) findViewById<View>(R.id.list).visibility = View.GONE
         for (types in (PointTypes.QUICK + "").chunked(COLUMNS)) {
-            val row = LinearLayout(this)
+            val row = LinearLayout(this).apply { isBaselineAligned = false }
             for (type in types) row.addView(Button(this, null, 0, R.style.PointButton).apply {
-                text = type.ifEmpty { getString(R.string.point_other) }
-                if (type.isNotEmpty()) setCompoundDrawables(dot(PointTypes.color(type), dp(14)), null, null, null)
+                // "Cocho" em cima e o que muda embaixo: cabe inteiro e dá para comparar.
+                text = type.ifEmpty { getString(R.string.point_other) }.replaceFirst(" ", "\n")
+                if (type.isNotEmpty()) setCompoundDrawables(dot(PointTypes.color(type), dp(DOT)), null, null, null)
                 setOnClickListener { if (type.isEmpty()) chooseOther() else mark(type) }
                 typeButtons.add(this)
             }, LinearLayout.LayoutParams(0, dp(height), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
             grid.addView(row)
         }
+        fitText((resources.displayMetrics.widthPixels - grid.paddingLeft - grid.paddingRight) / COLUMNS - dp(8))
+    }
+
+    /** Diminui a letra de todos os botões até o nome mais comprido caber em [width]: um nome cortado confunde. */
+    private fun fitText(width: Int) {
+        val room = typeButtons.first().let { width - it.compoundPaddingLeft - it.compoundPaddingRight }
+        val longest = typeButtons.maxOf { b -> b.text.lines().maxOf { b.paint.measureText(it) } } + 1
+        if (longest <= room) return
+        val size = typeButtons.first().textSize * room / longest
+        for (b in typeButtons) b.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
     }
 
     override fun onStart() {
@@ -379,6 +391,7 @@ class PointsActivity : ReaderActivity() {
 
     private companion object {
         const val COLUMNS = 3
+        const val DOT = 13 // dp
         const val SHORT_SCREEN = 600 // dp
         const val DOUBLE_TAP = 3_000L // milésimos
         const val SHOW_LAST = 45_000L // depois disso o painel volta a mostrar o sinal; o ponto continua na lista
