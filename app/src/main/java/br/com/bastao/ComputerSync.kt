@@ -143,26 +143,13 @@ class ComputerSync(private val code: String, private val link: Link, private val
 
     private fun receiveFile() {
         val file = try {
-            unzip(incoming.toByteArray()).decodeToString()
+            GZIPInputStream(incoming.toByteArray().inputStream()).use { it.readFile() }.decodeToString()
         } catch (_: IOException) {
             return refuse("Os dados chegaram corrompidos. Nada mudou no celular. Sincronize de novo.", SyncResult::Corrupted)
         }
         host.receive(file)?.let { return refuse(it) }
         link.send(JSONObject().put("op", "recebido").put("sha256", checksumOf(file)).toString())
         finish(SyncResult.Done)
-    }
-
-    private fun unzip(bytes: ByteArray): ByteArray {
-        val out = ByteArrayOutputStream()
-        GZIPInputStream(bytes.inputStream()).use { input ->
-            val buffer = ByteArray(8192)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) return out.toByteArray()
-                if (out.size() + read > MAX_BYTES) throw IOException("grande demais")
-                out.write(buffer, 0, read)
-            }
-        }
     }
 
     fun timedOut() = finish(SyncResult.Interrupted)
@@ -194,7 +181,7 @@ class ComputerSync(private val code: String, private val link: Link, private val
 
     companion object {
         const val PROTOCOL = 1
-        const val MAX_BYTES = 20 * 1024 * 1024
+        const val MAX_BYTES = MAX_FILE_BYTES
         const val POSITION_BYTES = 4
 
         // Segundos de espera.

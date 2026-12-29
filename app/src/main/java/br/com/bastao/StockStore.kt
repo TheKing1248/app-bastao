@@ -49,24 +49,39 @@ class StockStore(private val helper: Database) {
     }
 
     /** As informações escritas no celular para um brinco que talvez ainda não esteja no estoque. */
-    fun info(key: String): TagInfo = tag(key)?.info ?: edits("WHERE number = ?", key).firstOrNull()?.second ?: TagInfo()
+    fun info(key: String): TagInfo = tag(key)?.info ?: edit(key)?.let { TagInfo.of(it.changed, it.changedAt) } ?: TagInfo()
 
-    fun saveInfo(key: String, info: TagInfo) {
+    /** As de todos os brincos. Para uma lista, em vez de [info] em cada linha. */
+    fun infos(): Map<String, TagInfo> =
+        edits().associate { (key, edit) -> key to TagInfo.of(edit.changed, edit.changedAt) } + tags().associate { it.key to it.info }
+
+    /** Guarda só o que mudou em relação a [shown], que é o que estava na ficha. */
+    fun saveInfo(key: String, shown: TagInfo, typed: TagInfo, now: Long) {
+        if (typed.values == shown.values) return
+        val edit = (edit(key) ?: Edit.none(TagInfo.FIELDS)).next(shown.values, typed.values, now)
+        if (edit == null) {
+            helper.writableDatabase.delete("tag_info", "number = ?", arrayOf(key))
+            return
+        }
+        val info = TagInfo.of(edit.changed, now)
         helper.writableDatabase.insertWithOnConflict(
             "tag_info", null, values(
                 "number" to key, "visual_number" to info.visualNumber, "description" to info.description,
-                "place" to info.place, "note" to info.note, "updated_at" to info.updatedAt
+                "place" to info.place, "note" to info.note, "updated_at" to now,
+                "edit_key" to edit.key, "before" to Edit.pack(edit.before)
             ), android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE
         )
     }
 
-    /** Tudo o que foi escrito no celular e o computador ainda não tem. */
-    fun edits(): List<Pair<String, TagInfo>> = edits("ORDER BY updated_at")
+    /** Tudo o que foi escrito no celular e o computador ainda não confirmou. */
+    fun edits(): List<Pair<String, Edit>> = edits("ORDER BY updated_at")
+
+    private fun edit(key: String): Edit? = edits("WHERE number = ?", key).firstOrNull()?.second
 
     private fun edits(tail: String, vararg args: Any) = helper.query(
-        "SELECT number, visual_number, description, place, note, updated_at FROM tag_info $tail", *args
+        "SELECT number, visual_number, description, place, note, updated_at, edit_key, before FROM tag_info $tail", *args
     ) {
-        it.getString(0) to TagInfo(it.getString(1), it.getString(2), it.getString(3), it.getString(4), it.getLong(5))
+        it.getString(0) to Edit(it.getString(6), List(4) { i -> it.getString(1 + i) }, Edit.unpack(it.getString(7)), it.getLong(5))
     }
 
     /** Lotes e locais já usados, para sugerir. */
@@ -90,11 +105,7 @@ class StockStore(private val helper: Database) {
             val received = (s.mode.key to s.startedAt.toSeconds()) in file.receivedSessions
             db.update("session", values("received" to received), "id = ?", arrayOf(s.id.toString()))
         }
-        // As datas do computador não têm milésimos.
-        db.execSQL(
-            "DELETE FROM tag_info WHERE EXISTS (SELECT 1 FROM stock_tag s " +
-                "WHERE s.tag = tag_info.number AND s.updated_at / 1000 >= tag_info.updated_at / 1000)"
-        )
+        for (key in file.receivedEdits) db.delete("tag_info", "edit_key = ?", arrayOf(key))
     }
 
     // --- sessões

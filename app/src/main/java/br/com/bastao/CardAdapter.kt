@@ -13,6 +13,8 @@ class Card(
     val earTagColor: String = "",
     /** Nulo: a cor da própria tela. */
     val tone: Tone? = null,
+    /** Uma bolinha desta cor ao lado de [number]. */
+    val dot: Int? = null,
     val onClick: () -> Unit,
 )
 
@@ -45,6 +47,7 @@ class CardAdapter(private val inflater: LayoutInflater) : BaseAdapter() {
         view.findViewById<TextView>(R.id.number).apply {
             text = card.number
             setTextColor(tone.text)
+            setCompoundDrawables(card.dot?.let { dot(it, (14 * density).toInt()) }, null, null, null)
         }
         view.findViewById<TextView>(R.id.time).apply {
             text = card.time

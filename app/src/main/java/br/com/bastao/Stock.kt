@@ -5,11 +5,30 @@ enum class Mode(val key: String) {
     ENTRY("entrada"), EXIT("saida"), CHECK("conferencia"),
     /** Consulta dos brincos. */
     TAGS(""),
-    COUNTING("");
+    COUNTING(""),
+    /** Manejo. */
+    HANDLING(""),
+    /** Consulta dos animais. */
+    ANIMALS(""),
+    /** Pontos da fazenda, marcados com o GPS. */
+    POINTS(""),
+    /** A tela inicial, com os três botões. */
+    HOME("");
 
     /** Entrada, Saída e Conferência gravam sessões. */
     val hasSessions get() = key.isNotEmpty()
+
+    /** O botão da tela inicial que leva a esta tarefa. As abas mostram só as do mesmo botão. */
+    val area get() = when (this) {
+        ENTRY, EXIT, CHECK, TAGS -> Area.STOCK
+        COUNTING, HANDLING, ANIMALS -> Area.CATTLE
+        POINTS -> Area.FIELD
+        HOME -> Area.HOME
+    }
 }
+
+/** Os três botões da tela inicial, e ela mesma. */
+enum class Area { HOME, STOCK, CATTLE, FIELD }
 
 /** Situação de um brinco, como no banco do computador. */
 object TagStatus {
@@ -43,7 +62,15 @@ data class TagInfo(
     val place: String = "",
     val note: String = "",
     val updatedAt: Long = 0,
-)
+) {
+    val values get() = listOf(visualNumber, description, place, note)
+
+    companion object {
+        /** Os nomes no arquivo de troca, na ordem de [values]. */
+        val FIELDS = listOf("numero_visual", "descricao", "local", "observacao")
+        fun of(values: List<String>, updatedAt: Long) = TagInfo(values[0], values[1], values[2], values[3], updatedAt)
+    }
+}
 
 /**
  * O que uma leitura faz no estoque, com as regras de inventario/estoque.py. É só a previsão do celular:

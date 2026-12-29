@@ -14,7 +14,10 @@ enum class Tone(text: String, soft: String, faint: String, background: String, c
     ENTRY("#ffffff", "#b9d6c6", "#8fbfa5", "#07331e", "#0d472b", "#052616"),
     EXIT("#ffffff", "#d9c6ea", "#b393d1", "#2b1040", "#3c1a57", "#200b31"),
     CHECK("#ffffff", "#c0d3ea", "#8badd6", "#0a2540", "#123559", "#071b30"),
+    /** Contagem e Manejo. */
     COUNTING("#ffffff", "#e2cdb8", "#c9a27d", "#3a2113", "#50301e", "#2b170c"),
+    /** Pontos da fazenda. */
+    FIELD("#ffffff", "#bfdde3", "#86b8c2", "#08303a", "#0f4450", "#062229"),
     OK("#ffffff", "#d3f5e2", "#a8e6c6", "#0b8f4d", "#0a7f44", "#07331e"),
     /** Saiu do estoque. */
     REMOVED("#ffffff", "#eddffb", "#d8b9f5", "#7a35b8", "#6b2ca4", "#2b1040"),
@@ -40,12 +43,14 @@ private val EAR_TAG_COLORS = mapOf(
 /** A bolinha com a cor do brinco, ou nulo se não é um brinco numerado. */
 fun earTagDot(color: String, sizePx: Int): Drawable? {
     if (color.isEmpty()) return null
-    return GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(Color.parseColor(EAR_TAG_COLORS[color] ?: "#999999"))
-        setStroke(sizePx / 10 + 1, 0x33000000)
-        setBounds(0, 0, sizePx, sizePx)
-    }
+    return dot(Color.parseColor(EAR_TAG_COLORS[color] ?: "#999999"), sizePx)
+}
+
+fun dot(color: Int, sizePx: Int): Drawable = GradientDrawable().apply {
+    shape = GradientDrawable.OVAL
+    setColor(color)
+    setStroke(sizePx / 10 + 1, 0x33000000)
+    setBounds(0, 0, sizePx, sizePx)
 }
 
 /** Fundo arredondado que responde ao toque. */
