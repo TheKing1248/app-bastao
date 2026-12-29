@@ -117,7 +117,7 @@ Ao conectar no `RFID_UART` por Bluetooth LE, o aplicativo manda dois comandos pe
 
 **Reconexão.** Se o bastão some, o aplicativo tenta de novo sem parar enquanto alguma tela dele estiver aberta. Por Bluetooth LE, cada tentativa leva cerca de 30 segundos. Fora da tela, desiste depois de 10 minutos seguidos sem conexão (`SearchLimit.kt`): é tempo para o bastão cair e voltar com o celular no bolso, sem gastar bateria a noite toda. Ao voltar ao aplicativo, a procura recomeça na hora. O prazo usa o relógio que não para com o celular dormindo e é conferido a cada tentativa. Quem tocou em desconectar continua desconectado.
 
-Os comandos foram descobertos e confirmados numa gravação do bastão real, descrita em [DATA_E_HORA_DO_BASTAO.md](https://github.com/TheKing1248/inventario-brincos/blob/claude/project-thread-bruvie/docs/DATA_E_HORA_DO_BASTAO.md). **O aplicativo não tem, e não deve ter, o comando `23`, que grava ajustes de função desconhecida.** Um teste garante que só existem os quatro da tabela.
+Os comandos foram descobertos e confirmados numa gravação do bastão real, descrita em [DATA_E_HORA_DO_BASTAO.md](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/DATA_E_HORA_DO_BASTAO.md). **O aplicativo não tem, e não deve ter, o comando `23`, que grava ajustes de função desconhecida.** Um teste garante que só existem os quatro da tabela.
 
 #### Apagar as leituras guardadas
 

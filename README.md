@@ -162,7 +162,7 @@ Também dá para abrir o arquivo direto do WhatsApp ou de outro aplicativo. Ness
 
 O que foi feito no celular e ainda não chegou ao computador continua no celular.
 
-**Atualize os dois programas juntos:** o app só troca arquivos com o Inventário de Brincos que usa a versão 7 do formato, no [PR 9](https://github.com/TheKing1248/inventario-brincos/pull/9). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
+**Atualize os dois programas juntos:** o app só troca arquivos com o Inventário de Brincos que usa a versão 7 do formato, que é a da [página principal dele](https://github.com/TheKing1248/inventario-brincos). Com uma versão diferente, o arquivo é recusado com aviso, e os dados continuam onde estavam.
 
 ### Apagar as leituras do bastão
 
