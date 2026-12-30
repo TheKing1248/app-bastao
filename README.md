@@ -2,7 +2,7 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Abre com os mesmos três botões: **Estoque de brincos**, para o que ainda não está no gado, **Manejo com gado**, para tudo que se faz no animal, e **Pontos da fazenda**, para marcar cochos, porteiras e cercas com o GPS. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.18)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.18.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.19)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.19.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
