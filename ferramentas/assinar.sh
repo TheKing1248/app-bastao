@@ -6,6 +6,10 @@
 # que é público. A "linhagem" é a prova, assinada pela chave antiga, de que a nova a substitui (APK Signature Scheme
 # v3). Do Android 9 em diante, vale só a chave nova, e a antiga não pode trazer o aplicativo de volta para ela.
 # Até o Android 8, que não conhece a troca, o APK ainda leva a assinatura antiga.
+#
+# A chave antiga fica com duas capacidades: ter sido a dona dos dados instalados e a dona das permissões que o
+# aplicativo declara (DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, do androidx). Sem a segunda, o Android recusa a
+# atualização com INSTALL_FAILED_DUPLICATE_PERMISSION: foi o que aconteceu com a 0.17.1.
 set -eu
 entrada=$1
 saida=$2
@@ -18,7 +22,7 @@ antiga="--ks $raiz/app/debug.keystore --ks-pass pass:android --ks-key-alias andr
 
 # shellcheck disable=SC2086
 "$apksigner" rotate --out "$tmp/linhagem" \
-    --old-signer $antiga --set-rollback false --set-shared-uid false --set-permission false --set-auth false \
+    --old-signer $antiga --set-rollback false --set-shared-uid false --set-auth false \
     --new-signer --key "$chave" --cert "$raiz/app/chave.pem"
 # shellcheck disable=SC2086
 "$apksigner" sign $antiga --next-signer --key "$chave" --cert "$raiz/app/chave.pem" \

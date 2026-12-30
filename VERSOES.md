@@ -2,6 +2,12 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.17.2 (30/12/2026)
+
+- **Corrigido:** a 0.17.1 não instalava por cima da 0.17. O Android respondia que o pacote entrava em conflito com o já instalado. Faltava, na troca de chave, deixar a chave antiga como dona das permissões que o aplicativo já tinha declarado.
+- É a primeira versão assinada com a chave do dono que atualiza sem desinstalar. Os dados continuam no celular.
+- O aplicativo em si não mudou.
+
 ## 0.17.1 (30/12/2026)
 
 - **Primeira versão assinada com a chave do dono.** Ela entra por cima da 0.17 sem desinstalar, e os dados continuam no celular.
