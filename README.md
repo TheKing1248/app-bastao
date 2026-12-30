@@ -2,13 +2,13 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Abre com os mesmos três botões: **Estoque de brincos**, para o que ainda não está no gado, **Manejo com gado**, para tudo que se faz no animal, e **Pontos da fazenda**, para marcar cochos, porteiras e cercas com o GPS. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.14)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.14.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.15)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.15.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.14.** Os pontos por GPS, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.15.** Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -32,12 +32,13 @@ Abra este link no celular Android. Depois toque no arquivo baixado e autorize a 
 - **Listas de manejos:** cada animal que passa recebe a lista toda, como "Compra de gado". Dá para mudar a lista no meio do trabalho.
 - **Troca o brinco** perdido ou estragado, e o animal continua com o mesmo histórico.
 - **Marca os pontos da fazenda com o GPS:** cocho de água, cocho de ração, cocho de sal, porteira, curral, represa, poço, cerca e o que mais você escrever. Eles vão para o mapa do computador.
+- **Mostra um mini mapa** com os pontos e onde você está, sobre o mapa do OpenStreetMap, que pode ser **baixado para usar sem internet**.
 - **Recebe do computador** o estoque de brincos e o rebanho, e mostra de quem é cada chip lido.
 - **Sincroniza com o computador por Bluetooth**, direto, ou por um arquivo: sessões, informações extras e contagens. O computador confere e decide o que muda no banco dele.
 - **Confere todo arquivo trocado com o computador.** Se um byte mudar no caminho, o arquivo é recusado, e nada muda.
 - **Apaga as leituras guardadas no bastão**, se você pedir e confirmar.
 - Usa as mesmas cores, letra e frases do programa do computador.
-- Funciona sem internet.
+- Funciona sem internet. Ela só serve para trazer o fundo do mapa.
 
 ## Como usar
 
@@ -116,6 +117,8 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 
 ![Telas dos pontos](docs/imagens/pontos.png)
 
+Os pontos das imagens são inventados, e o fundo do mapa é um exemplo de outro lugar.
+
 1. Em **Pontos da fazenda**, permita a **localização exata** e ligue a localização do celular. O app pede o que faltar.
 2. Fique ao lado do cocho ou da porteira e toque no botão dele. Tela **verde**: marcado.
 3. Se o GPS ainda não está preciso, aparece **Fique parado**: o ponto é marcado sozinho quando a precisão melhora.
@@ -131,8 +134,19 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 - **Outro…** traz bomba d'água, caixa d'água, casa, cerca quebrada, galpão, mata-burro, nascente e ponte, e aceita o nome que você escrever.
 - Toque num ponto da lista para ver no mapa, alterar ou apagar. Depois de enviado, ele só muda no computador.
 - Com mais de uma fazenda no celular, o app pergunta em qual você está. Com uma só, usa ela.
-- Não precisa de internet. O GPS só fica ligado com esta tela aberta.
+- Não precisa de internet para marcar. O GPS só fica ligado com esta tela aberta.
+- Embaixo da precisão aparecem a força do sinal e quantos satélites estão em uso. Toque ali, ou em **••• → Detalhes do GPS**, para ver coordenadas, altitude e satélites de cada sistema.
 - A cerca é marcada como um ponto, e não como uma linha.
+
+### Usar o mapa
+
+- O **mini mapa** acompanha você: a bolinha azul é onde você está. Toque nele para abrir.
+- **Aberto:** arraste, aproxime com dois dedos e toque num ponto para ver o que é. O **alvo** volta para onde você está. Numa tela pequena, o mapa abre pelo botão **Mapa**.
+- **Para usar sem internet:** com Wi-Fi, abra o mapa, deixe a fazenda no meio, toque em **Baixar mapa** e escolha 5, 10, 25 ou 50 km para cada lado. Se a internet cair, baixe de novo: continua de onde parou.
+- **Apagar os mapas:** **••• → Mapa para usar sem internet…** mostra quanto ocupam e apaga. Os pontos continuam.
+- O que você já viu também fica guardado, até 30 MB.
+- **Sem mapa nenhum,** os pontos aparecem do mesmo jeito, em escala e com o norte para cima.
+- O fundo mostra o que alguém já desenhou no [OpenStreetMap](https://www.openstreetmap.org): estradas, rios, matas. Não é foto de satélite, e na roça pode haver pouca coisa.
 
 ### Sincronizar por Bluetooth
 

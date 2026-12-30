@@ -1,11 +1,14 @@
 package br.com.bastao
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,12 +18,18 @@ import android.util.TypedValue
 import android.view.Menu
 import android.view.View
 import android.view.WindowManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.annotation.RequiresApi
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.WeakHashMap
+import kotlin.math.roundToInt
 
 /**
  * Pontos da fazenda: um toque em Porteira, Cocho de água… marca o lugar com o GPS. O painel diz se o sinal está bom
@@ -45,6 +54,12 @@ class PointsActivity : ReaderActivity() {
     private var failed = false
     private var asked = false
     private val typeButtons = ArrayList<Button>()
+    private val map by lazy { findViewById<FarmMap>(R.id.map) }
+    private val signal by lazy { findViewById<TextView>(R.id.gps_signal) }
+
+    /** Numa tela baixa, os botões e o painel valem mais que o mapa: ele abre por um botão do rodapé. */
+    private val short get() = resources.configuration.screenHeightDp < SHORT_SCREEN
+    private var details: AlertDialog? = null
 
     /** O que está desenhado: o GPS avisa duas vezes por segundo, e redesenhar igual atrapalharia o toque. */
     private var drawn: Any? = null
@@ -54,21 +69,24 @@ class PointsActivity : ReaderActivity() {
         findViewById<View>(R.id.connect).visibility = View.GONE
         asked = savedInstanceState?.getBoolean(ASKED) ?: false
         buildButtons()
+        map.tiles = app.maps
+        map.onTap = { openMap(true) }
+        map.onPoint = ::showPoint
+        panel.setOnClickListener { showDetails() }
+        openMap(savedInstanceState?.getBoolean(OPEN) ?: false)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(ASKED, asked)
+        outState.putBoolean(OPEN, map.open)
     }
 
     /** Uma grade de botões grandes, com a cor que o ponto tem no mapa do computador. */
     private fun buildButtons() {
         val grid = findViewById<LinearLayout>(R.id.point_types)
         grid.visibility = View.VISIBLE
-        val short = resources.configuration.screenHeightDp < SHORT_SCREEN
-        val height = if (short) 54 else 66
-        // Numa tela baixa, os botões e o painel valem mais que a lista.
-        if (short) findViewById<View>(R.id.list).visibility = View.GONE
+        val height = if (short) 54 else 62
         for (types in (PointTypes.QUICK + "").chunked(COLUMNS)) {
             val row = LinearLayout(this).apply { isBaselineAligned = false }
             for (type in types) row.addView(Button(this, null, 0, R.style.PointButton).apply {
@@ -103,6 +121,7 @@ class PointsActivity : ReaderActivity() {
         clock.removeCallbacksAndMessages(null)
         gps.stop()
         pending = null // o ponto seria de outro lugar
+        details?.dismiss()
         super.onStop()
     }
 
@@ -245,17 +264,163 @@ class PointsActivity : ReaderActivity() {
         cards.show(points.map { p ->
             Card(p.type, listOf(p.note, if (manyFarms) p.farm else "").filter { it.isNotEmpty() }.joinToString(" · "), time(p.takenAt), dot = PointTypes.color(p.type)) { showPoint(p.key) }
         })
+        map.show(points)
+        arrange()
         drawn = null
         draw()
     }
 
-    private data class Shown(val notice: Notice, val waiting: Boolean, val state: Gps.State, val last: FieldPoint?, val farm: String)
+    // --- mapa
+
+    /** Aberto, o mapa toma o lugar do painel e dos botões, com a lista embaixo. */
+    private fun openMap(open: Boolean) {
+        if (open && pending != null) return
+        map.open = open
+        arrange()
+        if (Build.VERSION.SDK_INT >= 33) BackButton.set(this, if (open) ::closeMap else null)
+        drawn = null
+        draw()
+    }
+
+    private fun closeMap() = openMap(false)
+
+    private fun arrange() {
+        fun show(view: View, visible: Boolean) { view.visibility = if (visible) View.VISIBLE else View.GONE }
+        show(panel, !map.open)
+        show(findViewById(R.id.point_types), !map.open)
+        show(map, map.open || !short)
+        show(findViewById(R.id.list), map.open && !cards.isEmpty)
+        map.layoutParams = (map.layoutParams as LinearLayout.LayoutParams).apply { weight = if (map.open) 8f else 4f; topMargin = if (map.open) dp(8) else 0 }
+    }
+
+    /** Até o Android 12, o botão de voltar chega aqui. */
+    @Deprecated("Deprecated in Java")
+    @SuppressLint("GestureBackNavigation") // do Android 13 em diante, quem cuida é BackButton
+    override fun onBackPressed() {
+        if (map.open) return closeMap()
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
+    }
+
+    @RequiresApi(33)
+    private object BackButton {
+        private val callbacks = WeakHashMap<Activity, OnBackInvokedCallback>()
+
+        fun set(activity: Activity, action: (() -> Unit)?) {
+            callbacks.remove(activity)?.let(activity.onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
+            if (action == null) return
+            val callback = OnBackInvokedCallback { action() }
+            callbacks[activity] = callback
+            activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+        }
+    }
+
+    /** Pergunta quanto baixar em volta do meio do mapa. */
+    private fun askDownload() {
+        val (latitude, longitude) = map.middle() ?: return toast(R.string.map_waiting)
+        val options = RADIUSES.map { it to Mercator.around(latitude, longitude, it * 1000.0) }.filter { it.second.size <= MapTiles.MAX_TILES }
+        val saved = app.maps.savedBytes()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.map_download_title)
+            .setItems(options.map { getString(R.string.map_radius, it.first) }.toTypedArray()) { _, i -> download(options[i].second) }
+            .setNegativeButton(R.string.cancel, null)
+        if (saved > 0) dialog.setNeutralButton(getString(R.string.map_delete, megabytes(saved))) { _, _ ->
+            confirm(getString(R.string.map_delete_confirm), R.string.delete) {
+                app.maps.deleteAll()
+                map.reload()
+                toast(R.string.map_deleted)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun megabytes(bytes: Long) = String.format(Locale("pt", "BR"), "%.1f MB", (bytes / 1_048_576.0).coerceAtLeast(0.1))
+
+    private fun download(tiles: List<Tile>) {
+        app.maps.save(tiles) { runOnUiThread(::downloadChanged) }
+        downloadChanged()
+    }
+
+    /** O fim já foi dito: dois avisos podem chegar juntos. */
+    private var toldEnd: MapTiles.Download? = null
+
+    private fun downloadChanged() {
+        val job = app.maps.download ?: return
+        val end = job.end
+        if (end != null && toldEnd !== job) {
+            toldEnd = job
+            map.reload()
+            if (!isDestroyed) toast(when (end) {
+                MapTiles.End.DONE -> R.string.map_saved
+                MapTiles.End.CANCELLED -> R.string.map_stopped
+                MapTiles.End.TOO_BIG -> R.string.map_too_big
+                MapTiles.End.NO_INTERNET -> R.string.map_no_internet
+            })
+        }
+        draw()
+    }
+
+    // --- detalhes do sinal
+
+    /** Uma linha ou duas embaixo do painel, à parte dele: muda a cada segundo. */
+    private fun drawSignal(shown: Shown) {
+        val sky = gps.sky?.takeIf { shown.state == Gps.State.ON && app.notice == null && shown.last == null }
+        signal.visibility = if (sky == null) View.GONE else View.VISIBLE
+        if (sky == null) return
+        val line = getString(signalName(sky)) + " · " + getString(R.string.gps_satellites_short, sky.used, sky.seen)
+        if (signal.text.toString() != line) signal.text = line
+        signal.setTextColor(tone.soft)
+        val bars = when (sky.signal) { Sky.Signal.NONE -> 0; Sky.Signal.WEAK -> 1; Sky.Signal.FAIR -> 3; Sky.Signal.STRONG -> 4 }
+        signal.setCompoundDrawables(SignalBars(bars, tone.text, dp(18)), null, null, null)
+    }
+
+    private fun signalName(sky: Sky) = when (sky.signal) {
+        Sky.Signal.NONE -> R.string.signal_none
+        Sky.Signal.WEAK -> R.string.signal_weak
+        Sky.Signal.FAIR -> R.string.signal_fair
+        Sky.Signal.STRONG -> R.string.signal_strong
+    }
+
+    private fun showDetails() {
+        if (gps.state != Gps.State.ON) return
+        details = AlertDialog.Builder(this).setTitle(R.string.gps_details).setMessage(detailsText()).setPositiveButton(R.string.close, null).show()
+    }
+
+    private fun detailsText(): String {
+        val fix = gps.fixes.lastOrNull()
+        val sky = gps.sky
+        val lines = ArrayList<String>()
+        if (fix == null) lines += getString(R.string.gps_searching) else {
+            lines += getString(R.string.detail_accuracy, FixRules.describe(fix.accuracy.toDouble()))
+            lines += getString(R.string.detail_latitude, String.format(Locale("pt", "BR"), "%.6f", fix.latitude))
+            lines += getString(R.string.detail_longitude, String.format(Locale("pt", "BR"), "%.6f", fix.longitude))
+            fix.altitude?.let { lines += getString(R.string.detail_altitude, it.roundToInt()) }
+            lines += getString(R.string.detail_age, (Gps.now() - fix.at) / 1000)
+        }
+        if (sky != null) {
+            lines += ""
+            lines += getString(R.string.detail_signal, getString(signalName(sky)), sky.strength.roundToInt())
+            lines += getString(R.string.gps_satellites, sky.used, sky.seen)
+            for ((system, used, seen) in sky.systems) lines += getString(R.string.detail_system, system, used, seen)
+        }
+        return lines.joinToString("\n")
+    }
+
+    private data class Shown(
+        val notice: Notice, val waiting: Boolean, val state: Gps.State, val last: FieldPoint?, val farm: String,
+        val open: Boolean, val download: String
+    )
 
     private fun draw() {
         val state = gps.state
         val farms = app.herd.farms()
         val farm = if (farms.size > 1) app.pointFarm.ifEmpty { app.lastFarm }.ifEmpty { getString(R.string.farm) } else ""
-        val shown = Shown(app.notice ?: notice(state), pending != null, state, last, farm)
+        val job = app.maps.download?.takeIf { it.end == null }
+        val shown = Shown(app.notice ?: notice(state), pending != null, state, last, farm, map.open,
+            if (job == null) "" else getString(R.string.map_downloading, job.done * 100 / job.total.coerceAtLeast(1)))
+        map.show(gps.current)
+        drawSignal(shown)
+        details?.takeIf { it.isShowing }?.setMessage(detailsText())
         if (shown == drawn) return
         drawn = shown
         showNotice(shown.notice)
@@ -265,6 +430,7 @@ class PointsActivity : ReaderActivity() {
             b.alpha = if (shown.waiting) 0.4f else 1f
         }
         drawFoot(shown)
+        drawSignal(shown) // a cor pode ter mudado
     }
 
     private fun notice(state: Gps.State): Notice {
@@ -301,6 +467,11 @@ class PointsActivity : ReaderActivity() {
         sideAction.visibility = View.GONE
         optionAction.visibility = View.GONE
         when {
+            shown.open -> {
+                button(sideAction, R.string.back) { closeMap() }
+                if (shown.download.isEmpty()) button(mainAction, R.string.map_download) { askDownload() }
+                else { button(mainAction, R.string.map_download) { app.maps.download?.cancel() }; mainAction.text = shown.download }
+            }
             shown.waiting -> button(mainAction, R.string.cancel) { pending = null; draw() }
             point != null && app.notice == null -> {
                 button(sideAction, R.string.undo) {
@@ -313,6 +484,7 @@ class PointsActivity : ReaderActivity() {
             else -> {
                 if (shown.farm.isNotEmpty()) button(sideAction, R.string.farm) { chooseFarm() }
                 sideAction.text = shown.farm
+                if (short) button(optionAction, R.string.map) { openMap(true) }
                 when (shown.state) {
                     Gps.State.NO_PERMISSION -> button(mainAction, R.string.gps_allow, ::fixGps)
                     Gps.State.OFF -> button(mainAction, R.string.gps_turn_on, ::fixGps)
@@ -338,7 +510,7 @@ class PointsActivity : ReaderActivity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle(p.type)
             .setMessage(lines.filter { it.isNotEmpty() }.joinToString("\n"))
-            .setNeutralButton(R.string.point_map) { _, _ -> openMap(p) }
+            .setNeutralButton(R.string.point_map) { _, _ -> openOutside(p) }
         if (p.isEditable) {
             dialog.setPositiveButton(R.string.point_edit) { _, _ -> editPoint(p) }
             dialog.setNegativeButton(R.string.delete) { _, _ ->
@@ -367,7 +539,7 @@ class PointsActivity : ReaderActivity() {
     }
 
     /** Abre o lugar no aplicativo de mapas do celular. */
-    private fun openMap(p: FieldPoint) {
+    private fun openOutside(p: FieldPoint) {
         val place = "${p.latitude},${p.longitude}"
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$place?q=$place(${Uri.encode(p.type)})")))
@@ -383,6 +555,8 @@ class PointsActivity : ReaderActivity() {
     }
 
     override fun fillMenu(menu: Menu) {
+        menu.item(R.string.gps_details, ::showDetails)
+        menu.item(R.string.map_offline, ::askDownload)
         menu.item(R.string.sync, ::syncByBluetooth)
         menu.item(R.string.transfer, ::sendFile)
         menu.item(R.string.receive, ::chooseComputerFile)
@@ -397,5 +571,7 @@ class PointsActivity : ReaderActivity() {
         const val SHOW_LAST = 45_000L // depois disso o painel volta a mostrar o sinal; o ponto continua na lista
         const val REQUEST_GPS = 7
         const val ASKED = "asked"
+        const val OPEN = "open"
+        val RADIUSES = listOf(5, 10, 25, 50) // km para cada lado
     }
 }

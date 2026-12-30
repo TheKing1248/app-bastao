@@ -1,6 +1,6 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.14, 29 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.15, 30 de dezembro de 2026.
 
 ## Resumo
 
@@ -49,6 +49,9 @@ O aplicativo precisa, portanto:
 | `Profile.kt` | Perfil do animal: categoria, sexo, nascimento e idade |
 | `FieldPoint.kt` | Pontos da fazenda: tipos, quando uma posição do GPS serve, e banco |
 | `Gps.kt` | O GPS do celular, ligado só com a tela dos pontos à vista |
+| `FarmMap.kt` | O mapa: fundo, pontos, posição, escala e toques |
+| `MapTiles.kt` | Baixa e guarda os quadrados do mapa |
+| `VectorTile.kt`, `MapDrawing.kt` | Leem um quadrado do mapa e o desenham |
 | `ComputerFile.kt` | Lê o arquivo que vem do computador |
 | `Counting.kt` | Regras da contagem |
 | `ComputerSync.kt` | Conversa com o computador por Bluetooth: passos, pedaços e recusas |
@@ -278,6 +281,22 @@ Um toque no tipo pede uma posição ao GPS do aparelho, sem internet e sem os se
 - Os oito tipos com botão, as cores e os outros tipos são iguais aos de `inventario/pontos.py`.
 - Um ponto só muda aqui enquanto não foi enviado. Depois, só no computador: assim não há divergência para resolver.
 
+**Sinal:** a força é a média, em dB-Hz, dos quatro satélites mais fortes em uso. A partir de 35 é forte, a partir de 25 é médio, abaixo disso é fraco. Os cortes são nossos. O Android 6 não informa os satélites, e a linha não aparece.
+
+### Mapa
+
+O fundo vem do [OpenFreeMap](https://openfreemap.org), feito com os dados do OpenStreetMap, em quadrados vetoriais (Mapbox Vector Tile, níveis 6 a 14). O servidor do próprio OpenStreetMap [proíbe baixar para usar sem internet](https://operations.osmfoundation.org/policies/tiles/). O OpenFreeMap [permite](https://openfreemap.org/tos/), com condições que o código cumpre: por download, até 3.000 quadrados, 50 MB e 4 pedidos ao mesmo tempo, começado pela pessoa e com o nome do aplicativo no pedido.
+
+| O que | Onde fica | Até quando |
+|---|---|---|
+| Baixado de propósito | `no_backup/mapa` | até a pessoa apagar |
+| Só visto | `cache/mapa` | até passar de 30 MB; depois de 30 dias é baixado de novo, se houver internet |
+
+- O leitor e o desenho são do próprio aplicativo, sem biblioteca nova. Um arquivo cortado ou trocado é ignorado, e aparece o quadrado do nível de cima, ampliado.
+- Depois de uma falha de internet, o aplicativo espera 30 segundos antes de tentar de novo.
+- Os mapas ficam fora do backup do Android, porque passariam do limite dele.
+- A identificação de quem fez o mapa fica sempre à vista: a licença exige.
+
 ## 7. Troca de dados com o computador
 
 ### Dois caminhos, os mesmos dados
@@ -422,7 +441,8 @@ Mudou uma cor ou uma frase em um dos programas? Mude no outro também.
 
 ## 9. Segurança e privacidade
 
-- O aplicativo não tem permissão de internet. Os dados só saem do celular quando alguém os envia ou toca em Permitir.
+- A internet só é usada para baixar o fundo do mapa. Nada do que é anotado passa por ela: brincos, animais e pontos só saem do celular quando alguém os envia ou toca em Permitir.
+- Ao baixar o mapa, o servidor do OpenFreeMap fica sabendo que região foi pedida, e não a posição exata nem os pontos.
 - O arquivo é entregue apenas ao aplicativo escolhido na lista de compartilhar.
 - O arquivo e a troca por Bluetooth não são cifrados pelo aplicativo. O SHA-256 mostra que o arquivo chegou inteiro, e não quem o mandou.
 - Qualquer aplicativo do celular pode abrir o Bastão com um arquivo. Por isso, ele só entra depois de a pessoa confirmar.
@@ -435,7 +455,7 @@ Mudou uma cor ou uma frase em um dos programas? Mude no outro também.
 
 ## 10. Testes
 
-Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras do estoque, da contagem, do manejo e do perfil, a escolha da posição do GPS, os comandos do bastão, os arquivos nos dois sentidos e a conversa por Bluetooth.
+Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras do estoque, da contagem, do manejo e do perfil, a escolha da posição do GPS, a força do sinal, a leitura e a guarda do mapa, os comandos do bastão, os arquivos nos dois sentidos e a conversa por Bluetooth.
 
 Também foram simulados, fora do repositório:
 
@@ -452,13 +472,16 @@ Também foram simulados, fora do repositório:
 - o manejo, no Android 15: D8 de uma IATF começada no computador, pesagem, diagnóstico, IATF nova em fazenda nova e perfil editado, com ida e volta pelo código do programa do computador, duas vezes, e a atualização do banco da 0.9;
 - o manejo em lote, no Android 15, com o código do programa do computador: lista vinda de lá, mudança no meio, correção de um animal, troca de brinco aceita e recusada, animal sem chip, lista criada e apagada aqui, rebanho novo recebido antes do envio, brinco e lote mudados dos dois lados, e a atualização do banco da 0.11;
 - os dois modos, no Android 15, com o código do programa do computador: contagem com troca de brinco no meio, trocas desfeitas, consulta que não grava, e cada registro novo da resposta à planilha do Fertili 360;
-- os pontos, no Android 15, com GPS simulado e o código do programa do computador: permissão negada, GPS desligado, espera, posição fraca, sem sinal, desfazer, tipo escrito, tela pequena, ida e volta por arquivo com ponto alterado e apagado lá, e a atualização do banco da 0.13. Por Bluetooth, com o rádio simulado, no Android 11 e no 15.
+- os pontos, no Android 15, com GPS simulado e o código do programa do computador: permissão negada, GPS desligado, espera, posição fraca, sem sinal, desfazer, tipo escrito, tela pequena, ida e volta por arquivo com ponto alterado e apagado lá, e a atualização do banco da 0.13. Por Bluetooth, com o rádio simulado, no Android 11 e no 15;
+- o mapa, no Android 15, com quadrados reais de outro lugar e um servidor simulado: pequeno e aberto, arrastar, voltar, com mapa guardado, sem internet e em tela pequena;
+- a tela inicial em pé e deitada, com letra normal e grande e com o aviso de uma troca.
 
 ## 11. Limites conhecidos
 
 - **Apagar um campo no celular não apaga no computador:** campo vazio nunca apaga o que está lá, e o valor volta na próxima sincronização.
 - **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo desde a 0.8, só foi testado em simulação.
 - **Os pontos por GPS não foram testados num celular de verdade.** A precisão real depende do aparelho, do céu aberto e do tempo parado. O erro em metros é uma estimativa do próprio GPS.
+- **O mapa ainda não foi baixado do servidor de verdade:** o ambiente em que o aplicativo é montado não tem acesso a ele.
 - A cerca é um ponto, e não uma linha. O aplicativo não mede distância nem área.
 - No Android 7, só a posição dos elementos da tela foi conferida: o simulador não desenha essa versão corretamente.
 - A fórmula do código foi confirmada com três brincos.

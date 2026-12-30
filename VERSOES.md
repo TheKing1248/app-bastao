@@ -2,6 +2,15 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.15 (30/12/2026)
+
+- **Mini mapa** na tela dos pontos, com o fundo do OpenStreetMap, os pontos marcados e onde você está. Um toque abre o mapa grande, com a lista embaixo.
+- **Mapa sem internet:** **Baixar mapa** guarda de 5 a 50 km em volta. Dá para parar, continuar e apagar.
+- **Sinal do GPS:** barras de sinal e satélites em uso na tela. Em **Detalhes do GPS**, coordenadas, altitude, idade da posição e satélites de cada sistema.
+- **Corrigido:** com o celular deitado, os três botões da tela inicial apareciam sem o nome. Agora ficam lado a lado. Em pé, o nome também sumia numa tela pequena depois de trocar dados.
+- O app passa a pedir internet, só para o fundo do mapa.
+- O banco e o arquivo de troca não mudaram: funciona com o mesmo programa do computador da 0.14.
+
 ## 0.14 (29/12/2026)
 
 - **Pontos da fazenda**, terceiro botão ao abrir: um toque marca com o GPS um cocho de água, cocho de ração, cocho de sal, porteira, curral, represa, poço ou cerca. **Outro…** traz mais oito tipos e aceita o que for escrito.

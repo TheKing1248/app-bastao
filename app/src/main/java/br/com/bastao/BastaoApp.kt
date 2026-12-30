@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import java.io.File
 import java.util.Calendar
 import java.util.Locale
 
@@ -164,6 +165,9 @@ class BastaoApp : Application() {
 
     /** Últimas linhas exatamente como o bastão mandou, para diagnosticar formatos novos. */
     val rawLines = ArrayDeque<String>()
+
+    /** O fundo do mapa. Fica fora do backup do Android: os mapas passariam do limite dele, e o banco ficaria de fora. */
+    val maps by lazy { MapTiles(File(noBackupFilesDir, "mapa"), File(cacheDir, "mapa")).also(MapTiles::trim) }
 
     private val prefs by lazy { getSharedPreferences("bastao", Context.MODE_PRIVATE) }
 
