@@ -3,8 +3,8 @@
  "versao": "0.19",
  "formato": 7,
  "arquivo": "bastao-0.19.apk",
- "sha256": "f0ce74c73a9a9c86fb4e580e679217e149b967025ec786e919d7ff02a003f0a0",
- "tamanho": 3218930,
+ "sha256": "a4ea9ee9341be0ae41871b7fad091b7601fbef7070b09b3438ac081d73dccaf2",
+ "tamanho": 3182066,
  "novidades": [
   "Venda de gado: a tarefa Vender, no Manejo com gado. Cada animal lido entra na venda com o peso, e o app soma quilos, arrobas e valor, por arroba, por quilo ou por cabeça. O computador dá a baixa.",
   "Balança Datamars / Tru-Test S3 por Bluetooth, ligada ao mesmo tempo que o bastão. Lê o brinco, pega o peso firme e segue, na venda e na pesagem do Manejo. Digitar continua valendo.",
