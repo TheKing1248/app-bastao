@@ -502,7 +502,8 @@
     <string name="sale_deal">Combinado da venda</string>
     <string name="buyer">Comprador</string>
     <string name="price_kind">Como é o preço</string>
-    <string name="price">Preço em R$ (pode ficar para depois)</string>
+    <string name="price">Preço em R$</string>
+    <string name="price_hint">Pode ficar para depois</string>
     <string name="carcass_yield">Rendimento de carcaça (%)</string>
     <string name="document">GTA ou nota</string>
     <string name="document_hint">Pode ficar vazio</string>
@@ -549,6 +550,8 @@
     <string name="scale_unknown">Balança ligada, mas o app ainda não entende o peso dela. Digite.</string>
     <string name="scale_empty">Balança vazia</string>
     <string name="scale_used">Peso já gravado</string>
+    <string name="scale_confirm">Confirme o peso</string>
+    <string name="type_weight_now">Digite o peso</string>
     <string name="scale_firm">Peso firme</string>
     <string name="scale_moving">Esperando firmar…</string>
     <string name="in_kg">%1$s kg</string>

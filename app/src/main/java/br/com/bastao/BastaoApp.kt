@@ -731,7 +731,7 @@ class BastaoApp : Application() {
     }
 
     private fun publishSaleWaiting(item: SaleItem, notes: List<String> = emptyList()) {
-        val wait = getString(if (scale.works) R.string.wait_scale else R.string.type_weight)
+        val wait = getString(if (scale.works) R.string.wait_scale else R.string.type_weight_now)
         publish(Scan(ScanResult.SALE_NEEDS_WEIGHT, item.label, (listOf(wait) + notes).joinToString(" · "), animalId = item.animalId))
     }
 

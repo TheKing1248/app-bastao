@@ -76,6 +76,7 @@ class ScaleDesk(private val context: Context, private val onChange: () -> Unit) 
 
     /** A tela fechou. Espera um pouco: pode ser só o celular girando ou a troca de aba. */
     fun depart() {
+        if (state == ConnectionState.DISCONNECTED) return
         main.removeCallbacks(leave)
         main.postDelayed(leave, LEAVE_MS)
     }

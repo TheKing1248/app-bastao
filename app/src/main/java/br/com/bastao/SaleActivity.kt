@@ -160,6 +160,7 @@ class SaleActivity : ReaderActivity() {
         val buyer = form.text(R.string.buyer, sale?.buyer.orEmpty(), app.sales.buyers())
         val kind = form.list(R.string.price_kind, PriceKind.entries.map { it.title }, before?.kind?.ordinal ?: 0)
         val price = form.answer(getString(R.string.price), number = true)
+        price.setHint(R.string.price_hint)
         // Só o jeito de cobrar vem da venda passada: o preço muda toda vez.
         sale?.price?.let { price.setText(SalePrice.money(it.cents).removePrefix("R$ ")) }
         val percent = form.answer(getString(R.string.carcass_yield), number = true)
@@ -180,7 +181,6 @@ class SaleActivity : ReaderActivity() {
             if (agreed != null) app.lastPrice = agreed.stored
             if (sale == null) app.clearLastScan()
             refresh()
-            wakeScale()
         }
     }
 
@@ -217,8 +217,7 @@ class SaleActivity : ReaderActivity() {
                     app.sales.reopen(sale)
                     app.clearLastScan()
                     refresh()
-                    wakeScale()
-                } else confirmDelete(sale)
+                        } else confirmDelete(sale)
             }
             .show()
     }

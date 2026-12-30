@@ -86,6 +86,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     /** Esta tela usa a balança agora. */
     protected open val weighs get() = false
+    private var heldUpright = false
     private var confirmDialog: AlertDialog? = null
     private var confirmOf: Confirming? = null
 
@@ -196,7 +197,6 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     protected fun modeChanged() {
         app.mode = mode
         refresh()
-        wakeScale()
         onConnectionChanged()
         // Na tela estreita, a tarefa aberta pode estar fora da vista.
         val tab = findViewById<View>(TABS.first { it.second == mode }.first)
@@ -363,6 +363,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         }
         findViewById<Button>(R.id.more).let { paintPill(it, false, tone.text, tone.background) }
         paintConnect()
+        wakeScale()
         WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = tone.isLight
     }
 
@@ -600,14 +601,20 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     // --- balança
 
     /** Mostra a balança e a liga, se esta tela pesa agora. */
-    protected fun wakeScale() {
+    private fun wakeScale() {
         if (weighs) app.scale.arrive() else app.scale.depart()
+        // Deitado, com a faixa da balança, não sobra altura para o número do animal: pesando, a tela fica em pé.
+        if (weighs != heldUpright) {
+            heldUpright = weighs
+            requestedOrientation = if (weighs) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
         onScale()
     }
 
     override fun onScale() {
         val box = findViewById<View>(R.id.scale)
         box.visibility = if (weighs) View.VISIBLE else View.GONE
+        makeRoomForScale(box)
         if (!weighs) return
         val scale = app.scale
         val now = scale.platform.now
@@ -619,6 +626,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
                 scale.isUnknown -> R.string.scale_unknown
                 now == null -> R.string.scale_silent
                 scale.platform.isEmpty -> R.string.scale_empty
+                app.confirming?.weight != null -> R.string.scale_confirm
                 scale.platform.used -> R.string.scale_used
                 firm -> R.string.scale_firm
                 else -> R.string.scale_moving
@@ -631,6 +639,16 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val color = if (calls) tone.background else if (good) Tone.OK.text else tone.text
         for (id in intArrayOf(R.id.scale_state, R.id.scale_kg)) findViewById<TextView>(id).setTextColor(color)
         box.setOnClickListener { if (calls) chooseReader(scale = true) else showScaleMenu(box) }
+    }
+
+    /** Em tela baixa, a faixa da balança encolhe e a lista cede lugar ao painel, que é o que se lê de longe. */
+    private fun makeRoomForScale(box: View) {
+        val low = weighs && resources.configuration.screenHeightDp < LOW_SCREEN_DP
+        box.layoutParams = box.layoutParams.apply { height = dp(if (low) 44 else 60) }
+        findViewById<TextView>(R.id.scale_kg).textSize = if (low) 24f else 30f
+        findViewById<TextView>(R.id.scale_state).textSize = if (low) 15f else 17f
+        val list = findViewById<View>(R.id.list)
+        list.layoutParams = (list.layoutParams as LinearLayout.LayoutParams).apply { weight = if (low) 1.5f else 4f }
     }
 
     private fun showScaleMenu(anchor: View) {
@@ -1132,6 +1150,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     private companion object {
         const val LOW_BATTERY = 20
+        const val LOW_SCREEN_DP = 640
         val TABS = listOf(
             R.id.mode_home to Mode.HOME, R.id.mode_entry to Mode.ENTRY, R.id.mode_exit to Mode.EXIT, R.id.mode_check to Mode.CHECK,
             R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING, R.id.mode_handling to Mode.HANDLING,
