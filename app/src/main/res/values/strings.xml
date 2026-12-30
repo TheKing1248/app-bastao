@@ -42,7 +42,7 @@
     <string name="save">Salvar</string>
     <string name="send">Enviar</string>
     <string name="transfer">Enviar arquivo ao computador</string>
-    <string name="save_file">Salvar arquivo no celular</string>
+    <string name="save_file">Guardar cópia no celular (backup)</string>
     <string name="saved">Arquivo salvo</string>
     <string name="save_failed">Não foi possível gravar o arquivo</string>
     <string name="share_text">Enviar lista de números</string>
@@ -494,6 +494,42 @@
     <string name="history">Histórico</string>
     <string name="handling_history">Histórico de manejos</string>
     <string name="history_empty">Nenhum manejo feito ainda.</string>
+    <string name="exchange">Enviar, receber e backup…</string>
+    <string name="exchange_title">Computador e backup</string>
+    <string name="pending_nothing">Tudo o que foi feito aqui já está no computador.</string>
+    <string name="pending_some">Falta enviar: %1$s.</string>
+    <string name="exchange_never">Este celular ainda não recebeu nada do computador.</string>
+    <string name="exchange_last">Última troca com o computador: %1$s.</string>
+    <plurals name="pending_handlings">
+        <item quantity="one">%1$d manejo</item>
+        <item quantity="many">%1$d manejos</item>
+        <item quantity="other">%1$d manejos</item>
+    </plurals>
+    <plurals name="pending_sales">
+        <item quantity="one">%1$d venda</item>
+        <item quantity="many">%1$d vendas</item>
+        <item quantity="other">%1$d vendas</item>
+    </plurals>
+    <plurals name="pending_countings">
+        <item quantity="one">%1$d contagem</item>
+        <item quantity="many">%1$d contagens</item>
+        <item quantity="other">%1$d contagens</item>
+    </plurals>
+    <plurals name="pending_sessions">
+        <item quantity="one">%1$d sessão de brincos</item>
+        <item quantity="many">%1$d sessões de brincos</item>
+        <item quantity="other">%1$d sessões de brincos</item>
+    </plurals>
+    <plurals name="pending_points">
+        <item quantity="one">%1$d ponto</item>
+        <item quantity="many">%1$d pontos</item>
+        <item quantity="other">%1$d pontos</item>
+    </plurals>
+    <plurals name="pending_edits">
+        <item quantity="one">%1$d cadastro alterado</item>
+        <item quantity="many">%1$d cadastros alterados</item>
+        <item quantity="other">%1$d cadastros alterados</item>
+    </plurals>
 
     <!-- Venda de gado -->
     <string name="mode_selling">Vender</string>

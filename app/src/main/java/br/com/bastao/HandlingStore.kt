@@ -106,6 +106,13 @@ class HandlingStore(
     /** O mais recente primeiro. */
     fun finished(): List<Handling> = handlings("h.finished_at IS NOT NULL")
 
+    /**
+     * Os já feitos, agrupados pelo trabalho: as vacinas e a pesagem do mesmo dia de curral são um manejo só.
+     * O mais recente primeiro; dentro de cada um, na ordem em que foram postos.
+     */
+    fun finishedJobs(): List<List<Handling>> =
+        finished().groupBy { it.job.ifEmpty { it.key } }.values.map { it.reversed() }
+
     /** Os que o computador ainda não confirmou, na ordem em que foram feitos. */
     fun toSend(): List<Handling> = handlings("h.finished_at IS NOT NULL AND h.received = 0").reversed()
 

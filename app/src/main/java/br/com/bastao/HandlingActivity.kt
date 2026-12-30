@@ -318,12 +318,11 @@ class HandlingActivity : ReaderActivity() {
             val title = list.name.ifEmpty { named.map { SavedList.shortName(list.items, it) }.minByOrNull { it.length } ?: list.titles }
             Card(title, if (title == list.titles) "" else list.titles, "") { useSaved(list) }
         }
-        val previous = app.handlings.finished()
-        cards.show(iatfs + saved + previous.map { h ->
-            val place = getString(if (h.received) R.string.on_computer else R.string.on_phone)
-            Card(h.title, resources.getQuantityString(R.plurals.animals, h.animals, h.animals) + " · $place", formatDay(h.date).take(5)) { showHandling(h) }
+        val previous = app.handlings.finishedJobs()
+        cards.show(iatfs + saved + previous.map { job ->
+            Card(jobTitle(job), jobSummary(job), formatDay(job.first().date).take(5)) { showJob(job) }
         })
-        if (previous.any { !it.sent && !it.received }) button(sideAction, R.string.send, ::sendToComputer)
+        if (previous.flatten().any { !it.sent && !it.received }) button(sideAction, R.string.send, ::sendToComputer)
         else button(sideAction, R.string.find, ::findAnimal)
         if (previous.isEmpty()) optionAction.visibility = View.GONE else button(optionAction, R.string.history, ::showHistory)
         button(mainAction, R.string.new_handling, ::chooseType)
@@ -331,14 +330,12 @@ class HandlingActivity : ReaderActivity() {
 
     /** Todos os manejos já feitos, do mais novo para o mais antigo. Tocar num deles mostra os animais. */
     private fun showHistory() {
-        val done = app.handlings.finished()
+        val done = app.handlings.finishedJobs()
         if (done.isEmpty()) return toast(R.string.history_empty)
-        val lines = done.map { h ->
-            "${formatDay(h.date)}  ·  ${h.title}  ·  ${resources.getQuantityString(R.plurals.animals, h.animals, h.animals)}"
-        }
+        val lines = done.map { job -> "${formatDay(job.first().date)}  ·  ${jobTitle(job)}  ·  ${jobSummary(job)}" }
         AlertDialog.Builder(this)
             .setTitle(R.string.handling_history)
-            .setItems(lines.toTypedArray()) { _, i -> showHandling(done[i]) }
+            .setItems(lines.toTypedArray()) { _, i -> showJob(done[i]) }
             .setNegativeButton(R.string.close, null)
             .show()
     }
@@ -522,6 +519,54 @@ class HandlingActivity : ReaderActivity() {
     }
 
     // --- já feitos
+
+    /** "Vacina Polivalente + Vacina Raiva + Pesagem": o que foi feito junto aparece como um manejo só. */
+    private fun jobTitle(job: List<Handling>): String =
+        (job.filter { it.type != HandlingType.SWAP }.ifEmpty { job }).map { it.title }.distinct().joinToString(" + ")
+
+    private fun jobSummary(job: List<Handling>): String {
+        val animals = if (job.size == 1) job.first().animals else app.handlings.passedIn(job).size
+        val place = getString(if (job.all { it.received }) R.string.on_computer else R.string.on_phone)
+        return resources.getQuantityString(R.plurals.animals, animals, animals) + " · $place"
+    }
+
+    /** O manejo com vários itens: os animais com tudo o que cada um recebeu, cada item, continuar e apagar. */
+    private fun showJob(job: List<Handling>) {
+        if (job.size == 1) return showHandling(job.first())
+        val untouched = job.none { it.sent || it.received }
+        val actions = buildList<Pair<String, () -> Unit>> {
+            add(getString(R.string.see_animals) to { showJobAnimals(job) })
+            for (h in job) add("${h.title} · ${resources.getQuantityString(R.plurals.animals, h.animals, h.animals)}" to { showAnimals(h) })
+            if (untouched && job.any { it.type != HandlingType.SWAP }) add(getString(R.string.continue_handling) to {
+                if (app.handlings.open() == null) app.handlings.reopen(job.first())
+                refresh()
+            })
+            add(getString(R.string.delete_handling) to {
+                confirm(getString(R.string.delete_handling_confirm, jobTitle(job)), R.string.delete) {
+                    try { job.forEach(app.handlings::delete) } catch (e: HandlingRefused) { toast(e.message.orEmpty()) }
+                    refresh()
+                }
+            })
+        }
+        AlertDialog.Builder(this)
+            .setTitle("${formatDay(job.first().date)} · ${jobSummary(job)}")
+            .setItems(actions.map { it.first }.toTypedArray()) { _, i -> actions[i].second() }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun showJobAnimals(job: List<Handling>) {
+        val passed = app.handlings.passedIn(job)
+        val lines = passed.map { (_, items) ->
+            val done = items.map { (h, i) -> if (h.type.hasValue) HandlingRules.doneText(h, i.value) else h.title }
+            "${items.values.last().label.oneLine}  ·  ${done.joinToString(" · ")}"
+        }
+        AlertDialog.Builder(this)
+            .setTitle(jobTitle(job))
+            .setItems(lines.toTypedArray()) { _, i -> app.herd.animal(passed[i].first)?.let(::showAnimal) }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
 
     private fun showHandling(handling: Handling) {
         val actions = buildList<Pair<Int, () -> Unit>> {

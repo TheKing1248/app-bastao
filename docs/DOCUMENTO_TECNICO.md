@@ -47,6 +47,9 @@ O aplicativo precisa, portanto:
 | `Herd.kt` | Animal e fazenda |
 | `Handling.kt`, `HandlingStore.kt` | Manejos e IATF: regras e banco |
 | `Profile.kt` | Perfil do animal: categoria, sexo, nascimento e idade |
+| `Sale.kt`, `SaleStore.kt` | Venda: preço, conta e banco |
+| `Scale.kt` | O que a balança manda, quando um peso vale e o registro dela |
+| `ScaleConnection.kt`, `ScaleDesk.kt` | Conexão com a balança, separada da do bastão |
 | `FieldPoint.kt` | Pontos da fazenda: tipos, quando uma posição do GPS serve, e banco |
 | `Gps.kt` | O GPS do celular, ligado só com a tela dos pontos à vista |
 | `FarmMap.kt` | O mapa: fundo, pontos, posição, escala e toques |
@@ -66,6 +69,7 @@ O aplicativo precisa, portanto:
 | `AnimalsActivity.kt` | Tela Animais: consulta e troca de brinco |
 | `CountActivity.kt` | Tela Contagem |
 | `PointsActivity.kt` | Tela Pontos |
+| `SaleActivity.kt` | Tela Vender |
 | `HandlingActivity.kt`, `Form.kt` | Tela Manejo e as janelas com campos |
 
 Fora o próprio Android, a única biblioteca é a `androidx.core`, usada para entregar o arquivo a outros aplicativos com segurança.
@@ -186,6 +190,8 @@ SQLite, no arquivo `leituras.db`, dentro da área privada do aplicativo.
 | `iatf`, `iatf_done` | IATFs em andamento, e quem o computador diz que passou em cada etapa |
 | `animal_history`, `suggestion` | os últimos manejos de cada animal e o que já foi escrito em cada campo, vindos do computador |
 | `point` (ponto da fazenda) | `key`, `type`, `note`, `farm`, `farm_new`, `latitude`, `longitude`, `accuracy`, `taken_at`, `sent`, `from_computer` |
+| `sale` (venda) | `id`, `key`, `farm_id`, `farm_name`, `buyer`, `price`, `date`, `document`, `note`, `started_at`, `finished_at`, `sent`, `received` |
+| `sale_item` (animal da venda) | `id`, `sale_id`, `animal_id`, `chip`, `visual`, `brand`, `kg`, `from_scale`, `passed_at`, `raw_line` |
 | `counting` (contagem) | `id`, `name`, `farm_id`, `farm_name`, `lot`, `responsible`, `started_at`, `finished_at`, `registers`, `received` |
 | `count_item` (item da contagem) | `id`, `counting_id`, `animal_id`, `chip`, `visual`, `brand`, `label`, `read_at`, `result`, `detail`, `raw_line` |
 
@@ -261,6 +267,22 @@ As regras são as de `inventario/manejo.py`, e o computador as confere de novo n
 - Desfazer um lote só devolve o animal ao anterior se aquele foi o último. Se ele recebeu outro depois, fica no mais novo.
 - Um brinco que já está em outro animal é recusado na troca.
 - O perfil segue as regras do computador: a categoria diz o sexo, a idade vira nascimento, campo vazio não apaga e a marca de fogo só entra em quem não tem.
+
+### Venda
+
+As regras são as de `inventario/venda.py` e `inventario/preco.py`, descritas em [VENDA.md](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/VENDA.md), e o computador refaz a conta na importação.
+
+- O animal entra na venda na leitura, mesmo sem peso, uma vez só (`UNIQUE(sale_id, animal_id)`). Quem consta como vendido, morto ou desaparecido é recusado.
+- Por arroba: peso × rendimento ÷ 15 × preço. O valor é arredondado ao centavo em cada animal, e o total é a soma deles. Os dois programas dão o mesmo centavo.
+- Só há uma venda aberta por vez, e ela continua aberta se o aplicativo fechar. A baixa é do computador.
+
+### Balança
+
+- **Conexão:** Bluetooth LE, separada da do bastão. Só existe com uma tela que pesa aberta, porque a balança pode estar sendo esperada pelo computador. O aplicativo **só escuta**: assina os avisos, lê o que é legível e não manda comando nenhum.
+- **Formato:** `[402.5]` é peso firme e `[U402.5]` é ainda balançando. É o que a S3 responde **pelo cabo**, segundo código aberto testado por outros. **O que ela manda por Bluetooth não foi visto.** Outro formato nunca vira peso, porque um palpite errado entraria calado na venda: a tela pede para digitar, e os bytes vão para o registro.
+- **Registro** (`ScaleLog`): serviços, mensagens em hexadecimal e os pesos digitados na mesma hora, que servem para comparar. Fica em `balanca.txt`, na área privada, e só sai se a pessoa compartilhar.
+- **Um peso, um animal** (`Platform`): são precisos dois pesos firmes seguidos, de 20 kg ou mais, com até 2 kg de diferença. Depois de usado, o próximo só vale quando a balança cair abaixo de 20 kg. Um peso digitado também ocupa quem está em cima.
+- **Pedir confirmação** (`confirmEntries`): com ela ligada, nada é gravado na venda nem no manejo antes de **Gravar**. Uma leitura ruim no meio não fecha a pergunta.
 
 ### Pontos da fazenda
 
@@ -370,6 +392,7 @@ Formato `celular-para-o-computador`, com as sessões finalizadas, as informaçõ
                            "linha_do_bastao": "UFDXB    901 025000195597*BBC5"}]}]}
 ```
 
+- `vendas` é opcional e não mudou a versão do formato. Só vão as finalizadas, e o computador responde com as chaves em `vendas_recebidas`. Um computador sem a venda ignora o campo, e ela continua como não recebida no celular. Os campos estão em [Integração com o celular](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/INTEGRACAO_COM_O_CELULAR.md).
 - `temperatura`, em °C, aparece na leitura quando o chip mede. O valor também está em `linha_do_bastao`.
 - Um campo sem dado não aparece.
 - `modo` é `entrada`, `saida` ou `conferencia`. Na saída, `motivo` diz por que o brinco saiu.
@@ -536,9 +559,25 @@ Também foram simulados, fora do repositório:
 - o mapa, no Android 15, com quadrados reais de outro lugar e um servidor simulado: pequeno e aberto, arrastar, voltar, com mapa guardado, sem internet, em tela pequena, e a escolha da área em pé e deitado (cantos, arrastar, limite e download);
 - a tela inicial em pé e deitada, com letra normal e grande e com o aviso de uma troca;
 - a atualização, no Android 15, com um GitHub simulado: o botão, as novidades, o download conferido, arquivo com um byte trocado, pacote de outro aplicativo, sem internet, versão que muda o formato, saída no meio do download e a limpeza depois de atualizado. O botão na barra de cima em telas de 320 e 360 dp, com letra normal e grande e o nome do bastão comprido.
+- o pente fino de 30/12/2026, no Android 15, com o código do programa do computador: troca de brinco com leitura ruim no meio, girar a tela e fechar a janela; pergunta de peso que sobrevive a leitura corrompida; toque duplo; animal vendido com o mesmo número; fazenda renomeada; mudança de fuso; ponto interrompido. São 45 simulações, e todas passam.
+
+- a balança, no Android 11 e no 15, e a venda, no 15, com uma balança Bluetooth simulada e o código do programa do computador: peso firme e balançando, mensagem partida em pedaços, formato desconhecido, peso digitado, confirmação ligada e desligada, pesagem no manejo, telas pequenas e letra grande, ida e volta de uma venda de 6 animais com o mesmo total ao centavo dos dois lados e segundo envio sem duplicar.
+
+### Pente fino de 30/12/2026 (versão 0.18)
+
+Cinco revisores olharam os dois programas. No aplicativo, as decisões que saíram dali:
+
+- **A troca de brinco e a pergunta em aberto são estado que uma leitura ruim não pode apagar.** `BastaoApp.receive` devolve a leitura corrompida ou não reconhecida sem tocar em `waiting` nem em `swapping`.
+- **O manejo é o trabalho, e não o item.** `HandlingStore.finishedJobs()` agrupa pela coluna `job`, que já existia. A tela, o histórico e a contagem do que falta enviar usam o grupo. O arquivo de troca continua mandando item por item: o formato não mudou.
+- **Um lugar só para a troca.** `ReaderActivity.sendToComputer` mostra o que falta enviar sem marcar nada como enviado (`pendingText`) e a hora da última troca (`BastaoApp.exchangedAt`, gravada quando um arquivo do computador entra).
+- **O dia do manejo é do fuso em que foi feito.** O fuso fica guardado, e a mudança de fuso do celular não desloca as datas.
+- **O toque duplo é ignorado** nos botões do rodapé (400 ms).
+
+O que ficou de fora está na lista de limites do [pente fino no repositório do computador](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/REVISAO_2026-12-30.md).
 
 ## 12. Limites conhecidos
 
+- **A balança S3 de verdade nunca foi ligada ao aplicativo.** O formato do peso dela no Bluetooth não é conhecido, e a leitura automática pode precisar de um acerto depois da primeira ligação. O aplicativo não sabe a unidade: a balança tem de estar em kg.
 - **Apagar um campo no celular não apaga no computador:** campo vazio nunca apaga o que está lá, e o valor volta na próxima sincronização.
 - **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo desde a 0.8, só foi testado em simulação.
 - **Os pontos por GPS não foram testados num celular de verdade.** A precisão real depende do aparelho, do céu aberto e do tempo parado. O erro em metros é uma estimativa do próprio GPS.

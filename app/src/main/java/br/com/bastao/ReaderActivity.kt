@@ -86,7 +86,6 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     /** Esta tela usa a balança agora. */
     protected open val weighs get() = false
-    private var heldUpright = false
     private var confirmDialog: AlertDialog? = null
     private var confirmOf: Confirming? = null
 
@@ -230,10 +229,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     /** O que as telas do gado e a inicial têm no "•••". */
     protected fun commonMenu(menu: Menu) {
-        menu.item(R.string.sync, ::syncByBluetooth)
-        menu.item(R.string.transfer, ::sendFile)
-        menu.item(R.string.receive, ::chooseComputerFile)
-        menu.item(R.string.save_file, ::saveFile)
+        menu.item(R.string.exchange, ::sendToComputer)
         menu.item(R.string.set_clock, ::setClock)
         menu.item(R.string.erase_reader, ::eraseReader)
         menu.item(R.string.raw_title, ::showRawLines)
@@ -603,11 +599,6 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     /** Mostra a balança e a liga, se esta tela pesa agora. */
     private fun wakeScale() {
         if (weighs) app.scale.arrive() else app.scale.depart()
-        // Deitado, com a faixa da balança, não sobra altura para o número do animal: pesando, a tela fica em pé.
-        if (weighs != heldUpright) {
-            heldUpright = weighs
-            requestedOrientation = if (weighs) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
         onScale()
     }
 
@@ -934,12 +925,51 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     // --- arquivos
 
     /** Direto por Bluetooth, que também traz o que há de novo no computador, ou por um arquivo. */
+    /**
+     * Um lugar só para tudo o que sai do celular ou entra nele: o que falta enviar, quando foi a última troca,
+     * sincronizar, mandar e receber arquivo e guardar a cópia de segurança.
+     */
     protected fun sendToComputer() {
-        val ways = arrayOf(getString(R.string.sync), getString(R.string.send_file))
-        AlertDialog.Builder(this)
-            .setItems(ways) { _, i -> if (i == 0) syncByBluetooth() else sendFile() }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        val dp = resources.displayMetrics.density
+        val pad = (20 * dp).toInt()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        box.addView(TextView(this).apply { text = pendingText(); textSize = 16f; setPadding(0, 0, 0, pad / 2) })
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.exchange_title)
+            .setView(box)
+            .setNegativeButton(R.string.close, null)
+            .create()
+        val ways = listOf(
+            R.string.sync to ::syncByBluetooth, R.string.transfer to ::sendFile,
+            R.string.receive to ::chooseComputerFile, R.string.save_file to ::saveFile,
+        )
+        for ((title, action) in ways) box.addView(Button(this).apply {
+            setText(title)
+            isAllCaps = false
+            textSize = 16f
+            minHeight = (56 * dp).toInt()
+            setOnClickListener { dialog.dismiss(); action() }
+        })
+        dialog.show()
+    }
+
+    /** O que o computador ainda não recebeu, sem marcar nada como enviado, e a hora da última troca. */
+    private fun pendingText(): String {
+        val jobs = app.handlings.toSend().map { it.job.ifEmpty { it.key } }.distinct().size
+        val waiting = listOf(
+            R.plurals.pending_handlings to jobs,
+            R.plurals.pending_sales to app.sales.toSend().size,
+            R.plurals.pending_countings to app.herd.countingsToSend().size,
+            R.plurals.pending_sessions to app.stock.sessionsToSend().size,
+            R.plurals.pending_points to app.points.toSend().size,
+            R.plurals.pending_edits to app.herd.edits().size + app.stock.edits().size,
+        ).filter { it.second > 0 }.map { (text, n) -> resources.getQuantityString(text, n, n) }
+        val last = app.exchangedAt
+        return listOf(
+            if (waiting.isEmpty()) getString(R.string.pending_nothing) else getString(R.string.pending_some, waiting.joinToString(", ")),
+            if (last == 0L) getString(R.string.exchange_never)
+            else getString(R.string.exchange_last, SimpleDateFormat("dd/MM 'às' HH:mm", Locale("pt", "BR")).format(Date(last))),
+        ).joinToString("\n")
     }
 
     protected fun chooseComputerFile() {
@@ -982,6 +1012,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             }
         }
         app.receive(file)
+        app.exchangedAt = System.currentTimeMillis()
         if (file.divergences > 0) return Notice(
             Tone.REPEATED, getString(R.string.file_checked),
             resources.getQuantityString(R.plurals.divergences, file.divergences, file.divergences), getString(R.string.choose_on_computer)

@@ -2,6 +2,25 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.19 (30/12/2026)
+
+- **Venda de gado:** a tarefa **Vender**, no Manejo com gado. Cada animal lido entra na venda com o peso, e o app soma quilos, arrobas e valor, por arroba, por quilo ou por cabeça. O computador dá a baixa.
+- **Balança Datamars / Tru-Test S3 por Bluetooth**, ligada ao mesmo tempo que o bastão. Lê o brinco, pega o peso firme e segue, na venda e na pesagem do Manejo. Digitar continua valendo.
+- **Pedir confirmação**, no **•••**: liga ou desliga a pergunta antes de gravar cada animal.
+- **Falta provar com a balança de verdade.** O formato do peso dela no Bluetooth não é conhecido. Se o app não entender, ele avisa, aceita o peso digitado e guarda o que recebeu em **••• → Registro da balança**, para compartilhar.
+- O banco passa para a versão 8, e os dados continuam. O arquivo de troca segue no formato 7, com as vendas a mais. A baixa precisa do programa do computador que tem a venda.
+
+## 0.18 (30/12/2026)
+
+- **Manejo num cartão só:** as vacinas e a pesagem feitas juntas aparecem como um manejo, com os animais e tudo o que cada um recebeu, e vão juntas ao computador. O botão **Histórico**, na tela de Manejo, mostra todos os já feitos.
+- **Enviar, receber e backup num lugar só:** **••• → Enviar, receber e backup…** (ou o botão **Enviar**) mostra o que falta mandar, quando foi a última troca com o computador e os quatro caminhos: sincronizar, enviar arquivo, receber arquivo e guardar cópia.
+- **Corrigido, troca de brinco e perguntas:** uma leitura ruim não apaga mais a troca em andamento nem a pergunta em aberto (peso, diagnóstico). Ler de novo o mesmo animal repete a pergunta.
+- **Som e vibração a cada leitura** (liga e desliga em **•••**). O botão do bastão fica amarelo quando ele cai ou a bateria está em 20% ou menos.
+- **IATF:** o cartão diz "atrasado N dias" e quantos faltam, e a etapa pela metade continua sendo a próxima. Quem pulou o D8 aparece com "Sem D8".
+- **Corrigido, troca com o computador:** animal vendido não é mais confundido com o do rebanho de mesmo número; a fazenda vai com o número dela; o dia do manejo não muda se o fuso do celular mudar.
+- Ponto do GPS interrompido avisa em vez de sumir; mapa baixado vazio conta como falha; toque duplo não abre duas janelas; Contagem, Estoque, Animais e Manejo ficam em pé.
+- O banco e o arquivo de troca não mudaram (formato 7). O par no computador é o pente fino de 30/12/2026.
+
 ## 0.17.2 (30/12/2026)
 
 - **Corrigido:** a 0.17.1 não instalava por cima da 0.17. O Android respondia que o pacote entrava em conflito com o já instalado. Faltava, na troca de chave, deixar a chave antiga como dona das permissões que o aplicativo já tinha declarado.
