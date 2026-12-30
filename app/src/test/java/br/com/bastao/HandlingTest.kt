@@ -28,6 +28,17 @@ class HandlingTest {
         assertFalse(HandlingRules.isOver(stages(emptySet(), emptySet(), emptySet())))
     }
 
+    /** Pente fino de 30/12/2026: a etapa começada e incompleta continua sendo a próxima, e quem pulou uma é avisado. */
+    @Test fun etapaAtrasadaEPulada() {
+        val all = setOf(1L, 2L, 3L)
+        val half = listOf(IatfStage(0, all, all), IatfStage(8, setOf(1L), all), IatfStage(10, emptySet(), all))
+        assertEquals("o D8 ficou pela metade", 8, HandlingRules.nextDay(half))
+        assertEquals(10, HandlingRules.nextDay(half.map { if (it.day == 8) it.copy(done = all) else it }))
+        assertEquals(listOf(8), HandlingRules.skippedDays(half, 10, 2L))
+        assertEquals(emptyList<Int>(), HandlingRules.skippedDays(half, 10, 1L))
+        assertEquals("quem não passou no D0 não pulou nada", emptyList<Int>(), HandlingRules.skippedDays(half, 10, 9L))
+    }
+
     @Test fun pesoEResultado() {
         for ((typed, value) in listOf("402" to "402", "402.50" to "402,5", " 30,25 KG" to "30,25", "400,00" to "400")) {
             assertEquals(value, HandlingRules.parseValue(HandlingType.WEIGHING, typed))

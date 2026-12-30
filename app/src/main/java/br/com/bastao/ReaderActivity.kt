@@ -86,6 +86,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     /** A troca por Bluetooth em andamento; existe enquanto a janela do código está aberta. */
     private var syncLink: ComputerLink? = null
+    protected val syncing get() = syncLink != null
 
     /** O que um bastão em modo teclado (HID) já digitou; Enter termina a leitura. */
     private val typed = StringBuilder()
@@ -109,6 +110,10 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         sideAction = findViewById(R.id.side_action)
         optionAction = findViewById(R.id.option_action)
         mainAction = findViewById(R.id.main_action)
+        // Em celular pequeno ou com letra grande, a letra encolhe em vez de cortar "Finalizar".
+        if (Build.VERSION.SDK_INT >= 26) for (b in listOf(sideAction, optionAction, mainAction)) {
+            b.setAutoSizeTextTypeUniformWithConfiguration(13, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
         findViewById<ListView>(R.id.list).adapter = cards
 
         // A cor vai até as bordas do celular; o conteúdo fica fora das barras do sistema.
@@ -195,6 +200,10 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         super.onStart()
         app.listener = this
         modeChanged()
+        if (app.missedErrors > 0) { // com a tela apagada ninguém viu o vermelho
+            toast(resources.getQuantityString(R.plurals.missed_errors, app.missedErrors, app.missedErrors))
+            app.missedErrors = 0
+        }
     }
 
     override fun onStop() {
@@ -212,13 +221,11 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     /** O que as telas do gado e a inicial têm no "•••". */
     protected fun commonMenu(menu: Menu) {
-        menu.item(R.string.sync, ::syncByBluetooth)
-        menu.item(R.string.transfer, ::sendFile)
-        menu.item(R.string.receive, ::chooseComputerFile)
-        menu.item(R.string.save_file, ::saveFile)
+        menu.item(R.string.exchange, ::sendToComputer)
         menu.item(R.string.set_clock, ::setClock)
         menu.item(R.string.erase_reader, ::eraseReader)
         menu.item(R.string.raw_title, ::showRawLines)
+        menu.add(R.string.sound).setCheckable(true).setChecked(app.soundOn).setOnMenuItemClickListener { app.soundOn = !app.soundOn; true }
     }
 
     protected fun Menu.item(title: Int, action: () -> Unit) {
@@ -252,7 +259,6 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     override fun onScan(scan: Scan) {
         refresh()
-        vibrate(if (scan.result.good) longArrayOf(0, 80) else longArrayOf(0, 200, 120, 200))
     }
 
     /** O número grande no canto: quantos já foram. */
@@ -489,7 +495,15 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     protected fun button(button: Button, text: Int, action: () -> Unit) {
         button.visibility = View.VISIBLE
         button.setText(text)
-        button.setOnClickListener { action() }
+        button.setOnClickListener { if (notDoubleTap()) action() }
+    }
+
+    private var tappedAt = -1_000L
+
+    /** O segundo toque de um toque duplo abriria duas janelas iguais, e a de baixo ficaria valendo depois da primeira. */
+    protected fun notDoubleTap(): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        return (now - tappedAt !in 1..400).also { if (it) tappedAt = now }
     }
 
     protected fun findAnimal() = askAnimal(R.string.find_animal, R.string.find) { text ->
@@ -548,9 +562,9 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     override fun onConnectionChanged() {
         connectButton.text = when (app.connectionState) {
-            ConnectionState.DISCONNECTED -> getString(R.string.connect)
+            ConnectionState.DISCONNECTED -> getString(if (app.readerDropped) R.string.reader_dropped else R.string.connect)
             ConnectionState.CONNECTING -> getString(R.string.status_connecting)
-            ConnectionState.CONNECTED -> app.battery?.let { getString(R.string.status_battery, it) }
+            ConnectionState.CONNECTED -> app.battery?.let { getString(if (it <= LOW_BATTERY) R.string.status_low_battery else R.string.status_battery, it) }
                 ?: getString(R.string.status_connected)
         }
         connectButton.contentDescription = when (app.connectionState) {
@@ -564,7 +578,10 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     /** Sem bastão, o botão chama a atenção; conectado, ele só informa. */
     private fun paintConnect() {
         val calls = app.connectionState != ConnectionState.CONNECTED
-        paintPill(connectButton, calls, tone.card, tone.text)
+        // Amarelo quando o bastão caiu sozinho ou está quase sem bateria: é o que mais para o trabalho no curral.
+        val alert = app.readerDropped || (app.battery ?: 100) <= LOW_BATTERY
+        if (alert && tone.isLight) paintPill(connectButton, true, Tone.REPEATED.text, Tone.REPEATED.background) // no fundo amarelo, invertida
+        else if (alert) paintPill(connectButton, true, Tone.REPEATED.background, Tone.REPEATED.text) else paintPill(connectButton, calls, tone.card, tone.text)
         connectButton.compoundDrawableTintList = connectButton.textColors
     }
 
@@ -786,12 +803,50 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     // --- arquivos
 
     /** Direto por Bluetooth, que também traz o que há de novo no computador, ou por um arquivo. */
+    /**
+     * Um lugar só para tudo o que sai do celular ou entra nele: o que falta enviar, quando foi a última troca,
+     * sincronizar, mandar e receber arquivo e guardar a cópia de segurança.
+     */
     protected fun sendToComputer() {
-        val ways = arrayOf(getString(R.string.sync), getString(R.string.send_file))
-        AlertDialog.Builder(this)
-            .setItems(ways) { _, i -> if (i == 0) syncByBluetooth() else sendFile() }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        val dp = resources.displayMetrics.density
+        val pad = (20 * dp).toInt()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        box.addView(TextView(this).apply { text = pendingText(); textSize = 16f; setPadding(0, 0, 0, pad / 2) })
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.exchange_title)
+            .setView(box)
+            .setNegativeButton(R.string.close, null)
+            .create()
+        val ways = listOf(
+            R.string.sync to ::syncByBluetooth, R.string.transfer to ::sendFile,
+            R.string.receive to ::chooseComputerFile, R.string.save_file to ::saveFile,
+        )
+        for ((title, action) in ways) box.addView(Button(this).apply {
+            setText(title)
+            isAllCaps = false
+            textSize = 16f
+            minHeight = (56 * dp).toInt()
+            setOnClickListener { dialog.dismiss(); action() }
+        })
+        dialog.show()
+    }
+
+    /** O que o computador ainda não recebeu, sem marcar nada como enviado, e a hora da última troca. */
+    private fun pendingText(): String {
+        val jobs = app.handlings.toSend().map { it.job.ifEmpty { it.key } }.distinct().size
+        val waiting = listOf(
+            R.plurals.pending_handlings to jobs,
+            R.plurals.pending_countings to app.herd.countingsToSend().size,
+            R.plurals.pending_sessions to app.stock.sessionsToSend().size,
+            R.plurals.pending_points to app.points.toSend().size,
+            R.plurals.pending_edits to app.herd.edits().size + app.stock.edits().size,
+        ).filter { it.second > 0 }.map { (text, n) -> resources.getQuantityString(text, n, n) }
+        val last = app.exchangedAt
+        return listOf(
+            if (waiting.isEmpty()) getString(R.string.pending_nothing) else getString(R.string.pending_some, waiting.joinToString(", ")),
+            if (last == 0L) getString(R.string.exchange_never)
+            else getString(R.string.exchange_last, SimpleDateFormat("dd/MM 'às' HH:mm", Locale("pt", "BR")).format(Date(last))),
+        ).joinToString("\n")
     }
 
     protected fun chooseComputerFile() {
@@ -833,6 +888,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             }
         }
         app.receive(file)
+        app.exchangedAt = System.currentTimeMillis()
         if (file.divergences > 0) return Notice(
             Tone.REPEATED, getString(R.string.file_checked),
             resources.getQuantityString(R.plurals.divergences, file.divergences, file.divergences), getString(R.string.choose_on_computer)
@@ -995,6 +1051,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     protected fun toast(message: Int) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
     private companion object {
+        const val LOW_BATTERY = 20
         val TABS = listOf(
             R.id.mode_home to Mode.HOME, R.id.mode_entry to Mode.ENTRY, R.id.mode_exit to Mode.EXIT, R.id.mode_check to Mode.CHECK,
             R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING, R.id.mode_handling to Mode.HANDLING,

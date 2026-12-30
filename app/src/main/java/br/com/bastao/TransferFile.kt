@@ -62,7 +62,7 @@ object TransferFile {
     private fun counting(c: Counting, items: List<CountItem>) = compact(
         "nome" to c.name, "fazenda" to c.farm.name, "lote" to c.lot, "responsavel" to c.responsible,
         "inicio" to formatDate(c.startedAt), "fim" to formatDate(checkNotNull(c.finishedAt))
-    ).put("fazenda_nova", c.farm.isLocal).put("itens", array(items.sortedBy { it.id }) { i ->
+    ).put("fazenda_nova", c.farm.isLocal).withFarmNumber(c.farm).put("itens", array(items.sortedBy { it.id }) { i ->
         compact(
             "chip" to i.chip, "visual" to i.visual, "marca_fogo" to i.brand, "lido_em" to formatDate(i.readAt),
             "resultado" to i.result.key, "detalhe" to i.detail, "linha_do_bastao" to i.rawLine
@@ -78,7 +78,7 @@ object TransferFile {
         "inseminador" to h.fields.inseminator, "observacao" to h.fields.note, "fazenda" to h.farm.name,
         "categoria" to h.category, "data" to dayKey(h.date), "inicio" to formatDate(h.startedAt),
         "fim" to formatDate(checkNotNull(h.finishedAt)), "lote" to h.job
-    ).put("fazenda_nova", h.farm.isLocal).apply {
+    ).put("fazenda_nova", h.farm.isLocal).withFarmNumber(h.farm).apply {
         if (h.iatf != null) put("iatf", h.iatf.key).put("dia", h.day)
     }.put("animais", array(items.sortedBy { it.id }) { i ->
         compact(
@@ -143,3 +143,6 @@ object TransferFile {
     private fun quote(value: String) =
         if (value.any { it == ';' || it == '"' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
 }
+
+/** O número da fazenda no computador: com ele, mudar o nome dela lá não impede de receber o que foi feito aqui. */
+private fun org.json.JSONObject.withFarmNumber(farm: Farm) = apply { if (!farm.isLocal) put("fazenda_numero", farm.id) }

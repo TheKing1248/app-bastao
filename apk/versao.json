@@ -1,13 +1,16 @@
 {
- "codigo": 23,
- "versao": "0.17.2",
+ "codigo": 24,
+ "versao": "0.18",
  "formato": 7,
- "arquivo": "bastao-0.17.2.apk",
- "sha256": "456bf9664c8f528eb94dcf25d4d5bd4a389274cc271dac9d8b2765e6cff941cd",
- "tamanho": 3067378,
+ "arquivo": "bastao-0.18.apk",
+ "sha256": "25c19ba2f93f666b150e48b6da70ea8ab06e5954f6d7152f22bafc75dcb06c78",
+ "tamanho": 3087858,
  "novidades": [
-  "Corrigido: a 0.17.1 não instalava por cima da 0.17. O Android respondia que o pacote entrava em conflito com o já instalado. Faltava, na troca de chave, deixar a chave antiga como dona das permissões que o aplicativo já tinha declarado.",
-  "É a primeira versão assinada com a chave do dono que atualiza sem desinstalar. Os dados continuam no celular.",
-  "O aplicativo em si não mudou."
+  "Manejo num cartão só: as vacinas e a pesagem feitas juntas aparecem como um manejo, com os animais e tudo o que cada um recebeu, e vão juntas ao computador. O botão Histórico, na tela de Manejo, mostra todos os já feitos.",
+  "Enviar, receber e backup num lugar só: ••• → Enviar, receber e backup… (ou o botão Enviar) mostra o que falta mandar, quando foi a última troca com o computador e os quatro caminhos: sincronizar, enviar arquivo, receber arquivo e guardar cópia.",
+  "Corrigido, troca de brinco e perguntas: uma leitura ruim não apaga mais a troca em andamento nem a pergunta em aberto (peso, diagnóstico). Ler de novo o mesmo animal repete a pergunta.",
+  "Som e vibração a cada leitura (liga e desliga em •••). O botão do bastão fica amarelo quando ele cai ou a bateria está em 20% ou menos.",
+  "IATF: o cartão diz \"atrasado N dias\" e quantos faltam, e a etapa pela metade continua sendo a próxima. Quem pulou o D8 aparece com \"Sem D8\".",
+  "Corrigido, troca com o computador: animal vendido não é mais confundido com o do rebanho de mesmo número; a fazenda vai com o número dela; o dia do manejo não muda se o fuso do celular mudar."
  ]
 }

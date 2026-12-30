@@ -536,6 +536,19 @@ Também foram simulados, fora do repositório:
 - o mapa, no Android 15, com quadrados reais de outro lugar e um servidor simulado: pequeno e aberto, arrastar, voltar, com mapa guardado, sem internet, em tela pequena, e a escolha da área em pé e deitado (cantos, arrastar, limite e download);
 - a tela inicial em pé e deitada, com letra normal e grande e com o aviso de uma troca;
 - a atualização, no Android 15, com um GitHub simulado: o botão, as novidades, o download conferido, arquivo com um byte trocado, pacote de outro aplicativo, sem internet, versão que muda o formato, saída no meio do download e a limpeza depois de atualizado. O botão na barra de cima em telas de 320 e 360 dp, com letra normal e grande e o nome do bastão comprido.
+- o pente fino de 30/12/2026, no Android 15, com o código do programa do computador: troca de brinco com leitura ruim no meio, girar a tela e fechar a janela; pergunta de peso que sobrevive a leitura corrompida; toque duplo; animal vendido com o mesmo número; fazenda renomeada; mudança de fuso; ponto interrompido. São 45 simulações, e todas passam.
+
+### Pente fino de 30/12/2026 (versão 0.18)
+
+Cinco revisores olharam os dois programas. No aplicativo, as decisões que saíram dali:
+
+- **A troca de brinco e a pergunta em aberto são estado que uma leitura ruim não pode apagar.** `BastaoApp.receive` devolve a leitura corrompida ou não reconhecida sem tocar em `waiting` nem em `swapping`.
+- **O manejo é o trabalho, e não o item.** `HandlingStore.finishedJobs()` agrupa pela coluna `job`, que já existia. A tela, o histórico e a contagem do que falta enviar usam o grupo. O arquivo de troca continua mandando item por item: o formato não mudou.
+- **Um lugar só para a troca.** `ReaderActivity.sendToComputer` mostra o que falta enviar sem marcar nada como enviado (`pendingText`) e a hora da última troca (`BastaoApp.exchangedAt`, gravada quando um arquivo do computador entra).
+- **O dia do manejo é do fuso em que foi feito.** O fuso fica guardado, e a mudança de fuso do celular não desloca as datas.
+- **O toque duplo é ignorado** nos botões do rodapé (400 ms).
+
+O que ficou de fora está na lista de limites do [pente fino no repositório do computador](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/REVISAO_2026-12-30.md).
 
 ## 12. Limites conhecidos
 

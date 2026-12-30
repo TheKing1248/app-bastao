@@ -106,6 +106,13 @@ class HandlingStore(
     /** O mais recente primeiro. */
     fun finished(): List<Handling> = handlings("h.finished_at IS NOT NULL")
 
+    /**
+     * Os já feitos, agrupados pelo trabalho: as vacinas e a pesagem do mesmo dia de curral são um manejo só.
+     * O mais recente primeiro; dentro de cada um, na ordem em que foram postos.
+     */
+    fun finishedJobs(): List<List<Handling>> =
+        finished().groupBy { it.job.ifEmpty { it.key } }.values.map { it.reversed() }
+
     /** Os que o computador ainda não confirmou, na ordem em que foram feitos. */
     fun toSend(): List<Handling> = handlings("h.finished_at IS NOT NULL AND h.received = 0").reversed()
 
@@ -131,7 +138,7 @@ class HandlingStore(
      * Lança [HandlingRefused] com o que falta, sem gravar nada.
      */
     fun start(plan: List<Planned>, chooseFarm: () -> Farm, date: Long, category: String, now: Long) {
-        check(open() == null)
+        if (open() != null) throw HandlingRefused("Já há um manejo em andamento.")
         if (plan.isEmpty()) throw HandlingRefused("Escolha pelo menos um manejo.")
         if (date > now) throw HandlingRefused("A data não pode ser no futuro.")
         val profile = Profile.checked(Profile(category = category))

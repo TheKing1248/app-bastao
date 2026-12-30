@@ -147,6 +147,7 @@ class CountActivity : ReaderActivity() {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val farmName = farm.value()
             if (farmName.isEmpty()) return@setOnClickListener toast(R.string.farm_needed)
+            if (app.herd.openCounting() != null) return@setOnClickListener dialog.dismiss() // a janela de um toque duplo
             app.herd.start(
                 name.value().ifEmpty { getString(R.string.new_count) }, app.herd.farmNamed(farmName),
                 if (lot.position == 0) "" else lot.value(), responsible.value(), registers.isChecked,

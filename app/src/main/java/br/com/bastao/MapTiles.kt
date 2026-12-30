@@ -138,6 +138,7 @@ class MapTiles(private val saved: File, private val seen: File, private val fetc
         val bytes = AtomicLong()
         val running = AtomicInteger(DOWNLOADERS)
         val why = java.util.concurrent.atomic.AtomicReference(End.DONE)
+        val fetched = ConcurrentLinkedQueue<java.io.File>()
         // Um dos lugares fica livre para o mapa que está na tela.
         repeat(DOWNLOADERS) {
             workers.execute {
@@ -153,6 +154,7 @@ class MapTiles(private val saved: File, private val seen: File, private val fetc
                                 break
                             }
                             file.store(data)
+                            fetched += file
                         }
                         job.count.incrementAndGet()
                         onChange()
@@ -162,6 +164,11 @@ class MapTiles(private val saved: File, private val seen: File, private val fetc
                     }
                 }
                 if (running.decrementAndGet() == 0) {
+                    // Tudo o que veio está vazio: o servidor não tem o mapa nesse endereço. Não dizer "Mapa guardado".
+                    if (why.get() == End.DONE && !job.stop.get() && fetched.size >= EMPTY_MEANS_FAILURE && bytes.get() == 0L) {
+                        fetched.forEach { it.delete() }
+                        why.set(End.NO_INTERNET)
+                    }
                     job.end = if (job.stop.get() && why.get() == End.DONE) End.CANCELLED else why.get()
                     offlineUntil = 0
                     onChange()
@@ -214,6 +221,7 @@ class MapTiles(private val saved: File, private val seen: File, private val fetc
         private const val RETRY = 30_000L
         private const val WAIT = 1_500L
         private const val TILE_LIMIT = 5 * 1024 * 1024
+        private const val EMPTY_MEANS_FAILURE = 4 // quadrados vazios seguidos que já não são "um pedaço de mar"
 
         private fun fromServer(tile: Tile): ByteArray {
             val url = URL("https://tiles.openfreemap.org/planet/latest/${tile.z}/${tile.x}/${tile.y}.pbf")
