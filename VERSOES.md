@@ -2,6 +2,14 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.19 (30/12/2026)
+
+- **Venda de gado:** a tarefa **Vender**, no Manejo com gado. Cada animal lido entra na venda com o peso, e o app soma quilos, arrobas e valor, por arroba, por quilo ou por cabeça. O computador dá a baixa.
+- **Balança Datamars / Tru-Test S3 por Bluetooth**, ligada ao mesmo tempo que o bastão. Lê o brinco, pega o peso firme e segue, na venda e na pesagem do Manejo. Digitar continua valendo.
+- **Pedir confirmação**, no **•••**: liga ou desliga a pergunta antes de gravar cada animal.
+- **Falta provar com a balança de verdade.** O formato do peso dela no Bluetooth não é conhecido. Se o app não entender, ele avisa, aceita o peso digitado e guarda o que recebeu em **••• → Registro da balança**, para compartilhar.
+- O banco passa para a versão 8, e os dados continuam. O arquivo de troca segue no formato 7, com as vendas a mais. A baixa precisa do programa do computador que tem a venda.
+
 ## 0.18 (30/12/2026)
 
 - **Manejo num cartão só:** as vacinas e a pesagem feitas juntas aparecem como um manejo, com os animais e tudo o que cada um recebeu, e vão juntas ao computador. O botão **Histórico**, na tela de Manejo, mostra todos os já feitos.

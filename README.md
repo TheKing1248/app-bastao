@@ -2,7 +2,7 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Abre com os mesmos três botões: **Estoque de brincos**, para o que ainda não está no gado, **Manejo com gado**, para tudo que se faz no animal, e **Pontos da fazenda**, para marcar cochos, porteiras e cercas com o GPS. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.18)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.18.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.19)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.19.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
@@ -10,7 +10,7 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.18.** Ela traz o pente fino de 30/12/2026: correções da troca de brinco e das perguntas, som a cada leitura, aviso de bastão caído, histórico de manejos e a tela única de envio e backup. Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.19.** Ela traz a **venda de gado** e a **balança Datamars / Tru-Test S3** ligada ao mesmo tempo que o bastão, com o peso entrando sozinho. O formato do peso no Bluetooth da S3 ainda não é conhecido: até a primeira ligação com a balança de verdade, conte com o peso digitado. Veja [Usar a balança](#usar-a-balança). Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -33,6 +33,9 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 - **Conta o rebanho** por fazenda ou lote: cada leitura diz qual é o animal, já conta e mostra quantos faltam. Também conta **do zero**, sem ter recebido nada do computador, e cadastra os animais novos.
 - **Registra os manejos:** IATF com D0, D8 e D10, remédio, vacina, cura, pesagem, diagnóstico de gestação, parto, monta, cio, aborto, ordenha e o resto do que o Fertili 360 pede. Tudo fica no **perfil do animal**, com categoria, sexo e idade.
 - **Listas de manejos:** cada animal que passa recebe a lista toda, como "Compra de gado". Dá para mudar a lista no meio do trabalho.
+- **Vende o gado:** cada animal lido entra na venda com o peso, e o app soma quilos, arrobas e valor. O computador dá a baixa.
+- **Liga na balança Datamars / Tru-Test S3** junto com o bastão: lê o brinco, pega o peso firme e segue para o próximo, na venda e na pesagem do manejo.
+- **Pede confirmação antes de gravar**, se você ligar essa opção.
 - **Troca o brinco** perdido ou estragado, e o animal continua com o mesmo histórico.
 - **Marca os pontos da fazenda com o GPS:** cocho de água, cocho de ração, cocho de sal, porteira, curral, represa, poço, cerca e o que mais você escrever. Eles vão para o mapa do computador.
 - **Mostra um mini mapa** com os pontos e onde você está, sobre o mapa do OpenStreetMap, que pode ser **baixado para usar sem internet**.
@@ -60,6 +63,7 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 |---|---|
 | **Contagem** | Conta os **animais do rebanho**, de uma fazenda ou lote. |
 | **Manejo** | Registra o que foi feito em cada animal. |
+| **Vender** | Vende o gado, com o peso da balança. |
 | **Animais** | Diz de quem é o brinco, mostra o rebanho e troca brinco. Ler só consulta. |
 
 Um brinco lido na tela inicial só é consultado: o app abre **Animais** se ele está num animal, ou **Brincos** se não está.
@@ -117,6 +121,28 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 - **Chip sem animal:** o perfil é criado na hora, com a fazenda e a "categoria dos sem perfil".
 - **Perfil:** toque no animal e em **Abrir o perfil**, ou use **••• → Procurar animal**. Em **Editar perfil** dá para escrever categoria, sexo, idade, raça e marca de fogo.
 - **Engano:** toque no animal da lista e em **Tirar deste trabalho**.
+
+### Vender gado
+
+![Telas da venda](docs/imagens/venda.png)
+
+1. Em **Manejo com gado → Vender**, toque em **Nova venda**. Diga a fazenda, o comprador e o preço: por arroba, por quilo vivo ou por cabeça. O preço pode ficar para depois.
+2. Passe o bastão com o animal na balança. A tela fica **verde** com o peso, e ele já está na venda. Sem balança, digite o peso.
+3. Toque em **Finalizar** e, quando puder, sincronize. O computador dá a baixa dos animais como vendidos.
+
+- Quem entrou sem peso aparece como **Ainda sem peso**. Toque nele para pesar de novo, digitar ou tirar da venda.
+- Preço, comprador, data e documento mudam em **Combinado da venda**. O rendimento de carcaça começa em 50%.
+- Venda finalizada que ainda não foi enviada pode ser corrigida ou apagada.
+
+### Usar a balança
+
+1. Deixe a balança em **quilos** e ligada. Numa venda ou num manejo com pesagem, toque em **Conectar a balança** e escolha a S3. O bastão continua ligado: os dois funcionam juntos.
+2. Leia o brinco. Quando o peso firmar, o app grava e fica pronto para o próximo animal, sem você tocar no celular.
+3. **Um peso serve para um animal só.** O próximo só vale depois que a balança esvaziar.
+
+**Pedir confirmação**, no **•••**, liga ou desliga a pergunta antes de gravar cada animal. Desligada, o app grava direto.
+
+**Se aparecer "o app ainda não entende o peso dela":** digite o peso do visor e siga trabalhando. O app guarda o que a balança mandou. Em **••• → Registro da balança**, toque em **Compartilhar**: é com isso que a leitura automática pode ser acertada para a S3.
 
 ### Marcar os pontos da fazenda
 

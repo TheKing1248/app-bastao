@@ -17,7 +17,8 @@ object TransferFile {
         handlings: List<Pair<Handling, List<HandlingItem>>> = emptyList(),
         profiles: List<Pair<Animal, Edit>> = emptyList(),
         lists: Pair<List<SavedList>, List<String>> = emptyList<SavedList>() to emptyList(),
-        points: List<FieldPoint> = emptyList()
+        points: List<FieldPoint> = emptyList(),
+        sales: List<Pair<Sale, List<SaleItem>>> = emptyList()
     ): String = Envelope.wrap(
         FORMAT, JSONObject()
             .put("gerado_em", formatDate(now))
@@ -36,6 +37,7 @@ object TransferFile {
                 JSONObject().put("chave", l.key).put("nome", l.name).put("itens", SavedList.toJson(l.items))
             }.apply { for (key in lists.second) put(JSONObject().put("chave", key).put("apagado", true)) })
             .put("pontos", array(points, ::point))
+            .put("vendas", array(sales) { (sale, items) -> sale(sale, items) })
     )
 
     /** Só os campos que mudaram. "antes" tem os mesmos campos, com o valor do computador que o celular conhecia. */
@@ -94,6 +96,20 @@ object TransferFile {
     private fun point(p: FieldPoint) = compact(
         "chave" to p.key, "tipo" to p.type, "observacao" to p.note, "fazenda" to p.farm, "marcado_em" to formatDate(p.takenAt)
     ).put("fazenda_nova", p.farmIsNew).put("latitude", p.latitude).put("longitude", p.longitude).put("precisao", p.accuracy)
+
+    private fun sale(s: Sale, items: List<SaleItem>) = compact(
+        "chave" to s.key, "fazenda" to s.farm.name, "comprador" to s.buyer, "documento" to s.document,
+        "preco" to s.price?.stored.orEmpty(), "data" to dayKey(s.date), "observacao" to s.note, "inicio" to formatDate(s.startedAt),
+        "fim" to formatDate(checkNotNull(s.finishedAt))
+    ).put("fazenda_nova", s.farm.isLocal).withFarmNumber(s.farm).put("animais", array(items.sortedBy { it.id }) { i ->
+        compact(
+            "chip" to i.chip, "visual" to i.visual, "marca_fogo" to i.brand, "kg" to i.kg, "passou_em" to formatDate(i.passedAt),
+            "linha_do_bastao" to i.rawLine
+        ).apply {
+            if (i.animalId > 0) put("animal", i.animalId)
+            if (i.fromScale) put("da_balanca", true)
+        }
+    })
 
     private fun <T> array(items: List<T>, write: (T) -> JSONObject) = JSONArray(items.map(write))
 

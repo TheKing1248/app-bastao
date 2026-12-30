@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.EditText
@@ -144,4 +145,10 @@ class Form(private val activity: Activity) {
         }
         return dialog
     }
+}
+
+/** A escolha de uma lista mudou; também é chamada quando ela aparece. */
+fun onSelect(action: (Int) -> Unit) = object : AdapterView.OnItemSelectedListener {
+    override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) = action(position)
+    override fun onNothingSelected(parent: AdapterView<*>?) = Unit
 }

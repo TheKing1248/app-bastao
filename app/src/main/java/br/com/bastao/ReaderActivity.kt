@@ -84,6 +84,11 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         private set
     private var searchDialog: AlertDialog? = null
 
+    /** Esta tela usa a balança agora. */
+    protected open val weighs get() = false
+    private var confirmDialog: AlertDialog? = null
+    private var confirmOf: Confirming? = null
+
     /** A troca por Bluetooth em andamento; existe enquanto a janela do código está aberta. */
     private var syncLink: ComputerLink? = null
     protected val syncing get() = syncLink != null
@@ -177,6 +182,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             Mode.HOME -> MainActivity::class.java
             Mode.COUNTING -> CountActivity::class.java
             Mode.HANDLING -> HandlingActivity::class.java
+            Mode.SELLING -> SaleActivity::class.java
             Mode.ANIMALS -> AnimalsActivity::class.java
             Mode.POINTS -> PointsActivity::class.java
             else -> StockActivity::class.java
@@ -210,6 +216,8 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         searchDialog?.dismiss() // encerra a busca, que gasta bateria
         searchDialog = null
         syncLink?.cancel()
+        closeConfirming()
+        app.scale.depart()
         if (app.listener === this) app.listener = null
         super.onStop()
     }
@@ -351,6 +359,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         }
         findViewById<Button>(R.id.more).let { paintPill(it, false, tone.text, tone.background) }
         paintConnect()
+        wakeScale()
         WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = tone.isLight
     }
 
@@ -585,6 +594,114 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         connectButton.compoundDrawableTintList = connectButton.textColors
     }
 
+    // --- balança
+
+    /** Mostra a balança e a liga, se esta tela pesa agora. */
+    private fun wakeScale() {
+        if (weighs) app.scale.arrive() else app.scale.depart()
+        onScale()
+    }
+
+    override fun onScale() {
+        val box = findViewById<View>(R.id.scale)
+        box.visibility = if (weighs) View.VISIBLE else View.GONE
+        makeRoomForScale(box)
+        if (!weighs) return
+        val scale = app.scale
+        val now = scale.platform.now
+        val firm = scale.platform.firm != null
+        findViewById<TextView>(R.id.scale_state).setText(
+            when {
+                scale.state == ConnectionState.DISCONNECTED -> R.string.scale_connect
+                scale.state == ConnectionState.CONNECTING -> R.string.scale_searching
+                scale.isUnknown -> R.string.scale_unknown
+                now == null -> R.string.scale_silent
+                scale.platform.isEmpty -> R.string.scale_empty
+                app.confirming?.weight != null -> R.string.scale_confirm
+                scale.platform.used -> R.string.scale_used
+                firm -> R.string.scale_firm
+                else -> R.string.scale_moving
+            }
+        )
+        findViewById<TextView>(R.id.scale_kg).text = now?.let { getString(R.string.in_kg, SaleWeight.show(it.kg)) }.orEmpty()
+        val calls = scale.state == ConnectionState.DISCONNECTED
+        val good = firm && tone != Tone.OK
+        box.background = roundedButton(if (calls) tone.text else if (good) Tone.OK.background else tone.card, dp(18).toFloat())
+        val color = if (calls) tone.background else if (good) Tone.OK.text else tone.text
+        for (id in intArrayOf(R.id.scale_state, R.id.scale_kg)) findViewById<TextView>(id).setTextColor(color)
+        box.setOnClickListener { if (calls) chooseReader(scale = true) else showScaleMenu(box) }
+    }
+
+    /** Em tela baixa, a faixa da balança encolhe e a lista cede lugar ao painel, que é o que se lê de longe. */
+    private fun makeRoomForScale(box: View) {
+        val low = weighs && resources.configuration.screenHeightDp < LOW_SCREEN_DP
+        box.layoutParams = box.layoutParams.apply { height = dp(if (low) 44 else 60) }
+        findViewById<TextView>(R.id.scale_kg).textSize = if (low) 24f else 30f
+        findViewById<TextView>(R.id.scale_state).textSize = if (low) 15f else 17f
+        val list = findViewById<View>(R.id.list)
+        list.layoutParams = (list.layoutParams as LinearLayout.LayoutParams).apply { weight = if (low) 1.5f else 4f }
+    }
+
+    private fun showScaleMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            if (app.scale.platform.used) menu.item(R.string.weigh_again, app::weighAgain)
+            menu.item(R.string.scale_record, ::showScaleRecord)
+            menu.item(R.string.scale_other) { chooseReader(scale = true) }
+            menu.item(R.string.disconnect, app.scale::disconnect)
+            show()
+        }
+    }
+
+    /** O que a balança mandou, para descobrir o formato dela. */
+    protected fun showScaleRecord() {
+        val text = app.scale.record()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.scale_record)
+            .setMessage(text.ifEmpty { getString(R.string.scale_record_empty) })
+            .setNegativeButton(R.string.close, null)
+        if (text.isNotEmpty()) dialog.setPositiveButton(R.string.share) { _, _ -> sendText(text) }
+        dialog.show()
+    }
+
+    // --- confirmação antes de gravar
+
+    protected fun confirmMenu(menu: Menu) {
+        menu.add(R.string.confirm_entries).setCheckable(true).setChecked(app.confirmEntries).setOnMenuItemClickListener {
+            app.confirmEntries = !app.confirmEntries
+            toast(if (app.confirmEntries) R.string.confirm_on else R.string.confirm_off)
+            true
+        }
+    }
+
+    /** Com a confirmação ligada, põe a pergunta na tela e nos botões do rodapé. Devolve false se não há o que confirmar. */
+    protected fun showConfirming(): Boolean {
+        val asked = app.confirming
+        if (asked !== confirmOf) closeConfirming()
+        if (asked == null) return false
+        button(sideAction, R.string.confirm_no, app::confirmNo.andRefresh())
+        optionAction.visibility = View.GONE
+        button(mainAction, R.string.confirm_yes, app::confirmYes)
+        if (confirmDialog == null) {
+            confirmOf = asked
+            // Fechada pelo botão Voltar, a pergunta continua nos botões do rodapé.
+            confirmDialog = AlertDialog.Builder(this)
+                .setTitle(asked.label.oneLine)
+                .setMessage(asked.lines)
+                .setPositiveButton(R.string.confirm_yes) { _, _ -> if (app.confirming === asked) app.confirmYes() }
+                .setNegativeButton(R.string.confirm_no) { _, _ -> if (app.confirming === asked) app::confirmNo.andRefresh()() }
+                .show()
+        }
+        return true
+    }
+
+    private fun (() -> Unit).andRefresh(): () -> Unit = { this(); refresh() }
+
+    private fun closeConfirming() {
+        confirmDialog?.dismiss()
+        confirmDialog = null
+        confirmOf = null
+    }
+
     override fun onUnsupportedReader() = toast(R.string.unsupported_reader)
 
     override fun onClockSet(time: Calendar?) {
@@ -649,9 +766,10 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     @SuppressLint("MissingPermission")
-    private fun chooseReader() {
+    /** Procura o bastão ou, com [scale], a balança. */
+    private fun chooseReader(scale: Boolean = false) {
         if (bluetoothPermissions.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
-            requestPermissions(bluetoothPermissions, REQUEST_BLUETOOTH)
+            requestPermissions(bluetoothPermissions, if (scale) REQUEST_SCALE else REQUEST_BLUETOOTH)
             return
         }
         val bluetooth = (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
@@ -661,21 +779,23 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         }
         if (!bluetooth.isEnabled) {
             @Suppress("DEPRECATION")
-            startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQUEST_ENABLE)
+            startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), if (scale) REQUEST_ENABLE_SCALE else REQUEST_ENABLE)
             return
         }
 
         var readers = emptyList<FoundReader>()
         val names = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1)
-        val search = ReaderSearch(bluetooth) { found ->
+        val search = ReaderSearch(bluetooth, if (scale) ReaderSearch::looksLikeScale else ReaderSearch::looksLikeReader) { all ->
+            // O que já está ligado como balança não aparece como bastão.
+            val found = if (scale) all else all.filterNot { app.scale.isScale(it.device.address) }
             readers = found
             names.clear()
-            names.addAll(found.map { if (it.likelyReader) getString(R.string.likely_reader, it.name) else it.name })
+            names.addAll(found.map { if (it.likelyReader) getString(if (scale) R.string.likely_scale else R.string.likely_reader, it.name) else it.name })
         }
         searchDialog?.dismiss()
         searchDialog = AlertDialog.Builder(this)
-            .setTitle(R.string.searching)
-            .setAdapter(names) { _, i -> app.connect(readers[i]) }
+            .setTitle(if (scale) R.string.searching_scale else R.string.searching)
+            .setAdapter(names) { _, i -> if (scale) app.scale.connect(readers[i]) else app.connect(readers[i]) }
             .setNeutralButton(R.string.bluetooth_settings) { _, _ -> openBluetoothSettings() }
             .setNegativeButton(R.string.cancel, null)
             .setOnDismissListener { search.stop() }
@@ -706,6 +826,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         }
         if (app.herd.openCounting() != null) return toast(R.string.sync_open_count)
         if (app.handlings.open() != null) return toast(R.string.sync_open_handling)
+        if (app.sales.open() != null) return toast(R.string.sync_open_sale)
         withSessionsFinished(::openSync)
     }
 
@@ -796,6 +917,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val granted = results.all { it == PackageManager.PERMISSION_GRANTED }
         when (code) {
             REQUEST_BLUETOOTH -> if (granted) chooseReader() else toast(R.string.permission_needed)
+            REQUEST_SCALE -> if (granted) chooseReader(scale = true) else toast(R.string.scale_permission)
             REQUEST_SYNC -> if (granted) syncByBluetooth() else toast(R.string.sync_permission_needed)
         }
     }
@@ -836,6 +958,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val jobs = app.handlings.toSend().map { it.job.ifEmpty { it.key } }.distinct().size
         val waiting = listOf(
             R.plurals.pending_handlings to jobs,
+            R.plurals.pending_sales to app.sales.toSend().size,
             R.plurals.pending_countings to app.herd.countingsToSend().size,
             R.plurals.pending_sessions to app.stock.sessionsToSend().size,
             R.plurals.pending_points to app.points.toSend().size,
@@ -864,6 +987,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     protected fun receiveFile(uri: Uri) {
         if (app.herd.openCounting() != null) return toast(R.string.receive_open_count)
         if (app.handlings.open() != null) return toast(R.string.receive_open_handling)
+        if (app.sales.open() != null) return toast(R.string.receive_open_sale)
         val text = try {
             contentResolver.openInputStream(uri)?.use { it.readFile() }?.decodeToString()
         } catch (_: IOException) {
@@ -916,14 +1040,17 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val profiles = app.herd.edits().mapNotNull { (id, edit) -> app.herd.animal(id)?.let { it to edit } }
         val lists = app.handlings.lists.toSend()
         val points = app.points.toSend()
-        if (!evenIfEmpty && listOf(sessions, edits, countings, handlings, profiles, lists.first, lists.second, points).all { it.isEmpty() }) return null
+        val sales = app.sales.toSend()
+        if (!evenIfEmpty && listOf(sessions, edits, countings, handlings, profiles, lists.first, lists.second, points, sales).all { it.isEmpty() }) return null
         // Antes de sair: se a confirmação se perder, uma sessão que já chegou lá não pode ser continuada aqui.
         app.stock.markSent(sessions)
         app.handlings.markSent(handlings)
         app.points.markSent(points)
+        app.sales.markSent(sales)
         return TransferFile.forComputer(
             sessions.map { it to app.stock.readings(it.id) }, edits, countings.map { it to app.herd.items(it.id) },
-            System.currentTimeMillis(), handlings.map { it to app.handlings.items(it.id) }, profiles, lists, points
+            System.currentTimeMillis(), handlings.map { it to app.handlings.items(it.id) }, profiles, lists, points,
+            sales.map { it to app.sales.items(it.id) }
         )
     }
 
@@ -1012,6 +1139,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         if (resultCode != RESULT_OK) return
         when (requestCode) {
             REQUEST_ENABLE -> chooseReader()
+            REQUEST_ENABLE_SCALE -> chooseReader(scale = true)
             REQUEST_ENABLE_SYNC -> syncByBluetooth()
             REQUEST_SAVE -> data?.data?.let(::writeTo)
             REQUEST_RECEIVE -> data?.data?.let(::receiveFile)
@@ -1042,6 +1170,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             Mode.TAGS -> R.string.mode_tags
             Mode.COUNTING -> R.string.mode_counting
             Mode.HANDLING -> R.string.mode_handling
+            Mode.SELLING -> R.string.mode_selling
             Mode.ANIMALS -> R.string.mode_animals
             Mode.POINTS -> R.string.mode_points
             Mode.HOME -> R.string.mode_home
@@ -1052,10 +1181,11 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     private companion object {
         const val LOW_BATTERY = 20
+        const val LOW_SCREEN_DP = 640
         val TABS = listOf(
             R.id.mode_home to Mode.HOME, R.id.mode_entry to Mode.ENTRY, R.id.mode_exit to Mode.EXIT, R.id.mode_check to Mode.CHECK,
             R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING, R.id.mode_handling to Mode.HANDLING,
-            R.id.mode_animals to Mode.ANIMALS, R.id.mode_points to Mode.POINTS
+            R.id.mode_selling to Mode.SELLING, R.id.mode_animals to Mode.ANIMALS, R.id.mode_points to Mode.POINTS
         )
         const val MIN_TAB_TEXT_DP = 11
         const val LONG_PHRASE = 34 // letras: menor que isso cabe em duas linhas grandes
@@ -1066,5 +1196,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         const val REQUEST_RECEIVE = 4
         const val REQUEST_SYNC = 5
         const val REQUEST_ENABLE_SYNC = 6
+        const val REQUEST_SCALE = 7
+        const val REQUEST_ENABLE_SCALE = 8
     }
 }

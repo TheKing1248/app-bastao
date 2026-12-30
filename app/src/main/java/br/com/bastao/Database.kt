@@ -6,13 +6,13 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-/** O banco do aplicativo. Quem usa as tabelas é [StockStore] (brincos e sessões), [HerdStore] (rebanho e contagens) , [HandlingStore] (manejos) e [PointStore] (pontos). */
-class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 7) {
+/** O banco do aplicativo. Quem usa as tabelas é [StockStore] (brincos e sessões), [HerdStore] (rebanho e contagens) , [HandlingStore] (manejos), [PointStore] (pontos) e [SaleStore] (vendas). */
+class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 8) {
 
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     // Um banco novo passa pelas mesmas versões que um antigo, para os dois ficarem iguais.
-    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 7)
+    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 8)
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 1) version1(db)
@@ -22,6 +22,7 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
         if (oldVersion < 5) version5(db)
         if (oldVersion < 6) version6(db)
         if (oldVersion < 7) version7(db)
+        if (oldVersion < 8) version8(db)
     }
 
     private fun version1(db: SQLiteDatabase) {
@@ -163,6 +164,23 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
                 "farm_new INTEGER NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy REAL NOT NULL, " +
                 "taken_at INTEGER NOT NULL, sent INTEGER NOT NULL, from_computer INTEGER NOT NULL)"
         )
+    }
+
+    /** Vendas de gado. */
+    private fun version8(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE sale (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, farm_id INTEGER NOT NULL, " +
+                "farm_name TEXT NOT NULL, buyer TEXT NOT NULL, price TEXT NOT NULL, date INTEGER NOT NULL, document TEXT NOT NULL, " +
+                "note TEXT NOT NULL, started_at INTEGER NOT NULL, finished_at INTEGER, sent INTEGER NOT NULL DEFAULT 0, " +
+                "received INTEGER NOT NULL DEFAULT 0)"
+        )
+        db.execSQL(
+            "CREATE TABLE sale_item (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "sale_id INTEGER NOT NULL REFERENCES sale(id) ON DELETE CASCADE, animal_id INTEGER NOT NULL, chip TEXT NOT NULL, " +
+                "visual TEXT NOT NULL, brand TEXT NOT NULL, kg TEXT NOT NULL, from_scale INTEGER NOT NULL, passed_at INTEGER NOT NULL, " +
+                "raw_line TEXT NOT NULL, UNIQUE(sale_id, animal_id))"
+        )
+        db.execSQL("CREATE INDEX sale_item_animal ON sale_item(animal_id)")
     }
 
     /** Até a versão 4, uma edição guardava os quatro campos do brinco, mesmo os que ninguém mudou. */
