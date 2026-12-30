@@ -500,7 +500,7 @@ Até a 0.16, o APK era assinado com `app/debug.keystore`, que é pública. A cha
 | 9 ou mais novo (API 28+) | A chave nova, com a linhagem. O aplicativo assinado com a chave antiga é atualizado sem desinstalar, e os dados ficam. |
 | 6 a 8 | A chave antiga (esquemas v1 e v2), porque essas versões não conhecem a troca. |
 
-Na linhagem, a chave antiga fica só com a capacidade de ter sido a dona dos dados instalados. Ela **não** pode trazer o aplicativo de volta para si (`rollback` desligado), nem compartilhar usuário, permissões ou contas. Depois da primeira atualização, um APK assinado só com a chave antiga é recusado pelo Android 9 ou mais novo. O script termina conferindo que o Android 9 enxerga a chave nova, e nenhuma outra.
+Na linhagem, a chave antiga fica com duas capacidades: ter sido a dona dos dados instalados e a dona das permissões que o aplicativo declara. A segunda é necessária porque o aplicativo declara uma permissão própria (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, do androidx): sem ela, o Android recusa a atualização com `INSTALL_FAILED_DUPLICATE_PERMISSION`, como aconteceu com a 0.17.1 num realme com Android 16. A chave antiga **não** pode trazer o aplicativo de volta para si (`rollback` desligado), nem compartilhar usuário ou contas. Depois da primeira atualização, um APK assinado só com a chave antiga é recusado pelo Android 9 ou mais novo. O script termina conferindo que o Android 9 enxerga a chave nova, e nenhuma outra.
 
 ### Quem publica
 
@@ -510,7 +510,7 @@ Quem pode enviar código para este repositório consegue um APK assinado. Por is
 
 ### Limites
 
-- A atualização pelo aplicativo foi testada em simulação: aviso, novidades, download, arquivo trocado, cortado ou maior, pacote de outro aplicativo, falta de internet, saída no meio e a limpeza depois de atualizado. A troca de chave foi conferida com o `apksigner`, e não num aparelho.
+- A atualização pelo aplicativo foi testada em simulação: aviso, novidades, download, arquivo trocado, cortado ou maior, pacote de outro aplicativo, falta de internet, saída no meio e a limpeza depois de atualizado. A troca de chave foi conferida com o `apksigner`; no aparelho, a primeira tentativa (0.17.1) foi recusada, e a correção é a 0.17.2.
 - O Google anunciou que, a partir de 2027, o Android pode recusar aplicativos de quem não se registrou como desenvolvedor, também fora da Play Store. Em 30/12/2026, isso só vale para as lojas participantes. A instalação pelo cabo (adb) continua livre, e há um registro gratuito para distribuição limitada.
 
 ## 11. Testes
