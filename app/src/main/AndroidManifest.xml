@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"
         tools:targetApi="s" />
+    <!-- Só para o mapa de fundo e para procurar versão nova: nada do que é anotado sai por aqui. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Abre o instalador com a versão nova; quem confirma é a pessoa. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />

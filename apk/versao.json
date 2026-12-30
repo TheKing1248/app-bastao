@@ -1,0 +1,13 @@
+{
+ "codigo": 22,
+ "versao": "0.17.1",
+ "formato": 7,
+ "arquivo": "bastao-0.17.1.apk",
+ "sha256": "246d5774877fc70decda4c1705bf4945877d53ab4d93c1a97ee0f62bd0bff078",
+ "tamanho": 3067378,
+ "novidades": [
+  "Primeira versão assinada com a chave do dono. Ela entra por cima da 0.17 sem desinstalar, e os dados continuam no celular.",
+  "Daqui em diante, o Android só aceita atualização do Bastão assinada com essa chave.",
+  "O aplicativo em si não mudou."
+ ]
+}

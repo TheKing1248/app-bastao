@@ -55,7 +55,32 @@ object PointTypes {
 }
 
 /** Uma posição do GPS. [at] é o relógio do aparelho desde que ligou, em milésimos: não muda com o acerto da hora. */
-class Fix(val latitude: Double, val longitude: Double, val accuracy: Float, val at: Long)
+class Fix(val latitude: Double, val longitude: Double, val accuracy: Float, val at: Long, val altitude: Double? = null)
+
+/** Um satélite que o aparelho ouve: de que sistema é, a força do sinal em dB-Hz e se entrou na conta da posição. */
+class Satellite(val system: String, val strength: Float, val used: Boolean)
+
+/** O que se ouve dos satélites agora. */
+class Sky(satellites: List<Satellite>) {
+    enum class Signal { NONE, WEAK, FAIR, STRONG }
+
+    val seen = satellites.size
+    val used = satellites.count { it.used }
+
+    /** Média dos quatro mais fortes, que é o mínimo para saber a posição; os usados valem antes dos outros. */
+    val strength: Float = satellites.filter { it.used }.ifEmpty { satellites }.map { it.strength }.sortedDescending().take(4).let { if (it.isEmpty()) 0f else it.average().toFloat() }
+
+    val signal = when {
+        strength <= 0f -> Signal.NONE
+        strength < 25f -> Signal.WEAK
+        strength < 35f -> Signal.FAIR
+        else -> Signal.STRONG
+    }
+
+    /** Cada sistema com quantos estão em uso e quantos se ouvem, do que ajuda mais ao que ajuda menos. */
+    val systems: List<Triple<String, Int, Int>> = satellites.groupBy { it.system }.map { (s, l) -> Triple(s, l.count { it.used }, l.size) }
+        .sortedWith(compareByDescending<Triple<String, Int, Int>> { it.second }.thenByDescending { it.third })
+}
 
 /** Quando uma posição serve para marcar o ponto. */
 object FixRules {

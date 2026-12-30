@@ -1,0 +1,69 @@
+# A cada versão nova do código, testa, monta o APK, assina com a chave do dono e o põe na pasta apk/ do mesmo ramo.
+# É de apk/versao.json, na main, que o aplicativo instalado descobre a versão nova e a baixa.
+#
+# A chave fica só no segredo BASTAO_CHAVE (Settings > Secrets and variables > Actions) e numa cópia com o dono.
+# O conteúdo do segredo é a chave em PKCS #8, sem senha, em base64. app/chave.pem é o certificado dela, público.
+name: Publicar o aplicativo
+
+on:
+  push:
+    branches: [main, "claude/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar-${{ github.ref }}
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Há versão nova?
+        id: versao
+        run: echo "falta=$(python3 ferramentas/publicar.py --falta)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v5
+        if: steps.versao.outputs.falta == 'sim'
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Testar e montar
+        if: steps.versao.outputs.falta == 'sim'
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest assembleDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/saida.txt"
+      - name: Assinar
+        if: steps.versao.outputs.falta == 'sim'
+        env:
+          BASTAO_CHAVE: ${{ secrets.BASTAO_CHAVE }}
+        run: |
+          if [ -z "$BASTAO_CHAVE" ]; then
+            echo "::error::Falta o segredo BASTAO_CHAVE. Sem ele, a versão nova não é publicada."
+            exit 1
+          fi
+          set -o pipefail
+          umask 077
+          printf '%s' "$BASTAO_CHAVE" | base64 -d > "$RUNNER_TEMP/chave.pk8"
+          ferramentas/assinar.sh app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/bastao.apk" "$RUNNER_TEMP/chave.pk8" 2>&1 | tee "$RUNNER_TEMP/saida.txt"
+          rm "$RUNNER_TEMP/chave.pk8"
+      - name: Pôr na pasta apk/
+        if: steps.versao.outputs.falta == 'sim'
+        run: |
+          exec > >(tee "$RUNNER_TEMP/saida.txt") 2>&1
+          python3 ferramentas/publicar.py "$RUNNER_TEMP/bastao.apk"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A apk
+          git commit -m "Publicar o APK da versão $(python3 -c 'import json; print(json.load(open("apk/versao.json"))["versao"])'), assinado"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+      # Quem acompanha pela API não lê o registro inteiro: o fim dele vai para os avisos da montagem.
+      - name: Dizer por que falhou
+        if: failure()
+        run: |
+          fim=$(grep -v '^\s*at \|^Picked up' "$RUNNER_TEMP/saida.txt" 2>/dev/null | tail -n 40 | cut -c1-300)
+          fim="${fim//'%'/'%25'}"
+          fim="${fim//$'\n'/'%0A'}"
+          echo "::error::${fim:-Falhou antes de começar}"

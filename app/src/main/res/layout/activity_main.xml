@@ -13,16 +13,29 @@
         android:paddingStart="8dp"
         android:paddingEnd="4dp">
 
-        <Button
-            android:id="@+id/connect"
-            style="@style/Pill"
-            android:drawablePadding="4dp"
-            android:ellipsize="end" />
-
-        <Space
+        <!-- O nome do bastão encolhe para os botões da direita caberem sempre. -->
+        <FrameLayout
             android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
+            android:layout_height="wrap_content"
+            android:layout_weight="1">
+
+            <Button
+                android:id="@+id/connect"
+                style="@style/Pill"
+                android:drawablePadding="4dp"
+                android:ellipsize="end" />
+        </FrameLayout>
+
+        <!-- Há versão nova; só na tela inicial. -->
+        <Button
+            android:id="@+id/update"
+            style="@style/Pill"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/button_main"
+            android:text="@string/update"
+            android:textColor="@color/ink"
+            android:visibility="gone" />
 
         <Button
             android:id="@+id/more"
@@ -181,6 +194,20 @@
             android:layout_marginBottom="12dp"
             android:fontFamily="@font/archivo"
             android:textSize="18sp" />
+
+        <!-- Os satélites, na tela dos pontos. -->
+        <TextView
+            android:id="@+id/gps_signal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="-8dp"
+            android:layout_marginBottom="12dp"
+            android:drawablePadding="8dp"
+            android:fontFamily="@font/archivo"
+            android:gravity="center_vertical"
+            android:maxLines="2"
+            android:textSize="15sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <!-- Os três botões da tela inicial. -->
@@ -205,6 +232,7 @@
                 android:text="@string/home_stock" />
 
             <TextView
+                android:id="@+id/home_stock_text"
                 style="@style/HomeText"
                 android:text="@string/home_stock_text" />
 
@@ -223,6 +251,7 @@
                 android:text="@string/home_cattle" />
 
             <TextView
+                android:id="@+id/home_cattle_text"
                 style="@style/HomeText"
                 android:text="@string/home_cattle_text" />
 
@@ -240,6 +269,7 @@
                 android:text="@string/home_field" />
 
             <TextView
+                android:id="@+id/home_field_text"
                 style="@style/HomeText"
                 android:text="@string/home_field_text" />
 
@@ -274,6 +304,16 @@
         android:layout_marginBottom="8dp"
         android:orientation="vertical"
         android:paddingHorizontal="12dp"
+        android:visibility="gone" />
+
+    <br.com.bastao.FarmMap
+        android:id="@+id/map"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="8dp"
+        android:layout_weight="4"
+        android:contentDescription="@string/map_open"
         android:visibility="gone" />
 
     <ListView

@@ -1,7 +1,11 @@
 package br.com.bastao
 
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -51,6 +55,27 @@ fun dot(color: Int, sizePx: Int): Drawable = GradientDrawable().apply {
     setColor(color)
     setStroke(sizePx / 10 + 1, 0x33000000)
     setBounds(0, 0, sizePx, sizePx)
+}
+
+/** As quatro barras do sinal, com [level] delas cheias. */
+class SignalBars(private val level: Int, private val color: Int, private val size: Int) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    init { setBounds(0, 0, size, size) }
+    override fun draw(canvas: Canvas) {
+        val w = size / 5f
+        for (i in 0 until 4) {
+            paint.color = color
+            paint.alpha = if (i < level) 255 else 70
+            val left = bounds.left + i * size / 4f
+            canvas.drawRoundRect(left, bounds.top + size * (0.72f - i * 0.24f), left + w, bounds.top + size.toFloat(), w / 3, w / 3, paint)
+        }
+    }
+    override fun getIntrinsicWidth() = size
+    override fun getIntrinsicHeight() = size
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(filter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
 /** Fundo arredondado que responde ao toque. */
