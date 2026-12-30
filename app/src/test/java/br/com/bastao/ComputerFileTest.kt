@@ -56,6 +56,17 @@ class ComputerFileTest {
     }
 
     @Test
+    fun `le os manejos feitos no computador e aceita arquivo sem eles`() {
+        assertEquals(null, ComputerFile.parse(file).doneHandlings)
+        val root = Envelope.open("rebanho-para-o-celular", file).put("manejos_feitos", org.json.JSONArray("""[{"chave":"k1","lote":"j1",
+            "tipo":"pesagem","titulo":"Pesagem","produto":"","data":"2026-12-28","fazenda":"Boa Vista","animais":[[7,"390"],[8,""]]}]"""))
+        val read = ComputerFile.parse(Envelope.wrap("rebanho-para-o-celular", root)).doneHandlings!!.single()
+        assertEquals(listOf("k1", "j1", "pesagem", "Pesagem", "Boa Vista"), listOf(read.key, read.job, read.type, read.title, read.farm))
+        assertEquals(listOf(7L to "390", 8L to ""), read.animals)
+        assertEquals(parseDay("2026-12-28"), read.date)
+    }
+
+    @Test
     fun `le as listas de manejos`() {
         val read = ComputerFile.parse(file)
         val items = listOf(Planned(HandlingType.PLACE, HandlingFields("Dez")), Planned(HandlingType.IATF, day = 8))

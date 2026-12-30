@@ -17,7 +17,7 @@ class SaleActivity : ReaderActivity() {
     override val idleTone = Tone.COUNTING
     override val weighs get() = app.sales.open() != null
 
-    override fun refresh() {
+    override fun refreshTask() {
         val sale = app.sales.open()
         if (sale == null) showPrevious() else showOpen(sale)
         val task = sale?.let { listOf(it.buyer, it.farm.name).firstOrNull(String::isNotEmpty) } ?: getString(R.string.task_selling)

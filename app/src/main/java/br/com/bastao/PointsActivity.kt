@@ -268,7 +268,7 @@ class PointsActivity : ReaderActivity() {
 
     // --- tela
 
-    override fun refresh() {
+    override fun refreshTask() {
         val points = app.points.all()
         val manyFarms = points.mapTo(HashSet()) { it.farm }.size > 1
         val waiting = points.count { !it.fromComputer }

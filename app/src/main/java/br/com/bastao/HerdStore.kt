@@ -215,6 +215,9 @@ class HerdStore(private val helper: Database) {
      * Sem um número igual, aceita diferença nos zeros à esquerda.
      */
     /** Os que estão no rebanho, os do computador primeiro. */
+    /** O rótulo de cada animal, também dos que já saíram do rebanho. */
+    fun labels(): Map<Long, Label> = animals("1 = 1").associate { it.id to it.label }
+
     fun all(): List<Animal> = animals("status = ?", Animal.IN_HERD).sortedBy { it.isLocal }
 
     /** O que mais ajuda a reconhecer o animal, além do que já está grande na tela: "Vaca · 4 anos · marca 77 · lote Dez". */
@@ -254,6 +257,8 @@ class HerdStore(private val helper: Database) {
         animal.lot.let { if (it.isEmpty()) "" else lotLabel(it) },
         animal.status.let { if (it == Animal.IN_HERD) "" else it },
     ).filter { it.isNotEmpty() }.joinToString(" · ")
+
+    fun farmOf(animal: Animal): String = farmName(animal.farmId).orEmpty()
 
     private fun farmName(id: Long): String? =
         query("SELECT name FROM farm WHERE id = ?", id) { it.getString(0) }.firstOrNull()

@@ -15,11 +15,21 @@ class Card(
     val tone: Tone? = null,
     /** Uma bolinha desta cor ao lado de [number]. */
     val dot: Int? = null,
-    val onClick: () -> Unit,
+    /** O número grande à direita: quantos animais, o peso. */
+    val big: String = "",
+    val bigSp: Float = 34f,
+    /** Um aviso amarelo embaixo, só para o que foge do normal: "Falta enviar". */
+    val badge: String = "",
+    /** Em quantas linhas [number] e [detail] podem quebrar. */
+    val lines: Int = 1,
+    val detailLines: Int = 1,
+    /** A cor do brinco numerado, numa bolinha ao lado de [number]. */
+    val numberColor: String = "",
+    val onClick: (() -> Unit)?,
 )
 
 /** As leituras, como as da fita do programa do computador, uma embaixo da outra. */
-class CardAdapter(private val inflater: LayoutInflater) : BaseAdapter() {
+class CardAdapter(private val inflater: LayoutInflater, private val notDoubleTap: () -> Boolean = { true }) : BaseAdapter() {
     private var items: List<Card> = emptyList()
     private var screen = Tone.ENTRY
 
@@ -46,8 +56,21 @@ class CardAdapter(private val inflater: LayoutInflater) : BaseAdapter() {
         view.background = roundedButton(if (tone == screen) screen.card else tone.background, 16 * density)
         view.findViewById<TextView>(R.id.number).apply {
             text = card.number
+            maxLines = card.lines
             setTextColor(tone.text)
-            setCompoundDrawables(card.dot?.let { dot(it, (14 * density).toInt()) }, null, null, null)
+            setCompoundDrawables(card.dot?.let { dot(it, (14 * density).toInt()) } ?: earTagDot(card.numberColor, (14 * density).toInt()), null, null, null)
+        }
+        view.findViewById<TextView>(R.id.big).apply {
+            text = card.big
+            textSize = card.bigSp
+            setTextColor(tone.text)
+            visibility = if (card.big.isEmpty()) View.GONE else View.VISIBLE
+        }
+        view.findViewById<TextView>(R.id.badge).apply {
+            text = card.badge
+            background = roundedButton(Tone.REPEATED.background, 12 * density)
+            setTextColor(Tone.REPEATED.text)
+            visibility = if (card.badge.isEmpty()) View.GONE else View.VISIBLE
         }
         view.findViewById<TextView>(R.id.time).apply {
             text = card.time
@@ -55,11 +78,15 @@ class CardAdapter(private val inflater: LayoutInflater) : BaseAdapter() {
         }
         view.findViewById<TextView>(R.id.extra).apply {
             text = card.detail
+            maxLines = card.detailLines
             setTextColor(tone.soft)
             setCompoundDrawables(earTagDot(card.earTagColor, (10 * density).toInt()), null, null, null)
             visibility = if (card.detail.isEmpty()) View.GONE else View.VISIBLE
         }
-        view.setOnClickListener { card.onClick() }
+        // O segundo toque de um toque duplo abriria a mesma tela duas vezes.
+        val onClick = card.onClick
+        if (onClick == null) view.setOnClickListener(null) else view.setOnClickListener { if (notDoubleTap()) onClick() }
+        view.isClickable = onClick != null
         return view
     }
 }

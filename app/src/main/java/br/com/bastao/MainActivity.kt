@@ -33,6 +33,46 @@ class MainActivity : ReaderActivity() {
             setOnClickListener { open(Mode.POINTS) }
         }
         if (isWide) sideBySide()
+        addPendingBand()
+    }
+
+    private lateinit var band: LinearLayout
+    private lateinit var bandText: TextView
+
+    /** A faixa amarela que só existe quando há algo feito aqui que o computador ainda não recebeu. */
+    private fun addPendingBand() {
+        val dp = resources.displayMetrics.density
+        val home = findViewById<View>(R.id.home)
+        val parent = home.parent as LinearLayout
+        bandText = TextView(this).apply {
+            setTextColor(Color.parseColor("#2b1a10"))
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val go = TextView(this).apply {
+            setText(R.string.sync_short)
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            gravity = android.view.Gravity.CENTER
+            background = roundedButton(Color.parseColor("#2b1a10"), 22 * dp)
+            setPadding((18 * dp).toInt(), 0, (18 * dp).toInt(), 0)
+            minHeight = (48 * dp).toInt()
+            setOnClickListener { syncByBluetooth() }
+        }
+        band = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            background = roundedButton(Color.parseColor("#f2b90f"), 24 * dp)
+            setPadding((18 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+            addView(bandText); addView(go)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins((16 * dp).toInt(), (4 * dp).toInt(), (16 * dp).toInt(), (4 * dp).toInt())
+            }
+            visibility = View.GONE
+        }
+        parent.addView(band, parent.indexOfChild(home))
     }
 
     private val isWide get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -60,7 +100,7 @@ class MainActivity : ReaderActivity() {
         super.onStop()
     }
 
-    override fun refresh() {
+    override fun refreshTask() {
         val points = app.points.all().size
         showCount("", "")
         showPanel("", R.string.waiting)
@@ -74,6 +114,9 @@ class MainActivity : ReaderActivity() {
         fill(R.id.home_stock_total, resources.getQuantityString(R.plurals.tags_in_stock, tags, tags), session)
         fill(R.id.home_cattle_total, resources.getQuantityString(R.plurals.animals, animals, animals), app.openCattle())
         fill(R.id.home_field_total, resources.getQuantityString(R.plurals.points, points, points), null)
+        val waiting = pendingParts()
+        band.visibility = if (waiting.isEmpty() || app.notice != null) View.GONE else View.VISIBLE
+        bandText.text = getString(R.string.to_send) + "\n" + waiting.joinToString(" · ")
     }
 
     /** Quando falta altura, saem a explicação e os totais, e nunca o título. */
@@ -82,7 +125,7 @@ class MainActivity : ReaderActivity() {
             for (id in ids) findViewById<View>(id).visibility = if (visible) View.VISIBLE else View.GONE
         }
         val tall = !isWide || resources.configuration.screenHeightDp >= 480
-        show(!notice && tall, R.id.home_stock_text, R.id.home_cattle_text, R.id.home_field_text)
+        show(false, R.id.home_stock_text, R.id.home_cattle_text, R.id.home_field_text) // sem frases de explicação
         show(!notice, R.id.home_stock_total, R.id.home_cattle_total, R.id.home_field_total)
         findViewById<View>(R.id.home).apply {
             layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { weight = if (notice && isWide) 5f else 9f }

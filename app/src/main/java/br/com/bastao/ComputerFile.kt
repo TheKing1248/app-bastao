@@ -36,6 +36,8 @@ class ComputerFile(
     val deletedPoints: Set<String> = emptySet(),
     /** As chaves das vendas que o computador tem. */
     val receivedSales: Set<String> = emptySet(),
+    /** Todos os manejos que o computador tem, para o Histórico. Nulo: o programa de lá é anterior a isto. */
+    val doneHandlings: List<ComputerHandling>? = null,
 ) {
     companion object {
         private const val FORMAT = "rebanho-para-o-celular"
@@ -74,7 +76,15 @@ class ComputerFile(
                 root.getJSONArray("pontos_apagados").strings().toSet(),
                 // Um programa do computador anterior à venda não manda este campo: as vendas daqui continuam à espera.
                 root.optJSONArray("vendas_recebidas")?.strings().orEmpty().toSet(),
+                // Um programa do computador anterior ao Histórico não manda este campo: o celular mostra só o que foi feito nele.
+                root.optJSONArray("manejos_feitos")?.let { all -> List(all.length()) { doneHandling(all.getJSONObject(it)) } },
             )
+
+        private fun doneHandling(m: JSONObject) = ComputerHandling(
+            m.getString("chave"), m.optString("lote"), m.getString("tipo"), m.getString("titulo"), m.optString("produto"),
+            parseDay(m.getString("data")), m.optString("fazenda"),
+            m.getJSONArray("animais").let { all -> List(all.length()) { all.getJSONArray(it).let { a -> a.getLong(0) to a.optString(1) } } }
+        )
 
         private fun animal(a: JSONObject) = Animal(
             a.getLong("id"), a.optString("chip"), a.optString("visual"), a.optString("marca_fogo"),
@@ -122,6 +132,12 @@ class ComputerFile(
         }
     }
 }
+
+/** Um manejo que está no computador: [job] junta os que foram feitos no mesmo dia de curral; [animals] é (número do animal, valor). */
+class ComputerHandling(
+    val key: String, val job: String, val type: String, val title: String, val product: String, val date: Long, val farm: String,
+    val animals: List<Pair<Long, String>>,
+)
 
 // O formato de data do banco do computador.
 private fun dateFormat() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)

@@ -8,7 +8,7 @@ class AnimalsActivity : ReaderActivity() {
     override val mode = Mode.ANIMALS
     override val idleTone = Tone.COUNTING
 
-    override fun refresh() {
+    override fun refreshTask() {
         val animals = app.herd.all()
         showCount(animals.size.toString(), getString(if (animals.size == 1) R.string.animal_one else R.string.count_animals))
         cards.show(animals.map { a -> Card(a.label.number, app.herd.whoIs(a).ifEmpty { a.label.prefix }, "", a.label.earTagColor) { showAnimal(a) } })

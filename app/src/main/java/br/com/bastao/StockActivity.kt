@@ -40,7 +40,7 @@ class StockActivity : ReaderActivity() {
         panel.setOnClickListener { app.lastScan?.key?.let { showDetails(it) } }
     }
 
-    override fun refresh() {
+    override fun refreshTask() {
         if (mode == Mode.TAGS) return showTags()
         val session = app.stock.openSession(mode)
         if (session == null) showPrevious() else showOpen(session)

@@ -43,7 +43,7 @@ class CountActivity : ReaderActivity() {
         confirm(getString(R.string.receive_confirm), R.string.receive_action) { receiveFile(uri) }
     }
 
-    override fun refresh() {
+    override fun refreshTask() {
         val counting = app.herd.openCounting()
         if (counting == null) showPrevious() else showOpen(counting)
         val idle = when {
