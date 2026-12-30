@@ -477,6 +477,23 @@
     <string name="update_corrupted">O arquivo não chegou igual ao publicado, e nada foi instalado. Tente de novo daqui a alguns minutos.</string>
     <string name="update_interrupted">A internet falhou no meio, e nada foi instalado. Tente de novo.</string>
     <string name="update_no_installer">Este celular não abriu o instalador.</string>
+    <string name="without_day">Sem D%1$d</string>
+    <plurals name="stage_late">
+        <item quantity="one">%1$s atrasado %2$d dia</item>
+        <item quantity="other">%1$s atrasado %2$d dias</item>
+    </plurals>
+    <string name="sound">Som a cada leitura</string>
+    <string name="reader_dropped">Sem bastão</string>
+    <string name="status_low_battery">Bateria %1$d%%</string>
+    <plurals name="missed_errors">
+        <item quantity="one">%1$d leitura com erro com a tela apagada. Leia de novo.</item>
+        <item quantity="other">%1$d leituras com erro com a tela apagada. Leia de novo.</item>
+    </plurals>
+    <string name="point_again">Toque de novo</string>
+    <string name="point_left_screen">A tela saiu da frente enquanto o GPS procurava.</string>
+    <string name="history">Histórico</string>
+    <string name="handling_history">Histórico de manejos</string>
+    <string name="history_empty">Nenhum manejo feito ainda.</string>
 
     <!-- Venda de gado -->
     <string name="mode_selling">Vender</string>

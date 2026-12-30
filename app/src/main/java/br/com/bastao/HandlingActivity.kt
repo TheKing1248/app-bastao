@@ -296,9 +296,20 @@ class HandlingActivity : ReaderActivity() {
         val iatfs = app.handlings.ongoingIatfs().map { (iatf, stages) ->
             val day = HandlingRules.nextDay(stages)
             val planned = iatf.planned(day)
-            val today = planned == HandlingRules.midnight(System.currentTimeMillis())
-            val at = if (today) getString(R.string.stage_today, "D$day") else getString(R.string.stage_on, "D$day", formatDay(planned).take(5))
-            Card(iatf.name, at, "", tone = if (today) Tone.OK else null) { startOne(HandlingType.IATF, iatf to stages) }
+            val now = HandlingRules.midnight(System.currentTimeMillis())
+            val today = planned == now
+            val late = ((now - planned) / (24 * 60 * 60 * 1000.0)).let(Math::round).toInt()
+            val stage = stages.first { it.day == day }
+            val left = if (stage.done.isEmpty()) 0 else (stage.expected - stage.done).size
+            val at = listOf(
+                when {
+                    today -> getString(R.string.stage_today, "D$day")
+                    late > 0 -> resources.getQuantityString(R.plurals.stage_late, late, "D$day", late)
+                    else -> getString(R.string.stage_on, "D$day", formatDay(planned).take(5))
+                },
+                if (left > 0) resources.getQuantityString(R.plurals.still_missing, left, left) else ""
+            ).filter { it.isNotEmpty() }.joinToString(" · ")
+            Card(iatf.name, at, "", tone = if (today) Tone.OK else if (late > 0) Tone.REPEATED else null) { startOne(HandlingType.IATF, iatf to stages) }
         }
         val lists = app.handlings.lists.all()
         val named = lists.filter { it.name.isNotEmpty() }
@@ -314,8 +325,22 @@ class HandlingActivity : ReaderActivity() {
         })
         if (previous.any { !it.sent && !it.received }) button(sideAction, R.string.send, ::sendToComputer)
         else button(sideAction, R.string.find, ::findAnimal)
-        optionAction.visibility = View.GONE
+        if (previous.isEmpty()) optionAction.visibility = View.GONE else button(optionAction, R.string.history, ::showHistory)
         button(mainAction, R.string.new_handling, ::chooseType)
+    }
+
+    /** Todos os manejos já feitos, do mais novo para o mais antigo. Tocar num deles mostra os animais. */
+    private fun showHistory() {
+        val done = app.handlings.finished()
+        if (done.isEmpty()) return toast(R.string.history_empty)
+        val lines = done.map { h ->
+            "${formatDay(h.date)}  ·  ${h.title}  ·  ${resources.getQuantityString(R.plurals.animals, h.animals, h.animals)}"
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.handling_history)
+            .setItems(lines.toTypedArray()) { _, i -> showHandling(done[i]) }
+            .setNegativeButton(R.string.close, null)
+            .show()
     }
 
     private fun chooseType() {
@@ -501,7 +526,7 @@ class HandlingActivity : ReaderActivity() {
     private fun showHandling(handling: Handling) {
         val actions = buildList<Pair<Int, () -> Unit>> {
             add(R.string.see_animals to { showAnimals(handling) })
-            if (!handling.sent && !handling.received && handling.type != HandlingType.SWAP) add(R.string.continue_handling to { app.handlings.reopen(handling); refresh() })
+            if (!handling.sent && !handling.received && handling.type != HandlingType.SWAP) add(R.string.continue_handling to { if (app.handlings.open() == null) app.handlings.reopen(handling); refresh() })
             add(R.string.delete_handling to {
                 confirm(getString(R.string.delete_handling_confirm, handling.title), R.string.delete) {
                     try { app.handlings.delete(handling) } catch (e: HandlingRefused) { toast(e.message.orEmpty()) }
@@ -528,6 +553,7 @@ class HandlingActivity : ReaderActivity() {
 
     override fun fillMenu(menu: Menu) {
         menu.item(R.string.find_animal, ::findAnimal)
+        menu.item(R.string.handling_history, ::showHistory)
         confirmMenu(menu)
         if (weighs) menu.item(R.string.scale_record, ::showScaleRecord)
         commonMenu(menu)

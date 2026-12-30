@@ -131,7 +131,7 @@ class HandlingStore(
      * Lança [HandlingRefused] com o que falta, sem gravar nada.
      */
     fun start(plan: List<Planned>, chooseFarm: () -> Farm, date: Long, category: String, now: Long) {
-        check(open() == null)
+        if (open() != null) throw HandlingRefused("Já há um manejo em andamento.")
         if (plan.isEmpty()) throw HandlingRefused("Escolha pelo menos um manejo.")
         if (date > now) throw HandlingRefused("A data não pode ser no futuro.")
         val profile = Profile.checked(Profile(category = category))

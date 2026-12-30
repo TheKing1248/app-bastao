@@ -298,8 +298,17 @@ object HandlingRules {
         if (type.onlyFemales && animal.sex == Profile.MALE) throw HandlingRefused("É macho. ${type.title} é só para fêmea.")
     }
 
-    /** A primeira etapa que ninguém fez ainda; se todas já têm alguém, a última. */
-    fun nextDay(stages: List<IatfStage>): Int = (stages.firstOrNull { it.done.isEmpty() } ?: stages.last()).day
+    /** A última etapa começada, enquanto faltar animal nela; senão a primeira que ninguém fez; se todas têm alguém, a última. */
+    fun nextDay(stages: List<IatfStage>): Int {
+        val started = stages.lastOrNull { it.done.isNotEmpty() }
+        if (started != null && started.day > 0 && !started.done.containsAll(started.expected)) return started.day
+        return (stages.firstOrNull { it.done.isEmpty() } ?: stages.last()).day
+    }
+
+    /** As etapas anteriores a [day] que este animal, que passou no D0, não fez. */
+    fun skippedDays(stages: List<IatfStage>, day: Int, animalId: Long): List<Int> =
+        if (stages.firstOrNull()?.done?.contains(animalId) != true) emptyList()
+        else stages.filter { it.day in 1 until day && animalId !in it.done }.map { it.day }
 
     /** Acaba quando todos os que passaram no D0 passaram também na última etapa. */
     fun isOver(stages: List<IatfStage>): Boolean =
