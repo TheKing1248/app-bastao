@@ -10,7 +10,7 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.19.** Ela traz a **venda de gado** e a **balança Datamars / Tru-Test S3** ligada ao mesmo tempo que o bastão, com o peso entrando sozinho. O formato do peso no Bluetooth da S3 ainda não é conhecido: até a primeira ligação com a balança de verdade, conte com o peso digitado. Veja [Usar a balança](#usar-a-balança). Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.20.** Ela refaz o **Histórico de manejos** como telas (dias de curral, o dia e a ficha do animal), mostra o **resumo ao finalizar** com quem faltou do lote, e avisa na tela inicial **o que falta enviar** ao computador. Contém a 0.19: **venda de gado** e a **balança Datamars / Tru-Test S3** ligada ao mesmo tempo que o bastão, com o peso entrando sozinho. O formato do peso no Bluetooth da S3 ainda não é conhecido: até a primeira ligação com a balança de verdade, conte com o peso digitado. Veja [Usar a balança](#usar-a-balança). Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -108,7 +108,14 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 3. Alguns manejos perguntam algo de cada animal, como o peso ou o número da cria. Ele só é gravado depois da resposta, e **Pular** desiste dele. No **diagnóstico**, toque em **Prenha** ou **Vazia**, ou em **Prenha, com os dias…**.
 4. Toque em **Finalizar** e, quando puder, sincronize.
 
-**Histórico:** o que foi feito junto fica num cartão só, como "Vacina Polivalente + Vacina Raiva + Pesagem". Toque nele para ver os animais com tudo o que cada um recebeu, cada item em separado, continuar ou apagar. O botão **Histórico** mostra todos os manejos já feitos, do mais novo ao mais antigo.
+**Ao finalizar** não há pergunta: a tela mostra o resumo do trabalho, com quantos animais passaram, o peso médio e, se for o caso, **Faltaram 2 do lote Engorda**. **Faltaram N** lista quem é do lote e não passou, **Continuar** reabre o trabalho e **Pronto** volta para o começo.
+
+**Histórico:** o botão **Histórico**, na tela de Manejo, abre uma tela com um cartão por **dia de curral**. O que foi feito junto fica num cartão só, como "Raiva · Polivalente · Pesagem", com o número de animais em destaque. Em cima, **Tudo**, **Vacina**, **Pesagem** e os outros tipos já usados filtram a lista: a última aftosa aparece com um toque. O que o computador ainda não recebeu leva o selo **Falta enviar**. Depois da sincronização, o Histórico mostra também os manejos lançados no computador.
+
+- **Tocar no dia** abre o resumo (animais, peso médio, prenhas e vazias) e a lista dos animais, cada um com o que recebeu.
+- **Tocar no animal, ou passar o bastão nele**, abre a **ficha**: o número bem grande, o último peso, quanto ganhou desde a pesagem anterior e um cartão para cada dia em que passou no curral. Com a ficha aberta, outro animal lido troca a ficha. Sem manejo aberto, o bastão lido na tela de Manejo também abre a ficha, sem gravar nada.
+- **Voltar** (o botão ou o do Android) desce uma tela de cada vez.
+- **Quem faltou** vale para os lotes em que pelo menos a metade passou, e só nos 7 dias seguintes, porque usa o lote de hoje.
 
 ![Registros novos](docs/imagens/registros.png)
 
@@ -179,9 +186,11 @@ Os pontos das imagens são inventados, e o fundo do mapa é um exemplo de outro 
 - **Sem mapa nenhum,** os pontos aparecem do mesmo jeito, em escala e com o norte para cima.
 - O fundo mostra o que alguém já desenhou no [OpenStreetMap](https://www.openstreetmap.org): estradas, rios, matas. Não é foto de satélite, e na roça pode haver pouca coisa.
 
-### Enviar, receber e backup
+### O que falta enviar ao computador
 
-Tudo o que sai do celular ou entra nele está num lugar só: **••• → Enviar, receber e backup…**, ou o botão **Enviar** da tela de Manejo. A janela diz **o que falta enviar** (manejos, contagens, sessões de brincos, pontos e cadastros alterados), **quando foi a última troca** com o computador, e tem os quatro caminhos: **Sincronizar por Bluetooth**, **Enviar arquivo ao computador**, **Receber arquivo do computador** e **Guardar cópia no celular (backup)**.
+Quando há algo feito no celular que o computador ainda não recebeu, a **tela inicial** mostra uma faixa amarela, **Falta enviar**, com o que é (por exemplo "2 manejos · 1 contagem") e o botão **Sincronizar**. Com tudo em dia, a faixa não aparece. Na tela de Manejo, o botão **Sincronizar** aparece no lugar de Procurar enquanto houver manejo a enviar.
+
+Os outros caminhos estão em **••• → Computador…**: a janela diz o que falta enviar e quando foi a última troca, e tem **Sincronizar por Bluetooth**, **Enviar arquivo ao computador**, **Receber arquivo do computador** e **Salvar arquivo no celular**. Salvar não grava arquivo vazio.
 
 ### Sincronizar por Bluetooth
 

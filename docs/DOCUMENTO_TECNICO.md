@@ -393,6 +393,8 @@ Formato `celular-para-o-computador`, com as sessões finalizadas, as informaçõ
 ```
 
 - `vendas` é opcional e não mudou a versão do formato. Só vão as finalizadas, e o computador responde com as chaves em `vendas_recebidas`. Um computador sem a venda ignora o campo, e ela continua como não recebida no celular. Os campos estão em [Integração com o celular](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/INTEGRACAO_COM_O_CELULAR.md).
+- `manejos_feitos`, na ida, também é opcional: os manejos finalizados no computador, para o Histórico. `ComputerFile` os lê em `ComputerHandling`, e `HandlingStore.replace` troca a cópia inteira (tabelas `computer_handling` e `computer_handling_item`, banco na versão 9). O Histórico (`Past.kt`) junta essa cópia com o que foi feito no celular e o computador ainda não recebeu; as regras de "quem faltou", do dia falado ("Hoje", "Seg 28/12") e do ganho de peso estão em `PastRules` e são as mesmas de `inventario/historico.py`, no programa do computador.
+- As telas de consulta (Histórico, dia de curral, ficha do animal) são uma pilha (`Sheet.kt`) sobre a tarefa, dentro da mesma tela: `ReaderActivity.refresh()` desenha a de cima ou, sem nenhuma, a tarefa (`refreshTask()`). Voltar desce uma, e a pilha sobrevive quando o Android recria a tela.
 - `temperatura`, em °C, aparece na leitura quando o chip mede. O valor também está em `linha_do_bastao`.
 - Um campo sem dado não aparece.
 - `modo` é `entrada`, `saida` ou `conferencia`. Na saída, `motivo` diz por que o brinco saiu.
