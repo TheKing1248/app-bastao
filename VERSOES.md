@@ -2,6 +2,12 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.17.1 (30/12/2026)
+
+- **Primeira versão assinada com a chave do dono.** Ela entra por cima da 0.17 sem desinstalar, e os dados continuam no celular.
+- Daqui em diante, o Android só aceita atualização do Bastão assinada com essa chave.
+- O aplicativo em si não mudou.
+
 ## 0.17 (30/12/2026)
 
 - **Atualizar pelo próprio aplicativo:** uma vez por dia, com internet, o Bastão olha no GitHub se saiu versão nova. Se saiu, aparece o botão **Atualizar** no alto da tela inicial.
