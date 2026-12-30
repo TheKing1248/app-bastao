@@ -34,6 +34,8 @@ class ComputerFile(
     /** Os pontos da fazenda que estão no computador. */
     val points: List<FieldPoint> = emptyList(),
     val deletedPoints: Set<String> = emptySet(),
+    /** As chaves das vendas que o computador tem. */
+    val receivedSales: Set<String> = emptySet(),
 ) {
     companion object {
         private const val FORMAT = "rebanho-para-o-celular"
@@ -70,6 +72,8 @@ class ComputerFile(
                 root.getJSONArray("conjuntos_apagados").strings().toSet(),
                 root.list("pontos", ::point),
                 root.getJSONArray("pontos_apagados").strings().toSet(),
+                // Um programa do computador anterior à venda não manda este campo: as vendas daqui continuam à espera.
+                root.optJSONArray("vendas_recebidas")?.strings().orEmpty().toSet(),
             )
 
         private fun animal(a: JSONObject) = Animal(

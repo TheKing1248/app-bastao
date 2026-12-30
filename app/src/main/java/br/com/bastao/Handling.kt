@@ -249,6 +249,9 @@ object HandlingRules {
         return value.split(" / ").zip(parts).filter { it.first != "-" }.joinToString(", ") { (text, part) -> part.shown.replace("%s", text) }
     }
 
+    /** Um peso da balança, com o mesmo limite do digitado. Lança [HandlingRefused]. */
+    fun checkedWeight(kg: String): String = parseValue(HandlingType.WEIGHING, kg)
+
     /** O que ficou gravado num animal, curto: "402 kg", "Prenha", "Escore corporal 3,5", "Vacina Raiva". */
     fun doneText(handling: Handling, value: String): String {
         if (!handling.type.hasValue) return handling.title

@@ -121,7 +121,7 @@
     <string name="home_stock">Estoque de brincos</string>
     <string name="home_stock_text">Brincos que ainda não estão no gado</string>
     <string name="home_cattle">Manejo com gado</string>
-    <string name="home_cattle_text">Contar, trocar brinco e fazer manejo</string>
+    <string name="home_cattle_text">Contar, manejar, pesar e vender</string>
     <string name="home_field">Pontos da fazenda</string>
     <string name="home_field_text">Marcar cochos e porteiras com o GPS</string>
     <plurals name="points">
@@ -477,4 +477,77 @@
     <string name="update_corrupted">O arquivo não chegou igual ao publicado, e nada foi instalado. Tente de novo daqui a alguns minutos.</string>
     <string name="update_interrupted">A internet falhou no meio, e nada foi instalado. Tente de novo.</string>
     <string name="update_no_installer">Este celular não abriu o instalador.</string>
+
+    <!-- Venda de gado -->
+    <string name="mode_selling">Vender</string>
+    <string name="task_selling">Vende o gado com o peso da balança</string>
+    <string name="new_sale">Nova venda</string>
+    <string name="sale_deal">Combinado da venda</string>
+    <string name="buyer">Comprador</string>
+    <string name="price_kind">Como é o preço</string>
+    <string name="price">Preço em R$ (pode ficar para depois)</string>
+    <string name="carcass_yield">Rendimento de carcaça (%)</string>
+    <string name="document">GTA ou nota</string>
+    <string name="document_hint">Pode ficar vazio</string>
+    <string name="agree_price">Pôr o preço</string>
+    <string name="sale_total">Total %1$s</string>
+    <string name="sale_from">Venda de %1$s</string>
+    <string name="sale_kg">%1$s kg, média de %2$s kg</string>
+    <string name="sale_arrobas">%1$s arrobas</string>
+    <string name="sale_unweighed">Sem peso: %1$d</string>
+    <string name="sale_no_price">Ainda sem preço</string>
+    <string name="sale_empty">Nenhum animal nesta venda ainda</string>
+    <string name="sale_finish_ask">Finalizar a venda?</string>
+    <string name="sale_finish_menu">Finalizar a venda</string>
+    <string name="sale_finish_note">Os animais saem do rebanho.</string>
+    <string name="sale_needs_weight">Falta o peso</string>
+    <string name="sale_weighed">Na venda</string>
+    <string name="sale_repeated">Já está na venda</string>
+    <string name="sale_repeated_detail">%1$s kg, nada mudou</string>
+    <string name="sale_skipped">o anterior ficou sem peso</string>
+    <string name="sale_not_in">Consta como %1$s. Não entrou na venda.</string>
+    <string name="sale_no_weight_yet">Ainda sem peso</string>
+    <string name="sale_out">Fora da venda</string>
+    <string name="sale_out_detail">Continua no rebanho</string>
+    <string name="no_sale">Nenhuma venda em andamento</string>
+    <string name="no_sale_detail">Comece a venda e leia de novo</string>
+    <string name="no_weight">Sem peso</string>
+    <string name="type_weight">Digitar o peso</string>
+    <string name="weight_kg">Peso em kg</string>
+    <string name="weigh_again">Pesar de novo</string>
+    <string name="remove_from_sale">Tirar da venda</string>
+    <string name="remove_from_sale_ask">Tirar %1$s da venda?</string>
+    <string name="sale_reopen">Corrigir</string>
+    <string name="delete_sale">Apagar a venda</string>
+    <string name="delete_sale_ask">Apagar esta venda? Os animais continuam no rebanho.</string>
+    <string name="delete_sale_sent">Esta venda já foi enviada. Se o computador a recebeu, ela continua lá. Apagar do celular?</string>
+    <string name="delete_sale_received">Apagar só do celular? A venda continua no computador.</string>
+    <string name="sync_open_sale">Finalize a venda antes de sincronizar</string>
+    <string name="receive_open_sale">Finalize a venda antes de receber o rebanho</string>
+
+    <!-- Balança -->
+    <string name="scale_connect">Conectar a balança</string>
+    <string name="scale_searching">Procurando a balança…</string>
+    <string name="scale_silent">Balança ligada, sem peso ainda</string>
+    <string name="scale_unknown">Balança ligada, mas o app ainda não entende o peso dela. Digite.</string>
+    <string name="scale_empty">Balança vazia</string>
+    <string name="scale_used">Peso já gravado</string>
+    <string name="scale_firm">Peso firme</string>
+    <string name="scale_moving">Esperando firmar…</string>
+    <string name="in_kg">%1$s kg</string>
+    <string name="wait_scale">Esperando a balança firmar</string>
+    <string name="scale_record">Registro da balança</string>
+    <string name="scale_record_empty">A balança ainda não foi ligada a este celular.</string>
+    <string name="scale_other">Escolher outra balança</string>
+    <string name="likely_scale">%1$s (balança)</string>
+    <string name="searching_scale">Procurando a balança…</string>
+    <string name="scale_permission">Sem a permissão de Bluetooth o app não consegue falar com a balança</string>
+
+    <!-- Confirmação -->
+    <string name="confirm_entries">Pedir confirmação</string>
+    <string name="confirm_on">O app vai perguntar antes de gravar cada animal</string>
+    <string name="confirm_off">O app grava direto, sem perguntar</string>
+    <string name="ask_confirm">Gravar?</string>
+    <string name="confirm_yes">Gravar</string>
+    <string name="confirm_no">Não gravar</string>
 </resources>

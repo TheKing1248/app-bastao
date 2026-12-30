@@ -26,7 +26,8 @@ class HerdStore(private val helper: Database) {
             val local = animals("id < 0")
             val waiting = animals("id < 0 AND (id IN (SELECT i.animal_id FROM count_item i " +
                 "JOIN counting c ON c.id = i.counting_id WHERE c.received = 0) OR id IN (SELECT i.animal_id " +
-                "FROM handling_item i JOIN handling h ON h.id = i.handling_id WHERE h.received = 0))")
+                "FROM handling_item i JOIN handling h ON h.id = i.handling_id WHERE h.received = 0) OR id IN (SELECT i.animal_id " +
+                "FROM sale_item i JOIN sale s ON s.id = i.sale_id WHERE s.received = 0))")
             val known = HashMap<String, Animal>()
             for (a in herd.animals) for (identity in a.identities()) known.getOrPut(identity) { a }
             // O animal criado aqui que o computador já conhece passa a ter o número de lá nos manejos e no perfil.
@@ -34,6 +35,7 @@ class HerdStore(private val helper: Database) {
                 val there = a.identities().firstNotNullOfOrNull(known::get) ?: continue
                 val ids = arrayOf<Any>(there.id, a.id)
                 db.execSQL("UPDATE OR IGNORE handling_item SET animal_id = ? WHERE animal_id = ?", ids)
+                db.execSQL("UPDATE OR IGNORE sale_item SET animal_id = ? WHERE animal_id = ?", ids)
                 db.execSQL("UPDATE OR IGNORE profile_edit SET animal_id = ? WHERE animal_id = ?", ids)
             }
             val kept = waiting.filter { a -> a.identities().none { it in known } }
@@ -150,10 +152,14 @@ class HerdStore(private val helper: Database) {
         ).also { insertAnimal(helper.writableDatabase, it) }
     }
 
+    /** Cria o perfil de um chip lido numa venda, na fazenda dela. */
+    fun register(sale: Sale, chip: String = "", visual: String = "", brand: String = ""): Animal =
+        Animal(nextLocalId("animal"), chip, visual, brand, farmId = sale.farm.id).also { insertAnimal(helper.writableDatabase, it) }
+
     // Os números de contagens antigas não podem voltar a ser usados: elas ainda apontam para eles.
     private fun nextLocalId(table: String): Long {
-        val used = if (table == "farm") "SELECT farm_id FROM counting UNION ALL SELECT farm_id FROM handling"
-        else "SELECT animal_id FROM count_item UNION ALL SELECT animal_id FROM handling_item"
+        val used = if (table == "farm") "SELECT farm_id FROM counting UNION ALL SELECT farm_id FROM handling UNION ALL SELECT farm_id FROM sale"
+        else "SELECT animal_id FROM count_item UNION ALL SELECT animal_id FROM handling_item UNION ALL SELECT animal_id FROM sale_item"
         return query("SELECT MIN(0, (SELECT MIN(id) FROM (SELECT id FROM $table UNION ALL $used UNION ALL SELECT 0))) - 1") {
             it.getLong(0)
         }.single()
@@ -162,9 +168,10 @@ class HerdStore(private val helper: Database) {
     /** Um animal cadastrado aqui some junto com a última leitura dele. */
     fun dropOrphans(db: SQLiteDatabase) {
         db.execSQL("DELETE FROM animal WHERE id < 0 AND id NOT IN (SELECT animal_id FROM count_item WHERE animal_id IS NOT NULL) " +
-            "AND id NOT IN (SELECT animal_id FROM handling_item)")
+            "AND id NOT IN (SELECT animal_id FROM handling_item) AND id NOT IN (SELECT animal_id FROM sale_item)")
         db.execSQL("DELETE FROM profile_edit WHERE animal_id < 0 AND animal_id NOT IN (SELECT id FROM animal)")
-        db.execSQL("DELETE FROM farm WHERE id < 0 AND id NOT IN (SELECT farm_id FROM counting) AND id NOT IN (SELECT farm_id FROM handling) AND id NOT IN (SELECT farm_id FROM animal)")
+        db.execSQL("DELETE FROM farm WHERE id < 0 AND id NOT IN (SELECT farm_id FROM counting) AND id NOT IN (SELECT farm_id FROM handling) " +
+            "AND id NOT IN (SELECT farm_id FROM sale) AND id NOT IN (SELECT farm_id FROM animal)")
     }
 
     fun farms(): List<Farm> = query("SELECT id, name FROM farm ORDER BY name COLLATE NOCASE") {

@@ -6,7 +6,6 @@ import android.view.Menu
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.widget.AdapterView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,6 +23,8 @@ class HandlingActivity : ReaderActivity() {
     private var questionDialog: AlertDialog? = null
     private var questionOf: Waiting? = null
 
+    override val weighs get() = app.handlings.openJob().any { it.type == HandlingType.WEIGHING && it.inList } || app.waiting?.type == HandlingType.WEIGHING
+
     override fun refresh() {
         val job = app.handlings.openJob()
         if (job.isEmpty()) showPrevious() else showOpen(job)
@@ -31,13 +32,15 @@ class HandlingActivity : ReaderActivity() {
         showPanel(task, if (job.isEmpty()) R.string.handling_what else R.string.waiting)
         val asked = app.waiting
         showRow(when {
-            job.isEmpty() || app.swapping != null -> emptyList()
+            job.isEmpty() || app.swapping != null || app.confirming != null -> emptyList()
             asked?.type == HandlingType.DIAGNOSIS -> listOf(Choosable(getString(R.string.pregnant_with_days), action = ::askPregnantDays))
             asked != null -> emptyList()
             else -> jobRow(job)
         })
-        if (asked !== questionOf) closeQuestion()
-        if (asked != null && asked.type != HandlingType.DIAGNOSIS && questionDialog == null) askValue()
+        if (asked !== questionOf || app.confirming != null) closeQuestion()
+        // Com a balança mandando o peso, ele entra sozinho: a janela para digitar só abre se a pessoa pedir.
+        val fromScale = asked?.type == HandlingType.WEIGHING && app.scale.works
+        if (asked != null && !fromScale && app.confirming == null && asked.type != HandlingType.DIAGNOSIS && questionDialog == null) askValue()
     }
 
     override fun onStop() {
@@ -62,7 +65,7 @@ class HandlingActivity : ReaderActivity() {
             Card(label.number, whatWasDone(items, list).ifEmpty { animals[id]?.category.orEmpty() }.ifEmpty { label.prefix },
                 TIME.format(Date(items.values.maxOf { it.doneAt })), label.earTagColor) { showPassed(id, label) }
         })
-        if (showSwap()) return
+        if (showSwap() || showConfirming()) return
         if (app.waiting != null) return showQuestion()
         button(sideAction, R.string.type_animal, ::typeAnimal)
         optionAction.visibility = if (missing > 0) View.VISIBLE else View.GONE
@@ -177,7 +180,7 @@ class HandlingActivity : ReaderActivity() {
         button(sideAction, R.string.skip, ::skip)
         if (app.waiting?.type != HandlingType.DIAGNOSIS) {
             optionAction.visibility = View.GONE
-            button(mainAction, R.string.answer, ::askValue)
+            button(mainAction, if (app.waiting?.type == HandlingType.WEIGHING) R.string.type_weight else R.string.answer, ::askValue)
         } else {
             button(optionAction, R.string.not_pregnant) { app.answer(HandlingRules.EMPTY) }
             button(mainAction, R.string.pregnant) { app.answer(HandlingRules.PREGNANT) }
@@ -493,11 +496,6 @@ class HandlingActivity : ReaderActivity() {
         }
     }
 
-    private fun onSelect(action: (Int) -> Unit) = object : AdapterView.OnItemSelectedListener {
-        override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) = action(position)
-        override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-    }
-
     // --- já feitos
 
     private fun showHandling(handling: Handling) {
@@ -530,6 +528,8 @@ class HandlingActivity : ReaderActivity() {
 
     override fun fillMenu(menu: Menu) {
         menu.item(R.string.find_animal, ::findAnimal)
+        confirmMenu(menu)
+        if (weighs) menu.item(R.string.scale_record, ::showScaleRecord)
         commonMenu(menu)
     }
 

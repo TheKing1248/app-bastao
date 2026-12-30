@@ -19,6 +19,8 @@ data class FoundReader(
 @SuppressLint("MissingPermission") // a tela pede as permissões antes de procurar
 class ReaderSearch(
     private val adapter: BluetoothAdapter,
+    /** O que aparece primeiro na lista: bastões ou balanças. */
+    private val looksRight: (String?) -> Boolean = ::looksLikeReader,
     private val onChange: (List<FoundReader>) -> Unit,
 ) {
     private val found = LinkedHashMap<String, FoundReader>()
@@ -29,7 +31,7 @@ class ReaderSearch(
             val hasService = ParcelUuid(BleConnection.SERVICE) in services
             val name = result.scanRecord?.deviceName ?: result.device.name
             if (name == null && !hasService) return
-            add(FoundReader(result.device, name ?: result.device.address, true, hasService || looksLikeReader(name)))
+            add(FoundReader(result.device, name ?: result.device.address, true, hasService || looksRight(name)))
         }
     }
 
@@ -37,7 +39,7 @@ class ReaderSearch(
         for (d in adapter.bondedDevices) {
             val name = d.name ?: d.address
             found[d.address] =
-                FoundReader(d, name, d.type == BluetoothDevice.DEVICE_TYPE_LE, looksLikeReader(name))
+                FoundReader(d, name, d.type == BluetoothDevice.DEVICE_TYPE_LE, looksRight(name))
         }
         publish()
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
@@ -67,7 +69,14 @@ class ReaderSearch(
             "tru-test", "xrs", "srs", "gallagher", "agrident", "datamars"
         )
 
-        fun looksLikeReader(name: String?): Boolean =
-            name != null && NAMES.any { name.contains(it, ignoreCase = true) }
+        private val SCALES = listOf("s3", "scale", "weigh", "balan", "tru-test", "trutest", "datamars", "xr5000", "id5000")
+        /** Só em nome de balança: a Tru-Test faz bastões também. */
+        private val ONLY_SCALES = listOf("scale", "weigh", "balan")
+
+        private fun String.hasAny(words: List<String>) = words.any { contains(it, ignoreCase = true) }
+
+        fun looksLikeReader(name: String?): Boolean = name != null && name.hasAny(NAMES) && !name.hasAny(ONLY_SCALES)
+
+        fun looksLikeScale(name: String?): Boolean = name != null && name.hasAny(SCALES)
     }
 }
