@@ -442,21 +442,80 @@ Mudou uma cor ou uma frase em um dos programas? Mude no outro também.
 
 ## 9. Segurança e privacidade
 
-- A internet só é usada para baixar o fundo do mapa. Nada do que é anotado passa por ela: brincos, animais e pontos só saem do celular quando alguém os envia ou toca em Permitir.
+- A internet só é usada para baixar o fundo do mapa e para procurar e baixar versão nova do aplicativo. Nada do que é anotado passa por ela: brincos, animais e pontos só saem do celular quando alguém os envia ou toca em Permitir.
 - Ao baixar o mapa, o servidor do OpenFreeMap fica sabendo que região foi pedida, e não a posição exata nem os pontos.
 - O arquivo é entregue apenas ao aplicativo escolhido na lista de compartilhar.
 - O arquivo e a troca por Bluetooth não são cifrados pelo aplicativo. O SHA-256 mostra que o arquivo chegou inteiro, e não quem o mandou.
 - Qualquer aplicativo do celular pode abrir o Bastão com um arquivo. Por isso, ele só entra depois de a pessoa confirmar.
 - Todo arquivo tem limite de 20 MB, por arquivo ou por Bluetooth, também depois de descompactado. Um conteúdo fora do combinado é recusado, mesmo com o SHA-256 certo.
 - O que vem do computador é gravado numa transação só: uma falha no meio não deixa o estoque novo com o rebanho velho.
-- **A chave que assina o APK é pública**, porque está no repositório. Alguém poderia fazer um APK falso que o Android aceitaria como atualização, se a pessoa o instalasse à mão. Instale só o APK deste repositório. Trocar a chave exige desinstalar o aplicativo, o que apaga os dados do celular: sincronize antes.
+- **A chave antiga que assinava o APK é pública**, porque está no repositório. Até a 0.16, alguém poderia fazer um APK falso que o Android aceitaria como atualização, se a pessoa o instalasse à mão. A chave do dono, descrita na seção 10, fecha essa porta do Android 9 em diante. Até o Android 8, que não conhece a troca de chave, a antiga continua valendo: nesses aparelhos, instale só o APK deste repositório.
+- Para procurar versão nova, o aplicativo pede dois arquivos ao GitHub, que fica sabendo o endereço de internet do celular e a hora. Nada do que é anotado vai junto.
 - O Android pode incluir o banco no backup da conta Google do aparelho, se esse backup estiver ligado.
 - A localização é usada só para marcar os pontos da fazenda, com a tela deles aberta. Até o Android 11, o sistema também a exige para procurar aparelhos Bluetooth LE. As coordenadas ficam no celular até serem enviadas ao computador.
 - **Ver no mapa** entrega as coordenadas daquele ponto ao aplicativo de mapas do celular.
 
-## 10. Testes
+## 10. Atualização pelo GitHub
 
-Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras do estoque, da contagem, do manejo e do perfil, a escolha da posição do GPS, a força do sinal, a leitura e a guarda do mapa, os comandos do bastão, os arquivos nos dois sentidos e a conversa por Bluetooth.
+### O que o aplicativo faz
+
+A tela inicial pede `apk/versao.json` da `main` deste repositório, por `raw.githubusercontent.com`, no máximo uma vez por dia e só com ela aberta. Sem resposta, não avisa nada e tenta na próxima vez que a tela abrir.
+
+```json
+{"codigo": 21, "versao": "0.17", "formato": 7, "arquivo": "bastao-0.17.apk",
+ "sha256": "c7a1…3172", "tamanho": 3492410, "novidades": ["…"]}
+```
+
+| Campo | Para quê |
+|---|---|
+| `codigo` | O `versionCode`. Só é versão nova se for maior que o instalado. |
+| `versao` | O nome mostrado à pessoa. |
+| `formato` | O `Envelope.VERSION` dessa versão. Se for outro, o aplicativo avisa para sincronizar antes e atualizar também o programa do computador. |
+| `arquivo` | O nome do APK na mesma pasta. Só é aceito no molde `bastao-<números e pontos>.apk`: o arquivo não pode mandar o aplicativo buscar noutro lugar. |
+| `sha256`, `tamanho` | O que o arquivo baixado tem de ter. |
+| `novidades` | As linhas da entrada da versão em VERSOES.md, sem a formatação. |
+
+Um `versao.json` fora desse molde é tratado como falta de internet. A resposta fica guardada: o botão **Atualizar** aparece também sem internet, e some quando a versão instalada alcança a publicada.
+
+Ao tocar em **Atualizar**, o aplicativo consulta de novo, mostra as novidades e baixa o APK para a pasta de cache, num nome provisório. O SHA-256 é calculado enquanto o arquivo chega. Só com o tamanho e o SHA-256 certos ele recebe o nome final; qualquer diferença apaga o que chegou, e nada é instalado. Um arquivo já baixado e ainda igual ao publicado não é baixado de novo.
+
+Antes de abrir o instalador, o aplicativo confere que o arquivo é mesmo o pacote `br.com.bastao` com o `codigo` anunciado. O arquivo é entregue ao instalador do Android pelo mesmo `FileProvider` dos arquivos de transferência, com permissão só de leitura. **O aplicativo não instala nada sozinho:** o Android mostra a pergunta dele, e a pessoa confirma. Na primeira vez, o Android também pede a permissão de instalar aplicativos (`REQUEST_INSTALL_PACKAGES`). Se a pessoa sair do aplicativo no meio, o download para e o instalador não abre depois.
+
+No Android 6, o instalador não aceita o arquivo guardado pelo aplicativo: o botão abre a página do repositório.
+
+### O que cada conferência garante
+
+- **O SHA-256** mostra que o arquivo chegou inteiro e igual ao publicado. Ele vem do mesmo lugar que o arquivo: não mostra quem publicou.
+- **A assinatura** mostra quem montou. O Android só aceita a atualização se ela for assinada pela chave do aplicativo instalado, ou por uma chave que a anterior reconheceu como sucessora. Essa conferência é do Android, não do aplicativo, e não dá para pular.
+- **O número da versão** tem de ser maior: o Android recusa voltar a uma versão antiga.
+
+### A chave do dono e a troca sem desinstalar
+
+Até a 0.16, o APK era assinado com `app/debug.keystore`, que é pública. A chave do dono é uma chave EC P-256, criada no computador dele. Ela existe em dois lugares: no segredo `BASTAO_CHAVE` do GitHub (PKCS #8, sem senha, em base64) e na cópia do dono. `app/chave.pem` é o certificado dela.
+
+`ferramentas/assinar.sh` monta, a cada versão, a **linhagem** do APK Signature Scheme v3: um registro, assinado pela chave antiga, de que a chave nova a substitui. O APK é assinado assim:
+
+| Android | O que vale |
+|---|---|
+| 9 ou mais novo (API 28+) | A chave nova, com a linhagem. O aplicativo assinado com a chave antiga é atualizado sem desinstalar, e os dados ficam. |
+| 6 a 8 | A chave antiga (esquemas v1 e v2), porque essas versões não conhecem a troca. |
+
+Na linhagem, a chave antiga fica só com a capacidade de ter sido a dona dos dados instalados. Ela **não** pode trazer o aplicativo de volta para si (`rollback` desligado), nem compartilhar usuário, permissões ou contas. Depois da primeira atualização, um APK assinado só com a chave antiga é recusado pelo Android 9 ou mais novo. O script termina conferindo que o Android 9 enxerga a chave nova, e nenhuma outra.
+
+### Quem publica
+
+`.github/workflows/publicar.yml` roda a cada envio para a `main` ou para um ramo `claude/…`. Se o `versionCode` do código é diferente do que está em `apk/versao.json`, ele roda os testes, monta, assina, troca o APK da pasta `apk/` pelo novo, escreve o `versao.json` e grava tudo no mesmo ramo. Sem o segredo, a montagem falha com aviso e nada é publicado. Um teste do repositório confere que o `versao.json` publicado bate com o APK que está ao lado dele.
+
+Quem pode enviar código para este repositório consegue um APK assinado. Por isso, só o dono e quem ele autoriza devem ter essa permissão. Contribuições de fora (forks) não recebem o segredo.
+
+### Limites
+
+- A atualização pelo aplicativo foi testada em simulação: aviso, novidades, download, arquivo trocado, cortado ou maior, pacote de outro aplicativo, falta de internet, saída no meio e a limpeza depois de atualizado. A troca de chave foi conferida com o `apksigner`, e não num aparelho.
+- O Google anunciou que, a partir de 2027, o Android pode recusar aplicativos de quem não se registrou como desenvolvedor, também fora da Play Store. Em 30/12/2026, isso só vale para as lojas participantes. A instalação pelo cabo (adb) continua livre, e há um registro gratuito para distribuição limitada.
+
+## 11. Testes
+
+Os testes no repositório cobrem o código de verificação (inclusive todas as trocas possíveis de um dígito e todos os cortes da linha de exemplo), a montagem das linhas, os formatos de número, as regras do estoque, da contagem, do manejo e do perfil, a escolha da posição do GPS, a força do sinal, a leitura e a guarda do mapa, os comandos do bastão, os arquivos nos dois sentidos, a conversa por Bluetooth e a atualização: a leitura do `versao.json`, o download conferido e a recusa de arquivo diferente.
 
 Também foram simulados, fora do repositório:
 
@@ -475,9 +534,10 @@ Também foram simulados, fora do repositório:
 - os dois modos, no Android 15, com o código do programa do computador: contagem com troca de brinco no meio, trocas desfeitas, consulta que não grava, e cada registro novo da resposta à planilha do Fertili 360;
 - os pontos, no Android 15, com GPS simulado e o código do programa do computador: permissão negada, GPS desligado, espera, posição fraca, sem sinal, desfazer, tipo escrito, tela pequena, ida e volta por arquivo com ponto alterado e apagado lá, e a atualização do banco da 0.13. Por Bluetooth, com o rádio simulado, no Android 11 e no 15;
 - o mapa, no Android 15, com quadrados reais de outro lugar e um servidor simulado: pequeno e aberto, arrastar, voltar, com mapa guardado, sem internet, em tela pequena, e a escolha da área em pé e deitado (cantos, arrastar, limite e download);
-- a tela inicial em pé e deitada, com letra normal e grande e com o aviso de uma troca.
+- a tela inicial em pé e deitada, com letra normal e grande e com o aviso de uma troca;
+- a atualização, no Android 15, com um GitHub simulado: o botão, as novidades, o download conferido, arquivo com um byte trocado, pacote de outro aplicativo, sem internet, versão que muda o formato, saída no meio do download e a limpeza depois de atualizado. O botão na barra de cima em telas de 320 e 360 dp, com letra normal e grande e o nome do bastão comprido.
 
-## 11. Limites conhecidos
+## 12. Limites conhecidos
 
 - **Apagar um campo no celular não apaga no computador:** campo vazio nunca apaga o que está lá, e o valor volta na próxima sincronização.
 - **O teste com o bastão real está no começo.** Em 22/12/2026, a versão 0.5 leu brincos num realme RMX3938, e a hora do bastão estava certa depois de conectar. Ela já tinha sido acertada antes por outro aplicativo, e por isso ainda não prova o acerto feito por este. O resto, inclusive tudo o que é novo desde a 0.8, só foi testado em simulação.
@@ -489,4 +549,4 @@ Também foram simulados, fora do repositório:
 - Nem o envio de arquivo nem a sincronização por Bluetooth foram testados em aparelhos reais. Alguns celulares não conseguem se anunciar por Bluetooth LE: neles, o aplicativo avisa, e resta o arquivo.
 - Fazenda, lote, chip e brinco numerado de um animal só mudam no computador ou por um manejo de lote ou de troca de brinco. Um animal sem chip, brinco e marca de fogo não é reconhecido na volta: ele entra no aviso de linhas ignoradas.
 - O aplicativo não busca as leituras guardadas na memória do bastão. **Apagá-las sem copiar antes é perdê-las.**
-- O APK usa uma chave de teste e não serve para a Play Store.
+- O aplicativo não está na Play Store. A atualização é pela pasta `apk/` deste repositório.

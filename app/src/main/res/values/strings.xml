@@ -463,4 +463,18 @@
     <string name="gps_needs_on">A localização do celular está desligada</string>
     <string name="gps_off">Ligue o GPS</string>
     <string name="gps_turn_on">Ligar o GPS</string>
+    <string name="update">Atualizar</string>
+    <string name="later">Depois</string>
+    <string name="update_look">Procurar versão nova</string>
+    <string name="update_looking">Procurando versão nova…</string>
+    <string name="update_none">Você já tem a versão mais nova</string>
+    <string name="update_offline">Não foi possível procurar. Confira a internet.</string>
+    <string name="update_available">Versão %1$s disponível. Atualizar</string>
+    <string name="update_both">Antes de atualizar, sincronize com o computador. Esta versão só troca dados com o programa do computador também atualizado.</string>
+    <string name="update_how">São %1$.1f MB. Os seus dados continuam no celular. O Android vai pedir para você confirmar e, na primeira vez, para permitir que o Bastão instale aplicativos.</string>
+    <string name="update_progress">Baixando: %1$d%%</string>
+    <string name="update_failed">Não foi possível atualizar</string>
+    <string name="update_corrupted">O arquivo não chegou igual ao publicado, e nada foi instalado. Tente de novo daqui a alguns minutos.</string>
+    <string name="update_interrupted">A internet falhou no meio, e nada foi instalado. Tente de novo.</string>
+    <string name="update_no_installer">Este celular não abriu o instalador.</string>
 </resources>

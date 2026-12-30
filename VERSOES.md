@@ -2,6 +2,16 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.17 (30/12/2026)
+
+- **Atualizar pelo próprio aplicativo:** uma vez por dia, com internet, o Bastão olha no GitHub se saiu versão nova. Se saiu, aparece o botão **Atualizar** no alto da tela inicial.
+- O aplicativo mostra o que mudou, baixa a versão nova, **confere se o arquivo chegou igual ao publicado** (SHA-256) e abre o instalador do Android. Quem confirma a instalação é você, e os dados continuam no celular.
+- **••• → Procurar versão nova** olha na hora.
+- Se a versão nova muda a troca com o computador, o aplicativo avisa para sincronizar antes e atualizar os dois.
+- O app passa a pedir a permissão de instalar aplicativos, só para isso. O Android pergunta na primeira vez.
+- Cada versão passa a ser montada, testada e assinada pelo GitHub, com uma **chave só do dono**, que não fica no repositório. A troca da chave é feita sem desinstalar.
+- O banco e o arquivo de troca não mudaram: funciona com o mesmo programa do computador da 0.14.
+
 ## 0.16 (30/12/2026)
 
 - **Escolher a área do mapa:** **Baixar mapa** mostra um quadro no mapa, com cantos que se arrastam e o tamanho em km. Substitui a lista de 5 a 50 km. Se a área passar do limite, o quadro fica vermelho.

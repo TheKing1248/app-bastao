@@ -8,8 +8,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import java.io.File
+import java.io.IOException
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /** A cor, a frase e o tipo de vibração de cada resposta. As frases são as de inventario/interface/textos.py. */
 enum class ScanResult(val tone: Tone, val phrase: Int, val good: Boolean = false) {
@@ -169,6 +171,44 @@ class BastaoApp : Application() {
     /** O fundo do mapa. Fica fora do backup do Android: os mapas passariam do limite dele, e o banco ficaria de fora. */
     val maps by lazy { MapTiles(File(noBackupFilesDir, "mapa"), File(cacheDir, "mapa")).also(MapTiles::trim) }
 
+    val updates by lazy { Updates(File(cacheDir, "atualizacao")) }
+
+    /** A versão publicada no GitHub, se é mais nova que a instalada. Fica guardada: o aviso aparece também sem internet. */
+    var newRelease: Release? = null
+        private set
+    var updateCheckedAt: Long
+        get() = prefs.getLong("update_checked", 0)
+        private set(value) = prefs.edit().putLong("update_checked", value).apply()
+
+    private fun readRelease() {
+        val seen = prefs.getString("release", null) ?: return
+        newRelease = try { Release.parse(seen).takeIf(::isNewer) } catch (_: IOException) { null }
+        if (newRelease == null) {
+            prefs.edit().remove("release").apply()
+            background({ updates.clear() }) {}
+        }
+    }
+
+    private fun isNewer(release: Release): Boolean {
+        @Suppress("DEPRECATION")
+        return release.code > packageManager.getPackageInfo(packageName, 0).versionCode
+    }
+
+    /** Guarda a resposta do GitHub. */
+    fun published(release: Release) {
+        updateCheckedAt = System.currentTimeMillis()
+        newRelease = release.takeIf(::isNewer)
+        prefs.edit().putString("release", newRelease?.toJson()).apply()
+    }
+
+    private val worker by lazy { Executors.newSingleThreadExecutor { Thread(it, "atualizacao").apply { isDaemon = true } } }
+
+    /** Faz [work] fora da linha de execução da tela e entrega o resultado nela. Só falhas de leitura viram resultado. */
+    fun <T> background(work: () -> T, done: (Result<T>) -> Unit) = worker.execute {
+        val result = try { Result.success(work()) } catch (e: IOException) { Result.failure(e) }
+        Handler(Looper.getMainLooper()).post { done(result) }
+    }
+
     private val prefs by lazy { getSharedPreferences("bastao", Context.MODE_PRIVATE) }
 
     private val serial = ReaderConnection(::stateChanged, ::receive)
@@ -237,6 +277,7 @@ class BastaoApp : Application() {
         handlings = HandlingStore(database, herd, stock, ListStore(database))
         points = PointStore(database)
         registerActivityLifecycleCallbacks(screens)
+        readRelease()
     }
 
     /** O estoque e o rebanho que vieram do computador. */

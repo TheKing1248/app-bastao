@@ -17,6 +17,8 @@ class MainActivity : ReaderActivity() {
     override val mode = Mode.HOME
     override val idleTone = Tone.ENTRY
 
+    private val update by lazy { UpdateScreen(this, app, findViewById(R.id.update)) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         for (id in intArrayOf(R.id.tabs, R.id.list, R.id.foot)) findViewById<View>(id).visibility = View.GONE
@@ -46,6 +48,16 @@ class MainActivity : ReaderActivity() {
                 .apply { if (i > 0) marginStart = (12 * dp).toInt() }
             setPadding((18 * dp).toInt(), (12 * dp).toInt(), (18 * dp).toInt(), (12 * dp).toInt())
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        update.start()
+    }
+
+    override fun onStop() {
+        update.close()
+        super.onStop()
     }
 
     override fun refresh() {
@@ -93,5 +105,6 @@ class MainActivity : ReaderActivity() {
     override fun fillMenu(menu: Menu) {
         menu.item(R.string.find_animal, ::findAnimal)
         commonMenu(menu)
+        menu.item(R.string.update_look, update::lookNow)
     }
 }

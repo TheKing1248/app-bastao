@@ -1,0 +1,16 @@
+{
+ "codigo": 21,
+ "versao": "0.17",
+ "formato": 7,
+ "arquivo": "bastao-0.17.apk",
+ "sha256": "c7a1ef556e7ca962e11763b82dd5252531418e4b9f51000785ab6d62b6063172",
+ "tamanho": 3492410,
+ "novidades": [
+  "Atualizar pelo próprio aplicativo: uma vez por dia, com internet, o Bastão olha no GitHub se saiu versão nova. Se saiu, aparece o botão Atualizar no alto da tela inicial.",
+  "O aplicativo mostra o que mudou, baixa a versão nova, confere se o arquivo chegou igual ao publicado (SHA-256) e abre o instalador do Android. Quem confirma a instalação é você, e os dados continuam no celular.",
+  "••• → Procurar versão nova olha na hora.",
+  "Se a versão nova muda a troca com o computador, o aplicativo avisa para sincronizar antes e atualizar os dois.",
+  "O app passa a pedir a permissão de instalar aplicativos, só para isso. O Android pergunta na primeira vez.",
+  "Cada versão passa a ser montada, testada e assinada pelo GitHub, com uma chave só do dono, que não fica no repositório. A troca da chave é feita sem desinstalar."
+ ]
+}

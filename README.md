@@ -2,13 +2,15 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Abre com os mesmos três botões: **Estoque de brincos**, para o que ainda não está no gado, **Manejo com gado**, para tudo que se faz no animal, e **Pontos da fazenda**, para marcar cochos, porteiras e cercas com o GPS. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.16)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.16.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.17)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.17.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
+Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sai versão nova, aparece o botão **Atualizar** no alto da tela inicial. Veja [Atualizar o aplicativo](#atualizar-o-aplicativo).
+
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.16.** Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.17.** Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -20,6 +22,7 @@ Abra este link no celular Android. Depois toque no arquivo baixado e autorize a 
 
 ## O que faz
 
+- **Atualiza-se pelo GitHub:** avisa quando sai versão nova, baixa, confere o arquivo e abre a instalação para você confirmar.
 - Conecta ao bastão por Bluetooth e reconecta sozinho. Fora da tela, desiste depois de 10 minutos sem o bastão, para poupar a bateria, e procura de novo quando você volta ao aplicativo.
 - A cada conexão, **acerta a hora do bastão** pela do celular e mostra a **bateria** dele. Para acertar na hora que quiser e ver o resultado: **••• → Acertar data e hora do bastão**.
 - Mostra e guarda a **temperatura** do animal, quando o chip mede.
@@ -182,6 +185,39 @@ O que foi feito no celular e ainda não chegou ao computador continua no celular
 
 **••• → Apagar as leituras do bastão…** mostra quantas leituras estão guardadas na memória do bastão e pede confirmação. **Não dá para desfazer**, e o app não copia essas leituras antes. O que já está no app continua nele.
 
+## Atualizar o aplicativo
+
+Uma vez por dia, com internet, o Bastão olha neste repositório se saiu versão nova. Não precisa de cabo nem de computador.
+
+1. Quando há versão nova, aparece o botão **Atualizar** no alto da tela inicial. Para olhar na hora: **••• → Procurar versão nova**.
+2. O aplicativo mostra o que mudou. Toque em **Atualizar**.
+3. Ele baixa o arquivo e **confere se chegou igual ao publicado** (SHA-256). Se não conferir, nada é instalado.
+4. O Android abre o instalador. Na primeira vez, ele pede para **permitir que o Bastão instale aplicativos**: permita e volte. Depois, toque em **Atualizar** na pergunta do Android.
+
+A versão nova entra por cima da anterior. **Os dados continuam no celular.** Se a versão nova mudar a troca com o computador, o aplicativo avisa antes: sincronize, e atualize também o programa do computador.
+
+Sem internet, nada acontece e nada é avisado. O aplicativo nunca instala sozinho: quem confirma é sempre você.
+
+### Como uma versão é publicada
+
+| Passo | Quem faz |
+|---|---|
+| O número da versão sobe em `app/build.gradle.kts`, e a entrada dela entra em [VERSOES.md](VERSOES.md) | Quem altera o código |
+| Testes, montagem do APK e assinatura com a chave do dono | O GitHub, em [`.github/workflows/publicar.yml`](.github/workflows/publicar.yml) |
+| `apk/bastao-X.Y.apk` e `apk/versao.json` no mesmo ramo | O GitHub, com [`ferramentas/publicar.py`](ferramentas/publicar.py) |
+| O aplicativo instalado lê `apk/versao.json` da `main` | O celular |
+
+`apk/versao.json` diz o número da versão, o nome do arquivo, o tamanho, o SHA-256, o formato da troca com o computador e as novidades, que vêm de VERSOES.md. Num ramo `claude/…`, o APK assinado também é montado, para instalar pelo cabo e testar antes de ir para a `main`.
+
+### A chave que assina o aplicativo
+
+O Android só aceita uma atualização assinada com a mesma chave da versão instalada. Até a 0.16, essa chave era a de teste, `app/debug.keystore`, que está neste repositório e por isso é pública. A partir da troca, o aplicativo é assinado com uma **chave só do dono**:
+
+- Ela **não está no repositório**. Fica no segredo `BASTAO_CHAVE` do GitHub, que só as montagens deste repositório enxergam, e numa cópia com o dono.
+- A troca é feita **sem desinstalar**: cada APK leva a prova, assinada pela chave antiga, de que a nova a substitui. Isso vale do Android 9 em diante. Detalhes em [`ferramentas/assinar.sh`](ferramentas/assinar.sh) e no [documento técnico](docs/DOCUMENTO_TECNICO.md#10-atualização-pelo-github).
+- `app/chave.pem` é o certificado da chave nova. É público e serve para conferir a assinatura.
+- **Quem perde a chave não consegue mais atualizar o aplicativo instalado.** Seria preciso desinstalar, o que apaga os dados do celular, e instalar de novo. Guarde a cópia em dois lugares.
+
 ## Gerar o APK
 
 Com JDK 17 ou mais novo e o SDK do Android 36:
@@ -192,4 +228,4 @@ Com JDK 17 ou mais novo e o SDK do Android 36:
 
 O APK sai em `app/build/outputs/apk/debug/`.
 
-`app/debug.keystore` é uma chave só de teste. Ela fica no repositório para que uma versão nova atualize a anterior sem desinstalar. Para publicar na Play Store, crie outra chave e guarde-a fora do repositório.
+Esse APK sai assinado com `app/debug.keystore`, a chave de teste, e **não atualiza** um aplicativo já assinado com a chave do dono. Para isso, quem tem a chave usa `ferramentas/assinar.sh`, ou deixa o GitHub montar: basta enviar o código com o número da versão novo.
