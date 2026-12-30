@@ -2,7 +2,7 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Abre com os mesmos três botões: **Estoque de brincos**, para o que ainda não está no gado, **Manejo com gado**, para tudo que se faz no animal, e **Pontos da fazenda**, para marcar cochos, porteiras e cercas com o GPS. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.17.2)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.17.2.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.18)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.18.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
@@ -10,7 +10,7 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.17.2.** Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.18.** Ela traz o pente fino de 30/12/2026: correções da troca de brinco e das perguntas, som a cada leitura, aviso de bastão caído, histórico de manejos e a tela única de envio e backup. Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -104,6 +104,8 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 3. Alguns manejos perguntam algo de cada animal, como o peso ou o número da cria. Ele só é gravado depois da resposta, e **Pular** desiste dele. No **diagnóstico**, toque em **Prenha** ou **Vazia**, ou em **Prenha, com os dias…**.
 4. Toque em **Finalizar** e, quando puder, sincronize.
 
+**Histórico:** o que foi feito junto fica num cartão só, como "Vacina Polivalente + Vacina Raiva + Pesagem". Toque nele para ver os animais com tudo o que cada um recebeu, cada item em separado, continuar ou apagar. O botão **Histórico** mostra todos os manejos já feitos, do mais novo ao mais antigo.
+
 ![Registros novos](docs/imagens/registros.png)
 
 - **Mais manejos…** traz monta natural, escore corporal, tônus uterino, ovários, muco, genética, ordenha, cio, aborto, castração e desmame. **Outro** aceita o nome que você quiser.
@@ -151,11 +153,15 @@ Os pontos das imagens são inventados, e o fundo do mapa é um exemplo de outro 
 - **Sem mapa nenhum,** os pontos aparecem do mesmo jeito, em escala e com o norte para cima.
 - O fundo mostra o que alguém já desenhou no [OpenStreetMap](https://www.openstreetmap.org): estradas, rios, matas. Não é foto de satélite, e na roça pode haver pouca coisa.
 
+### Enviar, receber e backup
+
+Tudo o que sai do celular ou entra nele está num lugar só: **••• → Enviar, receber e backup…**, ou o botão **Enviar** da tela de Manejo. A janela diz **o que falta enviar** (manejos, contagens, sessões de brincos, pontos e cadastros alterados), **quando foi a última troca** com o computador, e tem os quatro caminhos: **Sincronizar por Bluetooth**, **Enviar arquivo ao computador**, **Receber arquivo do computador** e **Guardar cópia no celular (backup)**.
+
 ### Sincronizar por Bluetooth
 
 É o jeito mais prático: manda o que foi feito no campo e traz o que há de novo no computador, de uma vez.
 
-1. No celular, toque em **••• → Sincronizar por Bluetooth**. Aparece um código de 4 números.
+1. No celular, toque em **••• → Enviar, receber e backup… → Sincronizar por Bluetooth**. Aparece um código de 4 números.
 2. No computador, clique no **ícone do celular** e em **Sincronizar**. Confira se o código é o mesmo e clique em **É este**.
 3. No celular, toque em **Permitir** e deixe os dois perto até a tela mudar de cor.
 
@@ -163,7 +169,7 @@ Se a conexão cair, sincronize de novo: nada se perde e nada é duplicado. O bas
 
 ### Mandar por arquivo
 
-1. Toque em **••• → Enviar arquivo ao computador** e escolha Bluetooth, WhatsApp, e-mail ou Drive. O que estiver em andamento é finalizado, depois de você confirmar.
+1. Toque em **••• → Enviar, receber e backup… → Enviar arquivo ao computador** e escolha Bluetooth, WhatsApp, e-mail ou Drive. O que estiver em andamento é finalizado, depois de você confirmar.
 2. No computador, abra o Inventário de Brincos, clique no **ícone do celular** e em **Trazer arquivo**.
 
 Para receber por Bluetooth no Mac, ligue antes **Ajustes do Sistema → Geral → Compartilhamento → Compartilhamento Bluetooth**.
@@ -173,7 +179,7 @@ Pode enviar quantas vezes quiser: nada é duplicado. Se um brinco mudou no compu
 ### Trazer por arquivo
 
 1. No computador, clique no **ícone do celular** e em **Levar arquivo**. Mande o arquivo por WhatsApp, e-mail ou Drive.
-2. No celular, toque em **••• → Receber arquivo do computador** e escolha o arquivo. A tela verde diz que ele foi conferido. A vermelha diz que foi recusado, e nada muda.
+2. No celular, toque em **••• → Enviar, receber e backup… → Receber arquivo do computador** e escolha o arquivo. A tela verde diz que ele foi conferido. A vermelha diz que foi recusado, e nada muda.
 
 Também dá para abrir o arquivo direto do WhatsApp ou de outro aplicativo. Nesse caso, o app pergunta antes de trocar o rebanho.
 

@@ -718,6 +718,11 @@ class BastaoApp : Application() {
     private val beeper by lazy { ToneGenerator(AudioManager.STREAM_MUSIC, 100) }
 
     /** O som a cada leitura: no curral nem sempre dá para sentir a vibração. */
+    /** Quando o celular recebeu do computador pela última vez, por Bluetooth ou por arquivo. Zero: nunca. */
+    var exchangedAt: Long
+        get() = prefs.getLong("trocou_em", 0)
+        set(value) = prefs.edit().putLong("trocou_em", value).apply()
+
     var soundOn: Boolean
         get() = prefs.getBoolean("som", true)
         set(value) = prefs.edit().putBoolean("som", value).apply()
