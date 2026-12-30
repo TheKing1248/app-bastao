@@ -29,7 +29,7 @@ rm -f "$saida.idsig"
 esperado=$(openssl x509 -in "$raiz/app/chave.pem" -outform DER | sha256sum | cut -d' ' -f1)
 # O texto do apksigner muda de uma versão para outra: vale qualquer linha com o certificado de quem assinou.
 conferencia=$("$apksigner" verify --min-sdk-version 28 --print-certs "$saida" 2>&1) || { echo "$conferencia" >&2; exit 1; }
-visto=$(echo "$conferencia" | sed -n 's/^Signer .*certificate SHA-256 digest: //p' | sort -u)
+visto=$(echo "$conferencia" | sed -n 's/^.*[Ss]igner.*certificate SHA-256 digest: //p' | sort -u)
 if [ "$visto" != "$esperado" ]; then
     echo "$conferencia" >&2
     echo "O APK não saiu assinado com a chave nova. Usado: $apksigner" >&2
