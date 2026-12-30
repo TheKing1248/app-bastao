@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import androidx.core.content.res.ResourcesCompat
+import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.ln
@@ -36,9 +37,41 @@ class FarmMap(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     var open = false
         set(value) {
             field = value
-            if (!value) follow()
+            if (!value) { frame = null; follow() }
             invalidate()
         }
+
+    /** O quadro da área a baixar, em pixels; nulo fora da escolha. O mapa anda embaixo dele, e os cantos se arrastam. */
+    private var frame: RectF? = null
+    val choosing get() = frame != null
+    var onArea: () -> Unit = {}
+
+    /** O que está dentro do quadro. */
+    val area: MapArea?
+        get() = frame?.let { f -> center?.let { c ->
+            fun x(px: Float) = c[0] + (px - width / 2.0) / world
+            fun y(py: Float) = c[1] + (py - height / 2.0) / world
+            MapArea(x(f.left), y(f.top), x(f.right), y(f.bottom))
+        } }
+
+    /** Começa a escolha, afastando o mapa o bastante para caber uma fazenda. Devolve false se ainda não há mapa. */
+    fun choose(): Boolean {
+        if (center == null || width == 0) return false
+        following = false // a pessoa andando não pode mudar a área
+        zoom = zoom.coerceAtMost(CHOOSE_ZOOM)
+        frame = fullFrame(width, height)
+        invalidate()
+        onArea()
+        return true
+    }
+
+    /** O maior quadro que cabe, também com o celular deitado. */
+    private fun fullFrame(w: Int, h: Int) = RectF(dp(36f), dp(64f).coerceAtMost(h * 0.3f), w - dp(36f), h - dp(56f).coerceAtMost(h * 0.25f))
+
+    fun stopChoosing() {
+        frame = null
+        invalidate()
+    }
 
     private class Marker(val point: FieldPoint, val x: Double, val y: Double)
 
@@ -97,15 +130,13 @@ class FarmMap(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         invalidate()
     }
 
-    /** Latitude e longitude do meio do mapa. */
-    fun middle(): Pair<Double, Double>? = center?.let { Mercator.latitude(it[1]) to Mercator.longitude(it[0]) }
-
     // --- desenho
 
     private fun screenX(x: Double) = ((x - center!![0]) * world + width / 2.0).toFloat()
     private fun screenY(y: Double) = ((y - center!![1]) * world + height / 2.0).toFloat()
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+        if (frame != null) { frame = fullFrame(w, h); onArea() }
         outline.reset()
         outline.addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), dp(18f), dp(18f), Path.Direction.CW)
     }
@@ -130,11 +161,12 @@ class FarmMap(context: Context, attrs: AttributeSet?) : View(context, attrs) {
             val y = screenY(n.second)
             place(n.third.text.take(28), n.third.size, x, y, Paint.Align.CENTER, busy)?.let { write(canvas, n.third.text.take(28), x, it, n.third.size, n.third.color, Paint.Align.CENTER) }
         }
+        frame?.let { frame(canvas, it) }
         ruler(canvas)
         credit(canvas)
         if (canReturn) target(canvas)
-        here?.takeIf { open }?.let { write(canvas, FixRules.describe(it.accuracy.toDouble()), dp(14f), dp(26f), 17f, INK, Paint.Align.LEFT) }
-        if (incomplete) write(canvas, context.getString(R.string.map_none_here), width / 2f, dp(if (open) 48f else 22f), 13f, SOFT, Paint.Align.CENTER)
+        here?.takeIf { open && !choosing }?.let { write(canvas, FixRules.describe(it.accuracy.toDouble()), dp(14f), dp(26f), 17f, INK, Paint.Align.LEFT) }
+        if (incomplete && !choosing) write(canvas, context.getString(R.string.map_none_here), width / 2f, dp(if (open) 48f else 22f), 13f, SOFT, Paint.Align.CENTER)
         canvas.restore()
     }
 
@@ -291,9 +323,58 @@ class FarmMap(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         write(canvas, credit, width - dp(12f), height - dp(4.5f), 9.5f, SOFT, Paint.Align.RIGHT, false)
     }
 
+    // --- escolher a área
+
+    private fun frame(canvas: Canvas, f: RectF) {
+        val size = area ?: return
+        val fits = size.count <= MapTiles.MAX_TILES
+        paint.style = Paint.Style.FILL
+        paint.color = 0x8010313a.toInt()
+        canvas.drawRect(0f, 0f, width.toFloat(), f.top, paint)
+        canvas.drawRect(0f, f.bottom, width.toFloat(), height.toFloat(), paint)
+        canvas.drawRect(0f, f.top, f.left, f.bottom, paint)
+        canvas.drawRect(f.right, f.top, width.toFloat(), f.bottom, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp(3f)
+        paint.color = if (fits) BLUE else RED
+        canvas.drawRect(f, paint)
+        for ((x, y) in corners(f)) disc(canvas, x, y, dp(13f), Color.WHITE, if (fits) BLUE else RED)
+        val format = if (minOf(size.width, size.height) < 9_950) "%.1f" else "%.0f"
+        val km = { m: Double -> format.format(BRAZIL, m / 1000) }
+        val name = context.getString(if (fits) R.string.map_area else R.string.map_area_big, km(size.width), km(size.height))
+        write(canvas, name, width / 2f, dp(38f), 17f, if (fits) INK else RED, Paint.Align.CENTER)
+    }
+
+    private fun corners(f: RectF) = listOf(f.left to f.top, f.right to f.top, f.left to f.bottom, f.right to f.bottom)
+
+    /** O canto que está sendo arrastado, na ordem de [corners]. */
+    private var corner = -1
+
+    /** Arrasta um canto. Devolve true se o toque é dele, e não do mapa. */
+    private fun dragCorner(e: MotionEvent): Boolean {
+        val f = frame ?: return false.also { corner = -1 }
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val near = corners(f).withIndex().minBy { (_, c) -> hypot(c.first - e.x, c.second - e.y) }
+                corner = if (hypot(near.value.first - e.x, near.value.second - e.y) < dp(30f)) near.index else -1
+            }
+            MotionEvent.ACTION_MOVE -> if (corner >= 0) {
+                val least = dp(80f).coerceAtMost(height * 0.3f)
+                val top = dp(52f).coerceAtMost(height * 0.3f)
+                val bottom = height - dp(32f).coerceAtMost(height * 0.25f)
+                if (corner % 2 == 0) f.left = e.x.coerceIn(dp(14f), f.right - least) else f.right = e.x.coerceIn(f.left + least, width - dp(14f))
+                if (corner < 2) f.top = e.y.coerceIn(top, f.bottom - least) else f.bottom = e.y.coerceIn(f.top + least, bottom)
+                invalidate()
+                onArea()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (corner >= 0) return true.also { corner = -1 }
+        }
+        return corner >= 0
+    }
+
     // --- voltar para onde a pessoa está
 
-    private val canReturn get() = open && !following && here != null
+    private val canReturn get() = open && !choosing && !following && here != null
     private val targetX get() = width - dp(38f)
     private val targetY get() = height - dp(54f)
 
@@ -323,6 +404,7 @@ class FarmMap(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             if (!open) { performClick(); return true }
             if (canReturn && hypot(targetX - e.x, targetY - e.y) < dp(28f)) { follow(); return true }
+            if (choosing) return true
             val near = markers.minByOrNull { hypot(screenX(it.x) - e.x, screenY(it.y) - e.y) } ?: return true
             if (hypot(screenX(near.x) - e.x, screenY(near.y) - e.y) < dp(24f)) onPoint(near.point.key)
             return true
@@ -346,6 +428,7 @@ class FarmMap(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         center = doubleArrayOf((c[0] + dx / world).coerceIn(0.0, 1.0), (c[1] + dy / world).coerceIn(0.0, 1.0))
         following = false
         invalidate()
+        if (choosing) onArea()
     }
 
     /** Aproxima sem tirar do lugar o que está em ([x], [y]). */
@@ -358,6 +441,7 @@ class FarmMap(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         // Acompanhando a pessoa, o meio é ela.
         if (!following) center = doubleArrayOf(c[0] + dx / before - dx / world, c[1] + dy / before - dy / world)
         invalidate()
+        if (choosing) onArea()
     }
 
     override fun performClick(): Boolean {
@@ -367,6 +451,7 @@ class FarmMap(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (dragCorner(event)) return true
         pinch.onTouchEvent(event)
         drags.onTouchEvent(event)
         return true
@@ -376,10 +461,13 @@ class FarmMap(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         const val TILE = 512
         const val START_ZOOM = 14.6
         const val MOST_ZOOM = 19.0
+        const val CHOOSE_ZOOM = 11.2
         const val MISSING_FOR = 30_000L
         val LAND = 0xfff2efe9.toInt()
         val INK = 0xff10313a.toInt()
         val SOFT = 0xff4c5a5e.toInt()
         val BLUE = 0xff2a7de1.toInt()
+        val RED = 0xffcf2f1d.toInt()
+        val BRAZIL = Locale("pt", "BR")
     }
 }

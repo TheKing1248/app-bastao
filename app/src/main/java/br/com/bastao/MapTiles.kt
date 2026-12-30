@@ -41,17 +41,26 @@ object Mercator {
     /** Quantos metros tem a largura do mundo nesta latitude. */
     fun metres(latitude: Double) = EARTH * cos(Math.toRadians(latitude))
 
-    /** Os quadrados que cobrem [radius] metros para cada lado, em todos os níveis que o mapa usa. */
-    fun around(latitude: Double, longitude: Double, radius: Double): List<Tile> {
-        val half = radius / metres(latitude)
-        val cx = x(longitude)
-        val cy = y(latitude)
-        return (MapTiles.MIN_ZOOM..MapTiles.MAX_ZOOM).flatMap { z ->
-            val n = 1 shl z
-            fun index(v: Double) = floor(v * n).toInt().coerceIn(0, n - 1)
-            (index(cy - half)..index(cy + half)).flatMap { y -> (index(cx - half)..index(cx + half)).map { Tile(z, it, y) } }
-        }
+}
+
+/** Uma área do mapa, em [Mercator]. */
+class MapArea(val west: Double, val north: Double, val east: Double, val south: Double) {
+    private val latitude get() = Mercator.latitude((north + south) / 2)
+
+    /** Em metros. */
+    val width get() = (east - west) * Mercator.metres(latitude)
+    val height get() = (south - north) * Mercator.metres(latitude)
+
+    private fun <T> levels(each: (z: Int, xs: IntRange, ys: IntRange) -> T): List<T> = (MapTiles.MIN_ZOOM..MapTiles.MAX_ZOOM).map { z ->
+        val n = 1 shl z
+        fun index(v: Double) = floor(v * n).toInt().coerceIn(0, n - 1)
+        each(z, index(west)..index(east), index(north)..index(south))
     }
+
+    /** Quantos quadrados a cobrem, em todos os níveis que o mapa usa. */
+    val count: Long get() = levels { _, xs, ys -> xs.count().toLong() * ys.count() }.sum()
+
+    fun tiles(): List<Tile> = levels { z, xs, ys -> ys.flatMap { y -> xs.map { Tile(z, it, y) } } }.flatten()
 }
 
 /**

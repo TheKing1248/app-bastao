@@ -1,6 +1,6 @@
 # Leitura e transferência de identificação eletrônica bovina com bastão RFID e celular
 
-Documento técnico do aplicativo Bastão. Versão 0.15, 30 de dezembro de 2026.
+Documento técnico do aplicativo Bastão. Versão 0.16, 30 de dezembro de 2026.
 
 ## Resumo
 
@@ -294,6 +294,7 @@ O fundo vem do [OpenFreeMap](https://openfreemap.org), feito com os dados do Ope
 
 - O leitor e o desenho são do próprio aplicativo, sem biblioteca nova. Um arquivo cortado ou trocado é ignorado, e aparece o quadrado do nível de cima, ampliado.
 - Depois de uma falha de internet, o aplicativo espera 30 segundos antes de tentar de novo.
+- A área é escolhida num quadro sobre o mapa (`FarmMap.choose`). `MapArea` a mede e conta os quadrados dos níveis 6 a 14 antes de montar a lista; acima de 3.000 não baixa. O limite de 50 MB só se conhece durante o download, que então para e guarda o que já veio.
 - Os mapas ficam fora do backup do Android, porque passariam do limite dele.
 - A identificação de quem fez o mapa fica sempre à vista: a licença exige.
 
@@ -473,7 +474,7 @@ Também foram simulados, fora do repositório:
 - o manejo em lote, no Android 15, com o código do programa do computador: lista vinda de lá, mudança no meio, correção de um animal, troca de brinco aceita e recusada, animal sem chip, lista criada e apagada aqui, rebanho novo recebido antes do envio, brinco e lote mudados dos dois lados, e a atualização do banco da 0.11;
 - os dois modos, no Android 15, com o código do programa do computador: contagem com troca de brinco no meio, trocas desfeitas, consulta que não grava, e cada registro novo da resposta à planilha do Fertili 360;
 - os pontos, no Android 15, com GPS simulado e o código do programa do computador: permissão negada, GPS desligado, espera, posição fraca, sem sinal, desfazer, tipo escrito, tela pequena, ida e volta por arquivo com ponto alterado e apagado lá, e a atualização do banco da 0.13. Por Bluetooth, com o rádio simulado, no Android 11 e no 15;
-- o mapa, no Android 15, com quadrados reais de outro lugar e um servidor simulado: pequeno e aberto, arrastar, voltar, com mapa guardado, sem internet e em tela pequena;
+- o mapa, no Android 15, com quadrados reais de outro lugar e um servidor simulado: pequeno e aberto, arrastar, voltar, com mapa guardado, sem internet, em tela pequena, e a escolha da área em pé e deitado (cantos, arrastar, limite e download);
 - a tela inicial em pé e deitada, com letra normal e grande e com o aviso de uma troca.
 
 ## 11. Limites conhecidos

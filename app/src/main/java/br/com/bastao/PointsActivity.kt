@@ -72,6 +72,7 @@ class PointsActivity : ReaderActivity() {
         map.tiles = app.maps
         map.onTap = { openMap(true) }
         map.onPoint = ::showPoint
+        map.onArea = ::draw
         panel.setOnClickListener { showDetails() }
         openMap(savedInstanceState?.getBoolean(OPEN) ?: false)
     }
@@ -282,14 +283,15 @@ class PointsActivity : ReaderActivity() {
         draw()
     }
 
-    private fun closeMap() = openMap(false)
+    /** Volta um passo: da escolha da área para o mapa, e do mapa para os botões. */
+    private fun closeMap() = if (map.choosing) stopChoosing() else openMap(false)
 
     private fun arrange() {
         fun show(view: View, visible: Boolean) { view.visibility = if (visible) View.VISIBLE else View.GONE }
         show(panel, !map.open)
         show(findViewById(R.id.point_types), !map.open)
         show(map, map.open || !short)
-        show(findViewById(R.id.list), map.open && !cards.isEmpty)
+        show(findViewById(R.id.list), map.open && !map.choosing && !cards.isEmpty)
         map.layoutParams = (map.layoutParams as LinearLayout.LayoutParams).apply { weight = if (map.open) 8f else 4f; topMargin = if (map.open) dp(8) else 0 }
     }
 
@@ -315,16 +317,38 @@ class PointsActivity : ReaderActivity() {
         }
     }
 
-    /** Pergunta quanto baixar em volta do meio do mapa. */
-    private fun askDownload() {
-        val (latitude, longitude) = map.middle() ?: return toast(R.string.map_waiting)
-        val options = RADIUSES.map { it to Mercator.around(latitude, longitude, it * 1000.0) }.filter { it.second.size <= MapTiles.MAX_TILES }
+    /** Mostra o quadro que diz qual área baixar. */
+    private fun chooseArea() {
+        if (pending != null) return
+        if (!map.open) openMap(true)
+        if (app.maps.download?.end == null && app.maps.download != null) return // o botão mostra o andamento, e para
+        // O mapa acabou de crescer: o quadro espera a medida nova.
+        map.post { if (map.choose()) { arrange(); toast(R.string.map_choose_help) } else toast(R.string.map_waiting); drawn = null; draw() }
+    }
+
+    private fun stopChoosing() {
+        map.stopChoosing()
+        arrange()
+        drawn = null
+        draw()
+    }
+
+    private fun downloadArea() {
+        val area = map.area ?: return
+        if (area.count > MapTiles.MAX_TILES) return toast(R.string.map_area_smaller)
+        stopChoosing()
+        app.maps.save(area.tiles()) { runOnUiThread(::downloadChanged) }
+        downloadChanged()
+    }
+
+    private fun savedMaps() {
         val saved = app.maps.savedBytes()
         val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.map_download_title)
-            .setItems(options.map { getString(R.string.map_radius, it.first) }.toTypedArray()) { _, i -> download(options[i].second) }
-            .setNegativeButton(R.string.cancel, null)
-        if (saved > 0) dialog.setNeutralButton(getString(R.string.map_delete, megabytes(saved))) { _, _ ->
+            .setTitle(R.string.map_offline_title)
+            .setMessage(if (saved == 0L) getString(R.string.map_offline_none) else getString(R.string.map_offline_size, megabytes(saved)))
+            .setPositiveButton(R.string.map_choose) { _, _ -> chooseArea() }
+            .setNegativeButton(R.string.close, null)
+        if (saved > 0) dialog.setNeutralButton(R.string.delete) { _, _ ->
             confirm(getString(R.string.map_delete_confirm), R.string.delete) {
                 app.maps.deleteAll()
                 map.reload()
@@ -335,11 +359,6 @@ class PointsActivity : ReaderActivity() {
     }
 
     private fun megabytes(bytes: Long) = String.format(Locale("pt", "BR"), "%.1f MB", (bytes / 1_048_576.0).coerceAtLeast(0.1))
-
-    private fun download(tiles: List<Tile>) {
-        app.maps.save(tiles) { runOnUiThread(::downloadChanged) }
-        downloadChanged()
-    }
 
     /** O fim já foi dito: dois avisos podem chegar juntos. */
     private var toldEnd: MapTiles.Download? = null
@@ -408,7 +427,7 @@ class PointsActivity : ReaderActivity() {
 
     private data class Shown(
         val notice: Notice, val waiting: Boolean, val state: Gps.State, val last: FieldPoint?, val farm: String,
-        val open: Boolean, val download: String
+        val open: Boolean, val choosing: Boolean, val tooBig: Boolean, val download: String
     )
 
     private fun draw() {
@@ -416,7 +435,7 @@ class PointsActivity : ReaderActivity() {
         val farms = app.herd.farms()
         val farm = if (farms.size > 1) app.pointFarm.ifEmpty { app.lastFarm }.ifEmpty { getString(R.string.farm) } else ""
         val job = app.maps.download?.takeIf { it.end == null }
-        val shown = Shown(app.notice ?: notice(state), pending != null, state, last, farm, map.open,
+        val shown = Shown(app.notice ?: notice(state), pending != null, state, last, farm, map.open, map.choosing, (map.area?.count ?: 0) > MapTiles.MAX_TILES,
             if (job == null) "" else getString(R.string.map_downloading, job.done * 100 / job.total.coerceAtLeast(1)))
         map.show(gps.current)
         drawSignal(shown)
@@ -469,7 +488,8 @@ class PointsActivity : ReaderActivity() {
         when {
             shown.open -> {
                 button(sideAction, R.string.back) { closeMap() }
-                if (shown.download.isEmpty()) button(mainAction, R.string.map_download) { askDownload() }
+                if (shown.choosing) button(mainAction, if (shown.tooBig) R.string.map_area_smaller else R.string.map_download_this) { downloadArea() }
+                else if (shown.download.isEmpty()) button(mainAction, R.string.map_download) { chooseArea() }
                 else { button(mainAction, R.string.map_download) { app.maps.download?.cancel() }; mainAction.text = shown.download }
             }
             shown.waiting -> button(mainAction, R.string.cancel) { pending = null; draw() }
@@ -556,7 +576,7 @@ class PointsActivity : ReaderActivity() {
 
     override fun fillMenu(menu: Menu) {
         menu.item(R.string.gps_details, ::showDetails)
-        menu.item(R.string.map_offline, ::askDownload)
+        menu.item(R.string.map_offline, ::savedMaps)
         menu.item(R.string.sync, ::syncByBluetooth)
         menu.item(R.string.transfer, ::sendFile)
         menu.item(R.string.receive, ::chooseComputerFile)
@@ -572,6 +592,5 @@ class PointsActivity : ReaderActivity() {
         const val REQUEST_GPS = 7
         const val ASKED = "asked"
         const val OPEN = "open"
-        val RADIUSES = listOf(5, 10, 25, 50) // km para cada lado
     }
 }

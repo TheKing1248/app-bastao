@@ -55,19 +55,31 @@ class MapTest {
 
     // --- as contas
 
+    /** Uma área com [km] de lado e o meio no lugar dado. */
+    private fun area(latitude: Double, longitude: Double, km: Double): MapArea {
+        val half = km * 500 / Mercator.metres(latitude)
+        val x = Mercator.x(longitude)
+        val y = Mercator.y(latitude)
+        return MapArea(x - half, y - half, x + half, y + half)
+    }
+
     @Test fun `quadrado certo e volta das contas`() {
-        val t = Mercator.around(-15.8005, -47.8612, 1.0).last()
-        assertEquals(Tile(14, 6013, 8920), t)
+        assertEquals(Tile(14, 6013, 8920), area(-15.8005, -47.8612, 0.001).tiles().last())
         assertEquals(-15.8005, Mercator.latitude(Mercator.y(-15.8005)), 1e-9)
         assertEquals(-47.8612, Mercator.longitude(Mercator.x(-47.8612)), 1e-9)
     }
 
-    @Test fun `50 km para cada lado cabem num download`() {
-        for (latitude in listOf(0.0, -7.2, -15.8)) assertTrue(Mercator.around(latitude, -50.0, 50_000.0).size <= MapTiles.MAX_TILES)
-        assertTrue(Mercator.around(-33.7, -50.0, 25_000.0).size <= MapTiles.MAX_TILES)
-        val tiles = Mercator.around(-15.8, -47.9, 5_000.0)
+    @Test fun `area escolhida, medida e quadrados`() {
+        val a = area(-15.8, -47.9, 10.0)
+        assertEquals(10_000.0, a.width, 1.0)
+        assertEquals(10_000.0, a.height, 1.0)
+        val tiles = a.tiles()
+        assertEquals(a.count, tiles.size.toLong())
         assertEquals(tiles.size, tiles.toSet().size)
         assertEquals((6..14).toSet(), tiles.map { it.z }.toSet())
+        assertTrue(area(-7.2, -48.0, 100.0).count <= MapTiles.MAX_TILES)
+        assertTrue(area(-7.2, -48.0, 200.0).count > MapTiles.MAX_TILES)
+        assertTrue(area(0.0, 0.0, 40_000.0).count > MapTiles.MAX_TILES)
     }
 
     // --- guardar

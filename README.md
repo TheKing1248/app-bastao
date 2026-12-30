@@ -2,13 +2,13 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Abre com os mesmos três botões: **Estoque de brincos**, para o que ainda não está no gado, **Manejo com gado**, para tudo que se faz no animal, e **Pontos da fazenda**, para marcar cochos, porteiras e cercas com o GPS. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.15)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.15.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.16)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.16.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.15.** Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.16.** Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -142,8 +142,8 @@ Os pontos das imagens são inventados, e o fundo do mapa é um exemplo de outro 
 
 - O **mini mapa** acompanha você: a bolinha azul é onde você está. Toque nele para abrir.
 - **Aberto:** arraste, aproxime com dois dedos e toque num ponto para ver o que é. O **alvo** volta para onde você está. Numa tela pequena, o mapa abre pelo botão **Mapa**.
-- **Para usar sem internet:** com Wi-Fi, abra o mapa, deixe a fazenda no meio, toque em **Baixar mapa** e escolha 5, 10, 25 ou 50 km para cada lado. Se a internet cair, baixe de novo: continua de onde parou.
-- **Apagar os mapas:** **••• → Mapa para usar sem internet…** mostra quanto ocupam e apaga. Os pontos continuam.
+- **Para usar sem internet:** com Wi-Fi, abra o mapa e toque em **Baixar mapa**. Aparece um quadro: arraste os cantos para mudar o tamanho, arraste o mapa ou use dois dedos para pôr a fazenda dentro dele, e toque em **Baixar esta área**. O tamanho em km aparece em cima; se passar do limite, o quadro fica vermelho. Se a internet cair, baixe de novo: continua de onde parou.
+- **Apagar os mapas:** **••• → Mapa para usar sem internet…** mostra quanto ocupam e apaga todos. Os pontos continuam.
 - O que você já viu também fica guardado, até 30 MB.
 - **Sem mapa nenhum,** os pontos aparecem do mesmo jeito, em escala e com o norte para cima.
 - O fundo mostra o que alguém já desenhou no [OpenStreetMap](https://www.openstreetmap.org): estradas, rios, matas. Não é foto de satélite, e na roça pode haver pouca coisa.

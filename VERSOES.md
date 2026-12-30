@@ -2,6 +2,12 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.16 (30/12/2026)
+
+- **Escolher a área do mapa:** **Baixar mapa** mostra um quadro no mapa, com cantos que se arrastam e o tamanho em km. Substitui a lista de 5 a 50 km. Se a área passar do limite, o quadro fica vermelho.
+- **••• → Mapa para usar sem internet…** mostra quanto os mapas guardados ocupam, apaga e leva à escolha da área.
+- O banco e o arquivo de troca não mudaram: funciona com o mesmo programa do computador da 0.14.
+
 ## 0.15 (30/12/2026)
 
 - **Mini mapa** na tela dos pontos, com o fundo do OpenStreetMap, os pontos marcados e onde você está. Um toque abre o mapa grande, com a lista embaixo.
