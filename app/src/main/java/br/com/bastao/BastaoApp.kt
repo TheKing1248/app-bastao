@@ -2,15 +2,24 @@ package br.com.bastao
 
 import android.app.Activity
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import java.io.File
 import java.io.IOException
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.Executors
 
 /** A cor, a frase e o tipo de vibração de cada resposta. As frases são as de inventario/interface/textos.py. */
@@ -271,6 +280,10 @@ class BastaoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        keepTimeZone()
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = keepTimeZone()
+        }, IntentFilter(Intent.ACTION_TIMEZONE_CHANGED))
         database = Database(this)
         stock = StockStore(database)
         herd = HerdStore(database)
@@ -278,6 +291,16 @@ class BastaoApp : Application() {
         points = PointStore(database)
         registerActivityLifecycleCallbacks(screens)
         readRelease()
+    }
+
+    /**
+     * As horas são trocadas com o computador em texto, e o que já chegou lá é reconhecido pela hora. Se o celular muda
+     * de fuso (perto do Mato Grosso, em viagem), o mesmo trabalho viraria outro e entraria duas vezes. Por isso o
+     * aplicativo usa sempre o fuso em que foi aberto pela primeira vez.
+     */
+    private fun keepTimeZone() {
+        val saved = prefs.getString("fuso", null) ?: TimeZone.getDefault().id.also { prefs.edit().putString("fuso", it).apply() }
+        TimeZone.setDefault(TimeZone.getTimeZone(saved))
     }
 
     /** O estoque e o rebanho que vieram do computador. */
@@ -306,6 +329,7 @@ class BastaoApp : Application() {
     }
 
     private fun closeConnections() {
+        disconnecting = connectionState == ConnectionState.CONNECTED
         ble.disconnect()
         serial.disconnect() // também avisa a tela
     }
@@ -358,6 +382,13 @@ class BastaoApp : Application() {
     }
 
     private fun stateChanged(state: ConnectionState) {
+        // Caiu sem ninguém pedir: vibra como erro, porque a tela continua pedindo o bastão.
+        if (connectionState == ConnectionState.CONNECTED && state != ConnectionState.CONNECTED && !disconnecting) {
+            readerDropped = true
+            feedback(false)
+        }
+        if (state == ConnectionState.CONNECTED) readerDropped = false
+        if (state == ConnectionState.DISCONNECTED) disconnecting = false
         connectionState = state
         if (state != ConnectionState.CONNECTED) {
             battery = null
@@ -375,8 +406,9 @@ class BastaoApp : Application() {
 
         val tag = TagParser.parse(line)
         when {
-            VerificationCode.check(line) == Verification.INVALID -> publish(Scan(ScanResult.CORRUPTED))
-            tag == null -> publish(Scan(ScanResult.UNRECOGNIZED))
+            // Uma leitura que não valeu não muda o que se espera: a troca de brinco e a pergunta do peso continuam.
+            VerificationCode.check(line) == Verification.INVALID -> publish(Scan(ScanResult.CORRUPTED), waiting, swapping)
+            tag == null -> publish(Scan(ScanResult.UNRECOGNIZED), waiting, swapping)
             else -> record(tag.number, TagParser.chipType(line), line)
         }
     }
@@ -509,14 +541,20 @@ class BastaoApp : Application() {
     private fun pass(animal: Animal?, chip: String, rawLine: String, notices: List<String> = emptyList()) {
         val label = animal?.label ?: Label.ofTag(chip)
         if (handlings.open() == null) return publish(Scan(ScanResult.NO_HANDLING, label, animal?.let(herd::describe).orEmpty()))
-        val skipped = waiting?.let { it.chip != chip || animal != null && it.animal?.id != animal.id } ?: false
+        // O bastão releu o animal que está na tela: a pergunta continua a mesma, com o que já foi digitado.
+        waiting?.let { if (if (animal != null) it.animal?.id == animal.id else it.animal == null && it.chip == chip) return ask(it) }
+        val skipped = waiting != null
         val passed = try {
             handlings.pass(animal, chip, rawLine, System.currentTimeMillis())
         } catch (e: HandlingRefused) {
             dropUnused()
             return publish(Scan(ScanResult.NOT_HANDLED, label, e.message.orEmpty()))
         }
-        val all = (if (skipped) listOf(getString(R.string.skipped_one)) else emptyList()) + notices +
+        val skippedDays = passed.animal?.takeIf { !passed.repeated }?.let { a ->
+            handlings.current(handlings.openJob()).filter { it.iatf != null && it.day > 0 }
+                .flatMap { h -> HandlingRules.skippedDays(handlings.stages(checkNotNull(h.iatf)), h.day, a.id) }.map { getString(R.string.without_day, it) }
+        }.orEmpty()
+        val all = (if (skipped) listOf(getString(R.string.skipped_one)) else emptyList()) + notices + skippedDays +
             passed.refused.map { (h, why) -> getString(R.string.without, h.title, why.replaceFirstChar(Char::lowercase)) }
         if (passed.asks.isNotEmpty()) return ask(Waiting(passed.animal, chip, rawLine, passed.asks, all, passed.results))
         val results = if (passed.repeated) setOf(HandlingResult.ALREADY_DONE) else passed.results
@@ -652,8 +690,37 @@ class BastaoApp : Application() {
         this.swapping = swapping
         this.swapped = swapped
         lastScan = scan
+        feedback(scan.result.good)
+        if (listener == null && !scan.result.good) missedErrors++
         listener?.onScan(scan)
     }
+
+    /** O bastão desconectou sozinho e ainda não voltou. */
+    var readerDropped = false
+        private set
+    private var disconnecting = false
+
+    /** Leituras com erro que ninguém viu, porque a tela estava apagada. A tela mostra e zera ao voltar. */
+    var missedErrors = 0
+
+    /** Vibra e apita daqui, e não da tela: com o celular no bolso a leitura também avisa. */
+    @Suppress("DEPRECATION")
+    fun feedback(good: Boolean) {
+        val pattern = if (good) longArrayOf(0, 80) else longArrayOf(0, 200, 120, 200)
+        (getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.let {
+            if (Build.VERSION.SDK_INT >= 26) it.vibrate(VibrationEffect.createWaveform(pattern, -1)) else it.vibrate(pattern, -1)
+        }
+        if (soundOn) try {
+            beeper.startTone(if (good) ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_NACK, if (good) 120 else 500)
+        } catch (e: RuntimeException) { /* sem som, a vibração basta */ }
+    }
+
+    private val beeper by lazy { ToneGenerator(AudioManager.STREAM_MUSIC, 100) }
+
+    /** O som a cada leitura: no curral nem sempre dá para sentir a vibração. */
+    var soundOn: Boolean
+        get() = prefs.getBoolean("som", true)
+        set(value) = prefs.edit().putBoolean("som", value).apply()
 
     fun show(notice: Notice) {
         lastScan = null

@@ -28,7 +28,8 @@ class HerdStore(private val helper: Database) {
                 "JOIN counting c ON c.id = i.counting_id WHERE c.received = 0) OR id IN (SELECT i.animal_id " +
                 "FROM handling_item i JOIN handling h ON h.id = i.handling_id WHERE h.received = 0))")
             val known = HashMap<String, Animal>()
-            for (a in herd.animals) for (identity in a.identities()) known.getOrPut(identity) { a }
+            // A marca de fogo de um vendido pode ser usada de novo: entre os dois, vale o que está no rebanho.
+            for (a in herd.animals.sortedBy { it.status != Animal.IN_HERD }) for (identity in a.identities()) known.getOrPut(identity) { a }
             // O animal criado aqui que o computador já conhece passa a ter o número de lá nos manejos e no perfil.
             for (a in local) {
                 val there = a.identities().firstNotNullOfOrNull(known::get) ?: continue
@@ -98,7 +99,7 @@ class HerdStore(private val helper: Database) {
      */
     fun saveProfile(animal: Animal, typed: Profile, now: Long) {
         val brand = if (animal.brand.isEmpty()) typed.brand else animal.brand
-        if (animal.brand.isEmpty() && brand.isNotEmpty() && animals("UPPER(brand) = ? AND id <> ?", brand.uppercase(), animal.id).isNotEmpty()) {
+        if (animal.brand.isEmpty() && brand.isNotEmpty() && animals("UPPER(brand) = ? AND id <> ? AND status = ?", brand.uppercase(), animal.id, Animal.IN_HERD).isNotEmpty()) {
             throw HandlingRefused("A marca de fogo $brand já é de outro animal.")
         }
         // Trocar só a categoria troca também o sexo que ela dizia.

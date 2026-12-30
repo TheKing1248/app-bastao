@@ -99,7 +99,7 @@ class MainActivity : ReaderActivity() {
 
     override fun onScan(scan: Scan) {
         super.onScan(scan)
-        if (app.mode != Mode.HOME) open(app.mode)
+        if (app.mode != Mode.HOME && !syncing) open(app.mode) // no meio da troca com o computador, fica aqui
     }
 
     override fun fillMenu(menu: Menu) {

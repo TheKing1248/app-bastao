@@ -52,6 +52,8 @@ class PointsActivity : ReaderActivity() {
     private var last: FieldPoint? = null
     private var lastAt = 0L
     private var failed = false
+    private var interrupted = false // a tela saiu da frente no meio da espera
+    private var failedAt = 0L
     private var asked = false
     private val typeButtons = ArrayList<Button>()
     private val map by lazy { findViewById<FarmMap>(R.id.map) }
@@ -121,7 +123,12 @@ class PointsActivity : ReaderActivity() {
     override fun onStop() {
         clock.removeCallbacksAndMessages(null)
         gps.stop()
-        pending = null // o ponto seria de outro lugar
+        if (pending != null) { // o ponto seria de outro lugar; na volta, a tela diz que não marcou
+            pending = null
+            failed = true
+            interrupted = true
+            failedAt = Gps.now()
+        }
         details?.dismiss()
         super.onStop()
     }
@@ -145,6 +152,7 @@ class PointsActivity : ReaderActivity() {
         app.clearLastScan()
         last = null
         failed = false
+        interrupted = false
         pending = Pending(type, farm, Gps.now())
         update()
     }
@@ -156,12 +164,15 @@ class PointsActivity : ReaderActivity() {
                 FixRules.GiveUp -> {
                     pending = null
                     failed = true
+                    interrupted = false
+                    failedAt = Gps.now()
                     vibrate(longArrayOf(0, 200, 120, 200))
                 }
                 FixRules.Wait -> if (gps.state != Gps.State.ON) pending = null
             }
         }
         if (last != null && Gps.now() - lastAt > SHOW_LAST) last = null
+        if (failed && Gps.now() - failedAt > SHOW_FAILURE) failed = false // o sinal pode ter voltado: o aviso não fica para sempre
         draw()
     }
 
@@ -470,6 +481,7 @@ class PointsActivity : ReaderActivity() {
             Gps.State.ON -> {
                 val fix = gps.current
                 when {
+                    failed && interrupted -> Notice(Tone.ERROR, getString(R.string.point_not_marked), getString(R.string.point_again), getString(R.string.point_left_screen))
                     failed -> Notice(Tone.ERROR, getString(R.string.point_not_marked), getString(R.string.gps_no_signal), getString(R.string.gps_open_sky))
                     fix == null -> Notice(Tone.FIELD, getString(R.string.gps_wait), getString(R.string.gps_searching_title), getString(R.string.gps_open_sky))
                     else -> Notice(
@@ -588,6 +600,7 @@ class PointsActivity : ReaderActivity() {
         const val DOT = 13 // dp
         const val SHORT_SCREEN = 600 // dp
         const val DOUBLE_TAP = 3_000L // milésimos
+        const val SHOW_FAILURE = 20_000L
         const val SHOW_LAST = 45_000L // depois disso o painel volta a mostrar o sinal; o ponto continua na lista
         const val REQUEST_GPS = 7
         const val ASKED = "asked"
