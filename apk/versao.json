@@ -1,16 +1,16 @@
 {
- "codigo": 27,
- "versao": "0.21",
+ "codigo": 28,
+ "versao": "0.22",
  "formato": 7,
- "arquivo": "bastao-0.21.apk",
- "sha256": "19f958a3cba797655d8b423fe0da95a0caf5ceb5566f1b92928273c78e327321",
- "tamanho": 3264057,
+ "arquivo": "bastao-0.22.apk",
+ "sha256": "b8e68663640ca71f15e8500d4b22922e7c33a0391d0cda2d3a0545b21fa96880",
+ "tamanho": 3284603,
  "novidades": [
-  "O app aprende a balança S3 enquanto você trabalha. O formato do peso dela no Bluetooth não é público. Com ela ligada, digite o peso do visor: depois de três animais de pesos diferentes, se o app descobrir onde o peso está, ele mostra os pesos que bateram e pergunta se pode passar a pegá-lo sozinho. Não precisa de teste separado.",
-  "O primeiro peso de uma balança nova é sempre conferido com o visor, porque ela pode estar em libras. Depois do seu sim, segue direto.",
-  "Voltar a digitar o peso, no menu da balança, esquece o que foi aprendido.",
-  "Só pesar: tarefa nova no Manejo com gado, para animais sem brinco nem número. Cada peso, da balança ou digitado, vira o animal 1, 2, 3…, com contagem, total e média. Nenhum animal é criado no cadastro. A pesagem vai para o computador na sincronização.",
-  "Botão Balança no alto de todas as telas, ao lado do botão do bastão: conectar, ver o peso, registro e desconectar, sem começar um trabalho antes.",
-  "Igual no programa do computador 3.1.0. O banco passa para a versão 10, e os dados continuam. O arquivo de troca segue no formato 7, com o campo opcional pesagens. Um programa do computador anterior ignora as pesagens, e elas continuam como não enviadas."
+  "Bastão e Balança, um menu para cada um: no alto ficam dois botões iguais, que mostram se cada aparelho está ligado, a bateria do bastão e o peso da balança. Conectar passou para dentro do menu.",
+  "Situação, bateria e sinal em cada menu, mudando na hora. A bateria da balança só aparece se ela informar.",
+  "As opções do bastão (hora, apagar as leituras, dados recebidos) saíram do ••• e foram para o menu dele.",
+  "Ícones com o mesmo traço em todo o app, e ícones novos para o bastão e a balança.",
+  "Na busca da balança, um aparelho sem nome também aparece, se estiver bem perto.",
+  "Igual no programa do computador 3.2.0. O banco e o arquivo de troca não mudam."
  ]
 }
