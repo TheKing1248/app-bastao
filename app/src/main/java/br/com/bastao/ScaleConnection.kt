@@ -132,8 +132,9 @@ class ScaleConnection(
             level?.let(onBattery)
         }
 
+        /** Uma balança ligada não está em 0%: a S3 manda 0 quando não informa. */
         private fun batteryRead(value: ByteArray) {
-            level = value.firstOrNull()?.toInt()?.takeIf { it in 0..100 } ?: return
+            level = value.firstOrNull()?.toInt()?.takeIf { it in 1..100 } ?: return
             if (ready) level?.let(onBattery)
         }
 
@@ -163,7 +164,7 @@ class ScaleConnection(
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) = on(g) {
-            if (status != BluetoothGatt.GATT_SUCCESS) log.event("${short(d.characteristic.uuid)} não deixou escutar ($status)")
+            log.event("${short(d.characteristic.uuid)} " + if (status == BluetoothGatt.GATT_SUCCESS) "escutando" else "não deixou escutar ($status)")
             // A balança pediu pareamento: o Android mostra a pergunta, e a conexão recomeça depois da resposta.
             if (status in PAIRING) retry(PAIRING_MS) else next(g)
         }
