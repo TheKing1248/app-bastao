@@ -18,7 +18,8 @@ object TransferFile {
         profiles: List<Pair<Animal, Edit>> = emptyList(),
         lists: Pair<List<SavedList>, List<String>> = emptyList<SavedList>() to emptyList(),
         points: List<FieldPoint> = emptyList(),
-        sales: List<Pair<Sale, List<SaleItem>>> = emptyList()
+        sales: List<Pair<Sale, List<SaleItem>>> = emptyList(),
+        weighings: List<Pair<Weighing, List<WeighingItem>>> = emptyList()
     ): String = Envelope.wrap(
         FORMAT, JSONObject()
             .put("gerado_em", formatDate(now))
@@ -38,6 +39,7 @@ object TransferFile {
             }.apply { for (key in lists.second) put(JSONObject().put("chave", key).put("apagado", true)) })
             .put("pontos", array(points, ::point))
             .put("vendas", array(sales) { (sale, items) -> sale(sale, items) })
+            .put("pesagens", array(weighings) { (weighing, items) -> weighing(weighing, items) })
     )
 
     /** Só os campos que mudaram. "antes" tem os mesmos campos, com o valor do computador que o celular conhecia. */
@@ -109,6 +111,12 @@ object TransferFile {
             if (i.animalId > 0) put("animal", i.animalId)
             if (i.fromScale) put("da_balanca", true)
         }
+    })
+
+    private fun weighing(w: Weighing, items: List<WeighingItem>) = compact(
+        "chave" to w.key, "nome" to w.name, "inicio" to formatDate(w.startedAt), "fim" to formatDate(checkNotNull(w.finishedAt))
+    ).put("pesos", array(items.sortedBy { it.id }) { i ->
+        compact("kg" to i.kg, "pesado_em" to formatDate(i.weighedAt)).apply { if (i.fromScale) put("da_balanca", true) }
     })
 
     private fun <T> array(items: List<T>, write: (T) -> JSONObject) = JSONArray(items.map(write))

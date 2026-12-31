@@ -531,6 +531,37 @@
         <item quantity="other">%1$d cadastros alterados</item>
     </plurals>
 
+    <!-- Só pesar -->
+    <string name="mode_only_weighing">Só pesar</string>
+    <string name="task_only_weighing">Pesa animais sem número</string>
+    <string name="weigh_next">Suba o próximo</string>
+    <string name="only_weighed">Pesado</string>
+    <string name="tag_not_needed">Aqui é só o peso</string>
+    <string name="tag_not_needed_detail">O brinco não foi gravado. Para pesar com brinco, use Manejo.</string>
+    <string name="animal">Animal</string>
+    <string name="animal_n">Animal %1$d</string>
+    <string name="mean_kg">média de %1$s kg</string>
+    <string name="total_kg">total de %1$s kg</string>
+    <string name="weight_range">Do mais leve, %1$s kg, ao mais pesado, %2$s kg</string>
+    <string name="correct_weight">Corrigir o peso</string>
+    <string name="delete_weight">Apagar</string>
+    <string name="delete_weight_ask">Apagar o peso de %1$s kg?</string>
+    <string name="new_weighing">Nova pesagem</string>
+    <string name="weighing_name">Nome da pesagem</string>
+    <string name="weighing_name_hint">Pode ficar vazio</string>
+    <string name="weighing_of">Pesagem de %1$s</string>
+    <string name="weighing_empty">Nenhum animal pesado ainda</string>
+    <string name="weighing_finish_ask">Finalizar a pesagem?</string>
+    <string name="weighing_reopen">Continuar</string>
+    <string name="delete_weighing">Apagar esta pesagem</string>
+    <string name="delete_weighing_ask">Apagar esta pesagem do celular? O computador ainda não a recebeu.</string>
+    <string name="delete_weighing_received">Apagar esta pesagem do celular? Ela continua no computador.</string>
+    <plurals name="pending_weighings">
+        <item quantity="one">%1$d pesagem</item>
+        <item quantity="many">%1$d pesagens</item>
+        <item quantity="other">%1$d pesagens</item>
+    </plurals>
+
     <!-- Venda de gado -->
     <string name="mode_selling">Vender</string>
     <string name="task_selling">Vende o gado com o peso da balança</string>
@@ -584,6 +615,11 @@
     <string name="scale_searching">Procurando a balança…</string>
     <string name="scale_silent">Balança ligada, sem peso ainda</string>
     <string name="scale_unknown">Digite o peso do visor: o app está aprendendo</string>
+    <string name="scale">Balança</string>
+    <string name="scale_searching_short">Procurando…</string>
+    <string name="scale_on_short">Ligada</string>
+    <string name="scale_description">Balança: %1$s</string>
+    <string name="scale_connect_menu">Conectar a balança</string>
     <string name="scale_check">Confira com o visor da balança</string>
     <string name="scale_learned">O app entendeu a balança</string>
     <string name="scale_learned_ask">Estes pesos que você digitou batem com o que ela manda:\n\n%1$s\n\nQuer que o peso passe a entrar sozinho?</string>

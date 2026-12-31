@@ -59,13 +59,28 @@ class ScaleDesk(private val context: Context, private val onChange: () -> Unit) 
 
     @SuppressLint("MissingPermission") // a tela pede as permissões antes de procurar
     fun connect(found: FoundReader) {
+        held = true
         address = found.device.address
         loadRules()
         log.start(found.name)
         connection.connect(found.device)
     }
 
+    /** A pessoa ligou a balança pelo botão dela: fica ligada em todas as telas, até sair do app ou desligar. */
+    var held = false
+        private set
+    /** Já houve uma balança escolhida: dá para ligar sem procurar. */
+    val remembered get() = address.isNotEmpty()
+
+    /** Liga a de antes. Devolve false se não dá: não houve, ou falta o Bluetooth ou a permissão dele. */
+    fun reconnect(): Boolean {
+        arrive()
+        held = state != ConnectionState.DISCONNECTED
+        return held
+    }
+
     fun disconnect() {
+        held = false
         address = ""
         close()
     }
