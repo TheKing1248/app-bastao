@@ -7,12 +7,12 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** O banco do aplicativo. Quem usa as tabelas é [StockStore] (brincos e sessões), [HerdStore] (rebanho e contagens) , [HandlingStore] (manejos), [PointStore] (pontos) e [SaleStore] (vendas). */
-class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 8) {
+class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 9) {
 
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     // Um banco novo passa pelas mesmas versões que um antigo, para os dois ficarem iguais.
-    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 8)
+    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 9)
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 1) version1(db)
@@ -23,6 +23,7 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
         if (oldVersion < 6) version6(db)
         if (oldVersion < 7) version7(db)
         if (oldVersion < 8) version8(db)
+        if (oldVersion < 9) version9(db)
     }
 
     private fun version1(db: SQLiteDatabase) {
@@ -181,6 +182,18 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
                 "raw_line TEXT NOT NULL, UNIQUE(sale_id, animal_id))"
         )
         db.execSQL("CREATE INDEX sale_item_animal ON sale_item(animal_id)")
+    }
+
+    /** O histórico de manejos que vem do computador: apagado e refeito a cada arquivo dele. */
+    private fun version9(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE computer_handling (key TEXT NOT NULL, job TEXT NOT NULL, type TEXT NOT NULL, title TEXT NOT NULL, " +
+                "product TEXT NOT NULL, date INTEGER NOT NULL, farm TEXT NOT NULL)"
+        )
+        db.execSQL("CREATE TABLE computer_handling_item (handling_key TEXT NOT NULL, animal_id INTEGER NOT NULL, value TEXT NOT NULL)")
+        db.execSQL("CREATE INDEX computer_handling_item_animal ON computer_handling_item(animal_id)")
+        // 1 depois que um arquivo do computador trouxe o histórico: daí em diante, o que ele já recebeu é mostrado como está lá.
+        db.execSQL("CREATE TABLE computer_history (sent INTEGER NOT NULL)")
     }
 
     /** Até a versão 4, uma edição guardava os quatro campos do brinco, mesmo os que ninguém mudou. */

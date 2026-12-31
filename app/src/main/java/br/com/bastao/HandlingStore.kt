@@ -32,6 +32,22 @@ class HandlingStore(
         for ((kind, options) in file.suggestions) for (text in options) {
             db.insertOrThrow("suggestion", null, values("kind" to kind, "text" to text))
         }
+        file.doneHandlings?.let { all ->
+            db.delete("computer_handling", null, null)
+            db.delete("computer_handling_item", null, null)
+            db.delete("computer_history", null, null)
+            db.insertOrThrow("computer_history", null, values("sent" to 1))
+            for (h in all) {
+                if (HandlingType.of(h.type) == null) continue // um tipo que este aplicativo ainda não conhece
+                db.insertOrThrow("computer_handling", null, values(
+                    "key" to h.key, "job" to h.job.ifEmpty { h.key }, "type" to h.type, "title" to h.title, "product" to h.product,
+                    "date" to h.date, "farm" to h.farm
+                ))
+                for ((animal, value) in h.animals) {
+                    db.insertOrThrow("computer_handling_item", null, values("handling_key" to h.key, "animal_id" to animal, "value" to value))
+                }
+            }
+        }
         lists.replace(db, file)
         reapply(db)
     }
@@ -455,19 +471,94 @@ class HandlingStore(
 
     // --- consulta
 
-    /** Os manejos de um animal, o mais recente primeiro: "22/12/2026 · Vacina Raiva". */
-    fun history(animalId: Long): List<String> {
+    /** O computador já mandou o histórico dele alguma vez. */
+    private fun computerSendsHistory() = helper.query("SELECT sent FROM computer_history") { it.getInt(0) }.isNotEmpty()
+
+    /**
+     * O Histórico: os dias de curral que estão no computador e, por cima, os daqui que ele ainda não recebeu.
+     * O mais recente primeiro. Com um programa do computador anterior a isto, tudo o que foi feito aqui.
+     */
+    fun pastJobs(): List<PastJob> {
+        val fromComputer = computerSendsHistory()
+        val here = finishedJobs().filter { job -> !fromComputer || job.any { !it.received } }.map(::pastOf)
+        return (here + computerJobs()).sortedByDescending { it.date }
+    }
+
+    /** Um trabalho feito aqui, como o Histórico mostra. */
+    fun pastOf(job: List<Handling>): PastJob {
+        val parts = job.filter { it.type != HandlingType.SWAP }.ifEmpty { job }
+        val animals = passedIn(job).map { (id, items) ->
+            PastAnimal(id, items.values.last().label, parts.map { items[it]?.value })
+        }.filter { a -> a.values.any { it != null } }
+        val first = job.first()
+        return PastJob(
+            first.job.ifEmpty { first.key }, first.date, first.farm.name,
+            parts.map { PastPart(it.type, it.title, it.fields.product) }, inOrder(animals), job
+        )
+    }
+
+    private fun inOrder(animals: List<PastAnimal>) =
+        animals.sortedWith(compareBy({ it.label.number.toLongOrNull() ?: Long.MAX_VALUE }, { it.label.number }))
+
+    private fun computerJobs(): List<PastJob> {
+        class Row(val key: String, val job: String, val part: PastPart, val date: Long, val farm: String)
+        val rows = helper.query("SELECT key, job, type, title, product, date, farm FROM computer_handling ORDER BY rowid") {
+            Row(it.getString(0), it.getString(1), PastPart(checkNotNull(HandlingType.of(it.getString(2))), it.getString(3), it.getString(4)), it.getLong(5), it.getString(6))
+        }
+        if (rows.isEmpty()) return emptyList()
+        val items = helper.query("SELECT handling_key, animal_id, value FROM computer_handling_item ORDER BY rowid") {
+            Triple(it.getString(0), it.getLong(1), it.getString(2))
+        }.groupBy { it.first }
+        val labels = herd.labels()
+        return rows.groupBy { it.job }.values.map { job ->
+            val all = job.filter { it.part.type != HandlingType.SWAP }.ifEmpty { job }
+            val values = LinkedHashMap<Long, Array<String?>>()
+            all.forEachIndexed { i, row ->
+                for ((_, animal, value) in items[row.key].orEmpty()) values.getOrPut(animal) { arrayOfNulls(all.size) }[i] = value
+            }
+            val animals = values.map { (id, v) -> PastAnimal(id, labels[id] ?: Label("Animal nº", "$id"), v.toList()) }
+            PastJob(job.first().job, job.first().date, job.first().farm, all.map { it.part }, inOrder(animals))
+        }
+    }
+
+    /** Quem não passou neste dia de curral (ver [PastRules.missed]). */
+    fun missed(job: PastJob, now: Long): Missed =
+        PastRules.missed(job, herd.all(), herd.farms().firstOrNull { it.name.equals(job.farm, ignoreCase = true) }?.id, now)
+
+    /** A ficha: o que o animal recebeu em cada dia, o mais recente primeiro. */
+    fun animalDays(animalId: Long): List<AnimalDay> {
+        class Line(val date: Long, val text: String, val kg: Double?)
+        fun line(date: Long, type: HandlingType, part: PastPart, value: String): Line {
+            val answer = HandlingRules.valueText(type, value)
+            val text = when {
+                type == HandlingType.WEIGHING || type == HandlingType.DIAGNOSIS -> answer.ifEmpty { part.title }
+                type.hasValue || type == HandlingType.SWAP -> "${part.title} $answer".trim()
+                else -> part.short
+            }
+            return Line(date, text, if (type == HandlingType.WEIGHING) PastJob.kg(value) else null)
+        }
+        val fromComputer = computerSendsHistory()
         val here = helper.query(
             "SELECT i.handling_id, i.value FROM handling_item i JOIN handling h ON h.id = i.handling_id " +
-                "WHERE i.animal_id = ? AND h.received = 0", animalId
+                "WHERE i.animal_id = ? AND h.finished_at IS NOT NULL AND h.received = 0", animalId
         ) { it.getLong(0) to it.getString(1) }.map { (id, value) ->
             val h = handlings("h.id = ?", id).single()
-            h.date to h.describe(value)
+            line(h.date, h.type, PastPart(h.type, h.title, h.fields.product), value)
         }
-        val there = helper.query("SELECT date, text FROM animal_history WHERE animal_id = ? ORDER BY rowid", animalId) {
-            it.getLong(0) to it.getString(1)
+        val there = if (fromComputer) helper.query(
+            "SELECT h.date, h.type, h.title, h.product, i.value FROM computer_handling_item i JOIN computer_handling h " +
+                "ON h.key = i.handling_key WHERE i.animal_id = ? ORDER BY h.rowid", animalId
+        ) {
+            val type = checkNotNull(HandlingType.of(it.getString(1)))
+            line(it.getLong(0), type, PastPart(type, it.getString(2), it.getString(3)), it.getString(4))
+        } else helper.query("SELECT date, text FROM animal_history WHERE animal_id = ? ORDER BY rowid", animalId) {
+            // O texto pronto de um programa anterior: "Pesagem · 390 kg".
+            val text = it.getString(1)
+            Line(it.getLong(0), text, Regex("^Pesagem · ([\\d.,]+) kg").find(text)?.let { m -> PastJob.kg(m.groupValues[1]) })
         }
-        return (here + there).sortedByDescending { it.first }.map { (date, text) -> "${formatDay(date)} · $text" }
+        return (here + there).groupBy { it.date }.toSortedMap(reverseOrder()).map { (date, lines) ->
+            AnimalDay(date, lines.map { it.text }.distinct(), lines.firstNotNullOfOrNull { it.kg })
+        }
     }
 
     /** O que já foi escrito num campo, para sugerir: primeiro o que foi escrito aqui. */

@@ -23,9 +23,28 @@ class HandlingActivity : ReaderActivity() {
     private var questionDialog: AlertDialog? = null
     private var questionOf: Waiting? = null
 
+    /** O Histórico, lido do banco uma vez ao abrir: ele é redesenhado a cada leitura e a cada mudança do bastão. */
+    private var past: List<PastJob>? = null
+    private var filter: HandlingType? = null
+
+    /** Sem manejo aberto, a leitura não grava: mostra a ficha do animal. */
+    override val scanShowsAnimal get() = app.handlings.open() == null
+
     override val weighs get() = app.handlings.openJob().any { it.type == HandlingType.WEIGHING && it.inList } || app.waiting?.type == HandlingType.WEIGHING
 
-    override fun refresh() {
+    override fun onStart() {
+        past = null // um arquivo do computador pode ter chegado enquanto a tela estava fora
+        super.onStart()
+    }
+
+    override fun showSheet(sheet: Sheet): Boolean = when (sheet) {
+        Sheet.History -> { showHistory(); true }
+        is Sheet.Job -> showJob(sheet)
+        else -> super.showSheet(sheet)
+    }
+
+    override fun refreshTask() {
+        past = null
         val job = app.handlings.openJob()
         if (job.isEmpty()) showPrevious() else showOpen(job)
         val task = job.singleOrNull()?.describe() ?: getString(R.string.task_handling)
@@ -71,7 +90,7 @@ class HandlingActivity : ReaderActivity() {
         optionAction.visibility = if (missing > 0) View.VISIBLE else View.GONE
         optionAction.text = getString(R.string.missing_button, missing)
         optionAction.setOnClickListener { stage?.let(::showMissing) }
-        button(mainAction, R.string.finish) { confirmFinish(missing) }
+        button(mainAction, R.string.finish, ::finishJob)
     }
 
     /** As respostas; e a lista do animal, se não é a de agora. */
@@ -279,18 +298,17 @@ class HandlingActivity : ReaderActivity() {
             .show()
     }
 
-    private fun confirmFinish(missing: Int) {
-        val question = if (missing == 0) getString(R.string.finish_job) else resources.getQuantityString(R.plurals.finish_missing, missing, missing)
-        confirm(question, R.string.finish) {
-            app.handlings.finish(System.currentTimeMillis())
-            app.clearLastScan()
-            refresh()
-        }
+    /** Sem pergunta: a tela seguinte é o resumo do trabalho, e nela dá para continuar. */
+    private fun finishJob() {
+        val key = app.handlings.open()?.let { it.job.ifEmpty { it.key } } ?: return
+        app.handlings.finish(System.currentTimeMillis())
+        app.clearLastScan()
+        openSheet(Sheet.Job(key, finished = true))
     }
 
     // --- começar
 
-    /** Primeiro as IATFs que esperam uma etapa e as listas guardadas; depois, o que já foi feito. */
+    /** As IATFs que esperam uma etapa e as listas guardadas. O que já foi feito está no Histórico. */
     private fun showPrevious() {
         showCount("", "")
         val iatfs = app.handlings.ongoingIatfs().map { (iatf, stages) ->
@@ -318,26 +336,11 @@ class HandlingActivity : ReaderActivity() {
             val title = list.name.ifEmpty { named.map { SavedList.shortName(list.items, it) }.minByOrNull { it.length } ?: list.titles }
             Card(title, if (title == list.titles) "" else list.titles, "") { useSaved(list) }
         }
-        val previous = app.handlings.finishedJobs()
-        cards.show(iatfs + saved + previous.map { job ->
-            Card(jobTitle(job), jobSummary(job), formatDay(job.first().date).take(5)) { showJob(job) }
-        })
-        if (previous.flatten().any { !it.sent && !it.received }) button(sideAction, R.string.send, ::sendToComputer)
+        cards.show(iatfs + saved)
+        if (app.handlings.toSend().isNotEmpty()) button(sideAction, R.string.sync_short, ::sendToComputer)
         else button(sideAction, R.string.find, ::findAnimal)
-        if (previous.isEmpty()) optionAction.visibility = View.GONE else button(optionAction, R.string.history, ::showHistory)
+        button(optionAction, R.string.history) { openSheet(Sheet.History) }
         button(mainAction, R.string.new_handling, ::chooseType)
-    }
-
-    /** Todos os manejos já feitos, do mais novo para o mais antigo. Tocar num deles mostra os animais. */
-    private fun showHistory() {
-        val done = app.handlings.finishedJobs()
-        if (done.isEmpty()) return toast(R.string.history_empty)
-        val lines = done.map { job -> "${formatDay(job.first().date)}  ·  ${jobTitle(job)}  ·  ${jobSummary(job)}" }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.handling_history)
-            .setItems(lines.toTypedArray()) { _, i -> showJob(done[i]) }
-            .setNegativeButton(R.string.close, null)
-            .show()
     }
 
     private fun chooseType() {
@@ -520,85 +523,112 @@ class HandlingActivity : ReaderActivity() {
 
     // --- já feitos
 
-    /** "Vacina Polivalente + Vacina Raiva + Pesagem": o que foi feito junto aparece como um manejo só. */
-    private fun jobTitle(job: List<Handling>): String =
-        (job.filter { it.type != HandlingType.SWAP }.ifEmpty { job }).map { it.title }.distinct().joinToString(" + ")
+    private fun pastJobs() = past ?: app.handlings.pastJobs().also { past = it }
 
-    private fun jobSummary(job: List<Handling>): String {
-        val animals = if (job.size == 1) job.first().animals else app.handlings.passedIn(job).size
-        val place = getString(if (job.all { it.received }) R.string.on_computer else R.string.on_phone)
-        return resources.getQuantityString(R.plurals.animals, animals, animals) + " · $place"
+    /** Um cartão por dia de curral, o mais novo em cima. Os botões do alto deixam só um tipo: a última vacina, a última pesagem. */
+    private fun showHistory() {
+        val all = pastJobs()
+        if (filter != null && all.none { filter in it.types }) filter = null
+        val only = filter
+        val jobs = all.filter { only == null || only in it.types }
+        showSheetPanel(getString(R.string.history), big = null)
+        val types = all.flatMap { it.types }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        fun choose(type: HandlingType?) { filter = type; refresh(); findViewById<android.widget.ListView>(R.id.list).setSelection(0) }
+        showRow(if (types.size < 2) emptyList() else listOf(Choosable(getString(R.string.all), only == null) { choose(null) }) +
+            types.map { type -> Choosable(type.title, only == type) { choose(type) } })
+        val now = System.currentTimeMillis()
+        val farms = all.map { it.farm.lowercase() }.distinct().size > 1
+        cards.show(jobs.map { job ->
+            Card(
+                PastRules.dayText(job.date, now), job.title(only), if (farms) job.farm else "", big = job.animals.size.toString(),
+                badge = if (job.pending) getString(R.string.to_send) else "", detailLines = 2
+            ) { openSheet(Sheet.Job(job.key)) }
+        }.ifEmpty { listOf(Card(getString(R.string.history_empty), "", "", onClick = null)) })
+        button(sideAction, R.string.back, ::closeSheet)
+        optionAction.visibility = View.GONE
+        button(mainAction, R.string.find_animal, ::findAnimal)
     }
 
-    /** O manejo com vários itens: os animais com tudo o que cada um recebeu, cada item, continuar e apagar. */
-    private fun showJob(job: List<Handling>) {
-        if (job.size == 1) return showHandling(job.first())
-        val untouched = job.none { it.sent || it.received }
-        val actions = buildList<Pair<String, () -> Unit>> {
-            add(getString(R.string.see_animals) to { showJobAnimals(job) })
-            for (h in job) add("${h.title} · ${resources.getQuantityString(R.plurals.animals, h.animals, h.animals)}" to { showAnimals(h) })
-            if (untouched && job.any { it.type != HandlingType.SWAP }) add(getString(R.string.continue_handling) to {
-                if (app.handlings.open() == null) app.handlings.reopen(job.first())
-                refresh()
-            })
-            add(getString(R.string.delete_handling) to {
-                confirm(getString(R.string.delete_handling_confirm, jobTitle(job)), R.string.delete) {
-                    try { job.forEach(app.handlings::delete) } catch (e: HandlingRefused) { toast(e.message.orEmpty()) }
-                    refresh()
-                }
-            })
+    /** Um dia de curral: quantos passaram, a média, e cada animal com o que é só dele. Logo depois de finalizar, é o resumo do trabalho. */
+    private fun showJob(sheet: Sheet.Job): Boolean {
+        val job = pastJobs().firstOrNull { it.key == sheet.key } ?: return false
+        val now = System.currentTimeMillis()
+        val missed = app.handlings.missed(job, now)
+        if (sheet.missed) return showMissed(job, missed)
+        val summary = listOfNotNull(
+            getString(if (job.animals.size == 1) R.string.animal_one else R.string.count_animals),
+            job.averageKg?.let { getString(R.string.average_kg, it) },
+            job.pregnant.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.pregnant_count, it, it) },
+            job.empty.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.empty_count, it, it) },
+        ).joinToString(" · ")
+        val tone = if (sheet.finished) Tone.OK else idleTone
+        val info = android.text.SpannableStringBuilder(summary).append("\n").append(job.partsLine)
+        if (missed.animals.isNotEmpty()) {
+            info.append("\n")
+            val from = info.length
+            info.append(missedText(missed))
+            info.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), from, info.length, 0)
+            info.setSpan(android.text.style.ForegroundColorSpan(if (tone == Tone.OK) tone.text else Tone.REPEATED.background), from, info.length, 0)
         }
-        AlertDialog.Builder(this)
-            .setTitle("${formatDay(job.first().date)} · ${jobSummary(job)}")
-            .setItems(actions.map { it.first }.toTypedArray()) { _, i -> actions[i].second() }
-            .setNegativeButton(R.string.close, null)
-            .show()
-    }
-
-    private fun showJobAnimals(job: List<Handling>) {
-        val passed = app.handlings.passedIn(job)
-        val lines = passed.map { (_, items) ->
-            val done = items.map { (h, i) -> if (h.type.hasValue) HandlingRules.doneText(h, i.value) else h.title }
-            "${items.values.last().label.oneLine}  ·  ${done.joinToString(" · ")}"
+        val day = PastRules.dayText(job.date, now)
+        showSheetPanel(
+            if (sheet.finished) getString(R.string.handling_finished) else day, job.animals.size.toString(), info,
+            place = if (sheet.finished) "" else job.farm, tone = tone
+        )
+        cards.show(job.animals.map { a ->
+            Card(a.label.number, job.lacks(a).ifEmpty { if (a.label.earTagColor.isEmpty()) a.label.prefix else "" }, "",
+                big = job.answers(a), bigSp = 20f, numberColor = a.label.earTagColor) {
+                app.herd.animal(a.id)?.let(::showAnimal) ?: toast(R.string.animal_not_found)
+            }
+        })
+        fun goOn() {
+            if (app.handlings.open() == null) app.handlings.reopen(job.local.first { it.type != HandlingType.SWAP })
+            closeSheets()
         }
-        AlertDialog.Builder(this)
-            .setTitle(jobTitle(job))
-            .setItems(lines.toTypedArray()) { _, i -> app.herd.animal(passed[i].first)?.let(::showAnimal) }
-            .setNegativeButton(R.string.close, null)
-            .show()
-    }
-
-    private fun showHandling(handling: Handling) {
-        val actions = buildList<Pair<Int, () -> Unit>> {
-            add(R.string.see_animals to { showAnimals(handling) })
-            if (!handling.sent && !handling.received && handling.type != HandlingType.SWAP) add(R.string.continue_handling to { if (app.handlings.open() == null) app.handlings.reopen(handling); refresh() })
-            add(R.string.delete_handling to {
-                confirm(getString(R.string.delete_handling_confirm, handling.title), R.string.delete) {
-                    try { app.handlings.delete(handling) } catch (e: HandlingRefused) { toast(e.message.orEmpty()) }
-                    refresh()
-                }
-            })
+        val lacking = missed.animals.size
+        if (lacking > 0) {
+            button(optionAction, R.string.missed_button) { openSheet(sheet.copy(missed = true)) }
+            optionAction.text = getString(R.string.missed_button, lacking)
+        } else optionAction.visibility = View.GONE
+        if (sheet.finished) {
+            if (job.canContinue) button(sideAction, R.string.go_on, ::goOn) else button(sideAction, R.string.history) { closeSheets(); openSheet(Sheet.History) }
+            mainStep(R.string.done, ::closeSheets)
+        } else {
+            button(sideAction, R.string.back, ::closeSheet)
+            if (job.canContinue) button(mainAction, R.string.go_on, ::goOn) else mainAction.visibility = View.GONE
         }
-        AlertDialog.Builder(this)
-            .setTitle("${handling.title} · ${formatDay(handling.date)}")
-            .setItems(actions.map { getString(it.first) }.toTypedArray()) { _, i -> actions[i].second() }
-            .setNegativeButton(R.string.close, null)
-            .show()
+        return true
     }
 
-    private fun showAnimals(handling: Handling) {
-        val items = app.handlings.items(handling.id)
-        val lines = items.map { listOf(it.label.oneLine, HandlingRules.valueText(handling.type, it.value)).filter(String::isNotEmpty).joinToString(" · ") }
-        AlertDialog.Builder(this)
-            .setTitle(handling.describe())
-            .setItems(lines.toTypedArray()) { _, i -> app.herd.animal(items[i].animalId)?.let(::showAnimal) }
-            .setNegativeButton(R.string.close, null)
-            .show()
+    private fun missedText(missed: Missed): String = when (missed.lots.size) {
+        1 -> resources.getQuantityString(R.plurals.missed_of_lot, missed.animals.size, missed.animals.size, missed.lots.single())
+        else -> resources.getQuantityString(R.plurals.missed_of_lots, missed.animals.size, missed.animals.size, missed.lots.size)
+    }
+
+    /** Só quem faltou: os do mesmo lote que não passaram. */
+    private fun showMissed(job: PastJob, missed: Missed): Boolean {
+        if (missed.animals.isEmpty()) return false
+        showSheetPanel(missedText(missed), big = null)
+        cards.show(missed.animals.map { a ->
+            Card(a.label.number, app.herd.whoIs(a).ifEmpty { a.label.prefix }, "", numberColor = a.label.earTagColor) { showAnimal(a) }
+        })
+        button(sideAction, R.string.back, ::closeSheet)
+        optionAction.visibility = View.GONE
+        mainAction.visibility = View.GONE
+        return true
+    }
+
+    private fun deleteJob(job: PastJob) = confirm(getString(R.string.delete_handling_confirm, job.title()), R.string.delete) {
+        try { job.local.forEach(app.handlings::delete) } catch (e: HandlingRefused) { toast(e.message.orEmpty()) }
+        past = null
+        closeSheet()
     }
 
     override fun fillMenu(menu: Menu) {
         menu.item(R.string.find_animal, ::findAnimal)
-        menu.item(R.string.handling_history, ::showHistory)
+        // O que ainda não foi ao computador pode ser apagado daqui; o que já foi, só lá.
+        (sheets.lastOrNull() as? Sheet.Job)?.let { open -> pastJobs().firstOrNull { it.key == open.key } }?.takeIf { it.pending }
+            ?.let { job -> menu.item(R.string.delete_handling) { deleteJob(job) } }
         confirmMenu(menu)
         if (weighs) menu.item(R.string.scale_record, ::showScaleRecord)
         commonMenu(menu)

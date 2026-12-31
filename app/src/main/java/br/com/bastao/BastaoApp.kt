@@ -586,7 +586,11 @@ class BastaoApp : Application() {
         animal: Animal?, chip: String, rawLine: String, notices: List<String> = emptyList(), confirmed: Boolean = false, weight: String? = null
     ) {
         val label = animal?.label ?: Label.ofTag(chip)
-        if (handlings.open() == null) return publish(Scan(ScanResult.NO_HANDLING, label, animal?.let(herd::describe).orEmpty()))
+        if (handlings.open() == null) {
+            // Sem manejo aberto a leitura não grava nada: mostra quem é o animal, para a tela abrir a ficha dele.
+            if (animal != null) return look(animal, rawLine)
+            return publish(Scan(ScanResult.NO_HANDLING, label))
+        }
         // O bastão releu o animal que está na tela: a pergunta continua a mesma, com o que já foi digitado.
         waiting?.let { if (if (animal != null) it.animal?.id == animal.id else it.animal == null && it.chip == chip) return ask(it) }
         val skipped = waiting != null

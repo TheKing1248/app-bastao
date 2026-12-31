@@ -59,7 +59,13 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     protected abstract val mode: Mode
 
     protected abstract val idleTone: Tone
-    protected val cards by lazy { CardAdapter(layoutInflater) }
+    protected val cards by lazy { CardAdapter(layoutInflater, ::notDoubleTap) }
+
+    /** As telas de consulta abertas por cima da tarefa; a última é a que aparece. */
+    protected val sheets = ArrayList<Sheet>()
+    /** Onde a lista estava em cada uma, para Voltar cair no mesmo lugar. */
+    private val sheetScroll = ArrayList<Int>()
+    private val list by lazy { findViewById<ListView>(R.id.list) }
 
     private lateinit var root: View
     private lateinit var foot: View
@@ -86,6 +92,11 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     /** Esta tela usa a balança agora. */
     protected open val weighs get() = false
+    /** Nas telas de consulta ninguém pesa. */
+    private val weighing get() = weighs && sheets.isEmpty()
+
+    /** Uma leitura mostra a ficha do animal, sem gravar nada. */
+    protected open val scanShowsAnimal get() = false
     private var confirmDialog: AlertDialog? = null
     private var confirmOf: Confirming? = null
 
@@ -119,7 +130,8 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         if (Build.VERSION.SDK_INT >= 26) for (b in listOf(sideAction, optionAction, mainAction)) {
             b.setAutoSizeTextTypeUniformWithConfiguration(13, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
-        findViewById<ListView>(R.id.list).adapter = cards
+        list.adapter = cards
+        savedInstanceState?.getStringArrayList(SHEETS)?.mapNotNull(Sheet::unpack)?.let { sheets.addAll(it); sheetScroll.addAll(it.map { 0 }) }
 
         // A cor vai até as bordas do celular; o conteúdo fica fora das barras do sistema.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -143,9 +155,10 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         }
         for ((id, target) in TABS) findViewById<View>(id).apply {
             visibility = if (target == Mode.HOME || target.area == mode.area) View.VISIBLE else View.GONE
-            setOnClickListener { if (target != mode) open(target) }
+            // A aba da própria tarefa fecha as telas de consulta.
+            setOnClickListener { if (target != mode) open(target) else if (sheets.isNotEmpty()) closeSheets() }
         }
-        panel.setOnClickListener { app.lastScan?.animalId?.let(app.herd::animal)?.let(::showAnimal) }
+        panel.setOnClickListener { if (sheets.isEmpty()) app.lastScan?.animalId?.let(app.herd::animal)?.let(::showAnimal) }
         findViewById<View>(R.id.more).setOnClickListener { anchor ->
             PopupMenu(this, anchor).apply {
                 fillMenu(menu)
@@ -222,8 +235,177 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         super.onStop()
     }
 
-    /** Mostra de novo tudo o que está no banco. */
-    protected abstract fun refresh()
+    /** Mostra de novo tudo o que está no banco: a tela de consulta que estiver aberta ou, sem nenhuma, a tarefa. */
+    protected fun refresh() {
+        while (sheets.isNotEmpty()) {
+            mainLooks(primary = false)
+            if (showSheet(sheets.last())) return watchBack()
+            dropSheet() // o que ela mostrava não existe mais
+        }
+        watchBack()
+        shapePanel(sheet = false, big = true)
+        mainLooks(primary = true)
+        refreshTask()
+    }
+
+    @androidx.annotation.VisibleForTesting
+    fun refreshForTest() = refresh()
+
+    @androidx.annotation.VisibleForTesting
+    fun sheetsForTest(): List<String> = sheets.map { it.pack() }
+
+    /** A tarefa desta tela. */
+    protected abstract fun refreshTask()
+
+    // --- telas de consulta
+
+    protected fun openSheet(sheet: Sheet) {
+        if (sheets.lastOrNull() == sheet) return refresh()
+        sheets.add(sheet)
+        sheetScroll.add(list.firstVisiblePosition)
+        refresh()
+        list.setSelection(0)
+    }
+
+    private fun dropSheet(): Int {
+        sheets.removeAt(sheets.lastIndex)
+        return sheetScroll.removeAt(sheetScroll.lastIndex)
+    }
+
+    protected fun closeSheet() {
+        if (sheets.isEmpty()) return
+        val position = dropSheet()
+        refresh()
+        list.setSelection(position)
+    }
+
+    protected fun closeSheets() {
+        sheets.clear()
+        sheetScroll.clear()
+        refresh()
+    }
+
+    /** Desenha [sheet]. Devolve false se o que ela mostrava não existe mais. */
+    protected open fun showSheet(sheet: Sheet): Boolean {
+        val animal = (sheet as? Sheet.OfAnimal)?.let { app.herd.animal(it.id) } ?: return false
+        showAnimalSheet(animal)
+        return true
+    }
+
+    /**
+     * O alto de uma tela de consulta. Com [big], o número gigante e as linhas de [info]; sem ele, só o título, e a
+     * lista fica com a tela.
+     */
+    protected fun showSheetPanel(title: String, big: String?, info: CharSequence = "", prefix: Label? = null, place: String = "", tone: Tone = idleTone) {
+        shapePanel(sheet = true, big = big != null)
+        paint(tone)
+        phrase.text = title
+        phrase.textSize = 22f
+        phrase.setCompoundDrawablesRelativeWithIntrinsicBounds(if (tone == Tone.OK) R.drawable.ic_ok else 0, 0, 0, 0)
+        phrase.compoundDrawableTintList = ColorStateList.valueOf(tone.text)
+        showCount("", "")
+        prefix_(prefix?.prefix ?: place, prefix?.earTagColor.orEmpty())
+        lastTag.text = big.orEmpty()
+        lastInfo.text = info
+        showRow(emptyList())
+        shown = null
+    }
+
+    private fun prefix_(text: String, earTagColor: String) {
+        prefix.text = text
+        prefix.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+        prefix.setCompoundDrawables(earTagDot(earTagColor, dp(18)), null, null, null)
+    }
+
+    /** Numa tela de consulta o painel encolhe: o que se quer ver é a lista. */
+    private fun shapePanel(sheet: Boolean, big: Boolean) {
+        panel.layoutParams = (panel.layoutParams as LinearLayout.LayoutParams).apply {
+            height = if (sheet && !big) LinearLayout.LayoutParams.WRAP_CONTENT else 0
+            weight = if (!sheet) 5f else if (big) 3f else 0f
+        }
+        lastTag.visibility = if (sheet && !big) View.GONE else View.VISIBLE
+        lastInfo.visibility = if (sheet && !big) View.GONE else View.VISIBLE
+        lastInfo.maxLines = if (sheet) 4 else 2
+    }
+
+    /** O botão branco é o próximo passo; numa tela de consulta não há próximo passo, e ele fica igual aos outros. */
+    private fun mainLooks(primary: Boolean) {
+        mainAction.setBackgroundResource(if (primary) R.drawable.button_main else R.drawable.button_side)
+        mainAction.setTextColor(if (primary) getColor(R.color.ink) else Color.WHITE)
+    }
+
+    /** O botão branco, numa tela de consulta que tem próximo passo. */
+    protected fun mainStep(text: Int, action: () -> Unit) {
+        mainLooks(primary = true)
+        button(mainAction, text, action)
+    }
+
+    /** A ficha: quem é o animal, o último peso e o que ele recebeu em cada dia. */
+    private fun showAnimalSheet(animal: Animal) {
+        val days = app.handlings.animalDays(animal.id)
+        val inHerd = animal.status == Animal.IN_HERD
+        val who = listOf(
+            animal.category.ifEmpty { Profile.sexName(animal.sex) }, animal.breed, Age.describe(animal.birth),
+            app.herd.farmOf(animal), if (animal.lot.isEmpty()) "" else getString(R.string.lot_named, animal.lot),
+            if (animal.brand.isEmpty() || animal.visual.isEmpty()) "" else getString(R.string.brand_named, animal.brand),
+        ).filter { it.isNotEmpty() }.joinToString(" · ")
+        val weight = days.firstOrNull { it.kg != null }?.let { day ->
+            listOf(PastRules.kgText(day.kg!!), PastRules.gain(days)).filter { it.isNotEmpty() }.joinToString(" · ")
+        }.orEmpty()
+        val info = android.text.SpannableStringBuilder(who)
+        if (weight.isNotEmpty()) {
+            if (info.isNotEmpty()) info.append("\n")
+            val from = info.length
+            info.append(weight)
+            info.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), from, info.length, 0)
+            info.setSpan(android.text.style.ForegroundColorSpan(idleTone.text), from, info.length, 0)
+        }
+        val label = animal.label
+        showSheetPanel(
+            if (inHerd) animal.name else getString(R.string.animal_status, animal.status), label.number, info,
+            if (label.earTagColor.isEmpty()) Label(label.prefix, "") else label
+        )
+        val now = System.currentTimeMillis()
+        cards.show(days.map { day ->
+            Card(day.texts.joinToString(" · "), "", PastRules.dayText(day.date, now), lines = 3, onClick = null)
+        }.ifEmpty { listOf(Card(getString(R.string.history_empty), "", "", onClick = null)) })
+        button(sideAction, R.string.back, ::closeSheet)
+        optionAction.visibility = View.GONE
+        button(mainAction, R.string.edit) { editProfile(animal) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList(SHEETS, ArrayList(sheets.map { it.pack() }))
+    }
+
+    /** Com uma tela de consulta aberta, o Voltar do Android desce uma, no lugar de sair da tarefa. */
+    private fun watchBack() {
+        if (Build.VERSION.SDK_INT >= 33) SheetBack.set(this, if (sheets.isEmpty()) null else ::closeSheet)
+    }
+
+    /** Até o Android 12, o botão de voltar chega aqui. */
+    @Deprecated("Deprecated in Java")
+    @SuppressLint("GestureBackNavigation") // do Android 13 em diante, quem cuida é SheetBack
+    override fun onBackPressed() {
+        if (sheets.isNotEmpty()) return closeSheet()
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
+    }
+
+    @androidx.annotation.RequiresApi(33)
+    private object SheetBack {
+        private val callbacks = java.util.WeakHashMap<Activity, android.window.OnBackInvokedCallback>()
+
+        fun set(activity: Activity, action: (() -> Unit)?) {
+            if ((action != null) == (activity in callbacks)) return
+            callbacks.remove(activity)?.let(activity.onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
+            if (action == null) return
+            val callback = android.window.OnBackInvokedCallback { action() }
+            callbacks[activity] = callback
+            activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+        }
+    }
 
     protected abstract fun fillMenu(menu: Menu)
 
@@ -266,6 +448,14 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     override fun onScan(scan: Scan) {
+        val animal = scan.animalId
+        if (scanShowsAnimal && animal != null && (scan.result == ScanResult.ANIMAL_SHOWN || scan.result == ScanResult.NOT_IN_HERD)) {
+            // Outro animal lido com a ficha aberta: a ficha passa a ser a dele.
+            if (sheets.lastOrNull() is Sheet.OfAnimal) dropSheet()
+            return openSheet(Sheet.OfAnimal(animal))
+        }
+        // Fora disso a leitura é da tarefa, e a resposta dela tem de aparecer.
+        if (sheets.isNotEmpty()) return closeSheets()
         refresh()
     }
 
@@ -530,24 +720,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             .show()
     }
 
-    protected fun showAnimal(animal: Animal) {
-        val known = if (Profile.CATEGORIES.any { it == animal.category }) "" else Profile.sexName(animal.sex)
-        val history = app.handlings.history(animal.id)
-        val lines = listOf(
-            animal.name,
-            app.herd.describe(animal),
-            listOf(known, animal.breed, Age.describe(animal.birth)).filter { it.isNotEmpty() }.joinToString(" · "),
-            if (animal.brand.isEmpty() || animal.visual.isEmpty()) "" else "${getString(R.string.fire_brand)} ${animal.brand}",
-            if (animal.chip.isEmpty()) "" else getString(R.string.animal_chip, Tag(animal.chip).formatted),
-            if (history.isEmpty()) "" else history.joinToString("\n", prefix = "\n"),
-        )
-        AlertDialog.Builder(this)
-            .setTitle(animal.label.oneLine)
-            .setMessage(lines.filter { it.isNotEmpty() }.joinToString("\n"))
-            .setPositiveButton(R.string.close, null)
-            .setNeutralButton(R.string.edit_profile) { _, _ -> editProfile(animal) }
-            .show()
-    }
+    protected fun showAnimal(animal: Animal) = openSheet(Sheet.OfAnimal(animal.id))
 
     private fun editProfile(animal: Animal) {
         val form = Form(this)
@@ -562,7 +735,6 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
                 animal, Profile(category.value(), sexes[sex.selectedItemPosition], birth.value(), breed.value(), brand?.value().orEmpty()),
                 System.currentTimeMillis()
             )
-            app.herd.animal(animal.id)?.let(::showAnimal)
             refresh()
         }
     }
@@ -598,15 +770,15 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     /** Mostra a balança e a liga, se esta tela pesa agora. */
     private fun wakeScale() {
-        if (weighs) app.scale.arrive() else app.scale.depart()
+        if (weighing) app.scale.arrive() else app.scale.depart()
         onScale()
     }
 
     override fun onScale() {
         val box = findViewById<View>(R.id.scale)
-        box.visibility = if (weighs) View.VISIBLE else View.GONE
+        box.visibility = if (weighing) View.VISIBLE else View.GONE
         makeRoomForScale(box)
-        if (!weighs) return
+        if (!weighing) return
         val scale = app.scale
         val now = scale.platform.now
         val firm = scale.platform.firm != null
@@ -634,7 +806,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
     /** Em tela baixa, a faixa da balança encolhe e a lista cede lugar ao painel, que é o que se lê de longe. */
     private fun makeRoomForScale(box: View) {
-        val low = weighs && resources.configuration.screenHeightDp < LOW_SCREEN_DP
+        val low = weighing && resources.configuration.screenHeightDp < LOW_SCREEN_DP
         box.layoutParams = box.layoutParams.apply { height = dp(if (low) 44 else 60) }
         findViewById<TextView>(R.id.scale_kg).textSize = if (low) 24f else 30f
         findViewById<TextView>(R.id.scale_state).textSize = if (low) 15f else 17f
@@ -953,10 +1125,10 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         dialog.show()
     }
 
-    /** O que o computador ainda não recebeu, sem marcar nada como enviado, e a hora da última troca. */
-    private fun pendingText(): String {
+    /** O que o computador ainda não recebeu, sem marcar nada como enviado: "2 manejos", "1 contagem". */
+    protected fun pendingParts(): List<String> {
         val jobs = app.handlings.toSend().map { it.job.ifEmpty { it.key } }.distinct().size
-        val waiting = listOf(
+        return listOf(
             R.plurals.pending_handlings to jobs,
             R.plurals.pending_sales to app.sales.toSend().size,
             R.plurals.pending_countings to app.herd.countingsToSend().size,
@@ -964,6 +1136,11 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             R.plurals.pending_points to app.points.toSend().size,
             R.plurals.pending_edits to app.herd.edits().size + app.stock.edits().size,
         ).filter { it.second > 0 }.map { (text, n) -> resources.getQuantityString(text, n, n) }
+    }
+
+    /** O que falta enviar e a hora da última troca. */
+    private fun pendingText(): String {
+        val waiting = pendingParts()
         val last = app.exchangedAt
         return listOf(
             if (waiting.isEmpty()) getString(R.string.pending_nothing) else getString(R.string.pending_some, waiting.joinToString(", ")),
@@ -1032,6 +1209,9 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         Notice(Tone.ERROR, getString(phrase), getString(title), reason)
 
     /** O que o computador ainda não confirmou que recebeu. Nulo se não há nada. */
+    /** Nada feito aqui espera o computador: nem listas prontas nem correções. */
+    private fun nothingToSend() = pendingParts().isEmpty() && app.handlings.lists.toSend().let { it.first.isEmpty() && it.second.isEmpty() }
+
     private fun fileForComputer(evenIfEmpty: Boolean = false): String? {
         val sessions = app.stock.sessionsToSend()
         val edits = app.stock.edits()
@@ -1111,6 +1291,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     protected fun saveFile() = withSessionsFinished {
+        if (nothingToSend()) return@withSessionsFinished toast(R.string.nothing_to_export)
         val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/json")
@@ -1192,6 +1373,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         const val TYPING_PAUSE = 2000L // milésimos
         const val REQUEST_BLUETOOTH = 1
         const val REQUEST_SAVE = 2
+        const val SHEETS = "sheets"
         const val REQUEST_ENABLE = 3
         const val REQUEST_RECEIVE = 4
         const val REQUEST_SYNC = 5

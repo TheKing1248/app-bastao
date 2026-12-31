@@ -2,6 +2,16 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.20 (30/12/2026)
+
+- **Histórico refeito, como telas:** um cartão por dia de curral, com o número de animais em destaque e filtro por tipo (Tudo, Vacina, Pesagem…). Tocar no dia mostra o resumo e os animais; tocar no animal, ou passar o bastão nele, abre a ficha, com o último peso, o ganho e tudo o que já recebeu, por data. Saem as janelas com texto corrido.
+- **Fim do manejo com resumo:** sem pergunta, a tela mostra quantos passaram, o peso médio e **quem faltou do lote**.
+- **Falta enviar:** faixa amarela na tela inicial, só quando há o que mandar, com o botão **Sincronizar**. Saem as frases de explicação dos três botões.
+- O Histórico mostra também os **manejos lançados no computador**, que chegam na sincronização (campo opcional `manejos_feitos`). Com um programa do computador anterior, mostra só o que foi feito no celular.
+- **••• → Computador…** no lugar de "Enviar, receber e backup…"; **Salvar arquivo no celular** não grava mais arquivo vazio.
+- Contém a 0.19 (venda de gado e balança S3).
+- O banco passa para a versão 9, e os dados continuam. O arquivo de troca segue no formato 7.
+
 ## 0.19 (30/12/2026)
 
 - **Venda de gado:** a tarefa **Vender**, no Manejo com gado. Cada animal lido entra na venda com o peso, e o app soma quilos, arrobas e valor, por arroba, por quilo ou por cabeça. O computador dá a baixa.

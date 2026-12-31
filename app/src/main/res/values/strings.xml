@@ -42,7 +42,7 @@
     <string name="save">Salvar</string>
     <string name="send">Enviar</string>
     <string name="transfer">Enviar arquivo ao computador</string>
-    <string name="save_file">Guardar cópia no celular (backup)</string>
+    <string name="save_file">Salvar arquivo no celular</string>
     <string name="saved">Arquivo salvo</string>
     <string name="save_failed">Não foi possível gravar o arquivo</string>
     <string name="share_text">Enviar lista de números</string>
@@ -268,7 +268,7 @@
 
     <!-- Manejo e perfil do animal -->
     <string name="mode_handling">Manejo</string>
-    <string name="task_handling">Registra o que foi feito nos animais</string>
+    <string name="task_handling"></string>
     <string name="handling_what">Qual manejo?</string>
     <string name="new_handling">Novo manejo</string>
     <string name="scan_not_handled">Não gravado</string>
@@ -493,9 +493,9 @@
     <string name="point_left_screen">A tela saiu da frente enquanto o GPS procurava.</string>
     <string name="history">Histórico</string>
     <string name="handling_history">Histórico de manejos</string>
-    <string name="history_empty">Nenhum manejo feito ainda.</string>
-    <string name="exchange">Enviar, receber e backup…</string>
-    <string name="exchange_title">Computador e backup</string>
+    <string name="history_empty">Nenhum manejo ainda</string>
+    <string name="exchange">Computador…</string>
+    <string name="exchange_title">Computador</string>
     <string name="pending_nothing">Tudo o que foi feito aqui já está no computador.</string>
     <string name="pending_some">Falta enviar: %1$s.</string>
     <string name="exchange_never">Este celular ainda não recebeu nada do computador.</string>
@@ -606,4 +606,32 @@
     <string name="ask_confirm">Gravar?</string>
     <string name="confirm_yes">Gravar</string>
     <string name="confirm_no">Não gravar</string>
+    <!-- Histórico, dia de curral e ficha do animal -->
+    <string name="sync_short">Sincronizar</string>
+    <string name="all">Tudo</string>
+    <string name="to_send">Falta enviar</string>
+    <string name="average_kg">média %1$d kg</string>
+    <plurals name="pregnant_count">
+        <item quantity="one">%1$d prenha</item>
+        <item quantity="other">%1$d prenhas</item>
+    </plurals>
+    <plurals name="empty_count">
+        <item quantity="one">%1$d vazia</item>
+        <item quantity="other">%1$d vazias</item>
+    </plurals>
+    <string name="handling_finished">Manejo finalizado</string>
+    <string name="missed_button">Faltaram %1$d</string>
+    <string name="go_on">Continuar</string>
+    <plurals name="missed_of_lot">
+        <item quantity="one">Faltou %1$d do lote %2$s</item>
+        <item quantity="other">Faltaram %1$d do lote %2$s</item>
+    </plurals>
+    <plurals name="missed_of_lots">
+        <item quantity="one">Faltou %1$d de %2$d lotes</item>
+        <item quantity="other">Faltaram %1$d de %2$d lotes</item>
+    </plurals>
+    <string name="lot_named">lote %1$s</string>
+    <string name="brand_named">marca %1$s</string>
+    <string name="animal_status">Consta como %1$s</string>
+    <string name="edit">Editar</string>
 </resources>
