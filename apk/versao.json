@@ -1,9 +1,9 @@
 {
- "codigo": 28,
+ "codigo": 29,
  "versao": "0.22",
  "formato": 7,
  "arquivo": "bastao-0.22.apk",
- "sha256": "b8e68663640ca71f15e8500d4b22922e7c33a0391d0cda2d3a0545b21fa96880",
+ "sha256": "5e651d6685e2569e3f4d187cd7e87b0397e93e3f464dca3fee405f87b6f4f647",
  "tamanho": 3284603,
  "novidades": [
   "Bastão e Balança, um menu para cada um: no alto ficam dois botões iguais, que mostram se cada aparelho está ligado, a bateria do bastão e o peso da balança. Conectar passou para dentro do menu.",
