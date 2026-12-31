@@ -239,7 +239,6 @@ class SaleActivity : ReaderActivity() {
         }
         menu.item(R.string.find_animal, ::findAnimal)
         confirmMenu(menu)
-        menu.item(R.string.scale_record, ::showScaleRecord)
         commonMenu(menu)
         if (sale != null) menu.item(R.string.delete_sale) { confirmDelete(sale) }
     }

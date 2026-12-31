@@ -68,7 +68,7 @@ class PointsActivity : ReaderActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        findViewById<View>(R.id.connect).visibility = View.GONE
+        findViewById<View>(R.id.devices).visibility = View.INVISIBLE
         asked = savedInstanceState?.getBoolean(ASKED) ?: false
         buildButtons()
         map.tiles = app.maps

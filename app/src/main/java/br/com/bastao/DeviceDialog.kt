@@ -43,17 +43,20 @@ class DeviceDialog(
                 LinearLayout.LayoutParams(-1, dp(2)).apply { setMargins(dp(24), dp(10), dp(24), dp(4)) })
         }
         dialog = AlertDialog.Builder(activity).setTitle(title).setView(ScrollView(activity).apply { addView(content) }).create()
-        for ((label, action) in actions) content.addView(text(17f, R.color.ink, R.font.archivo_bold).apply {
+        for ((label, action) in actions) content.addView(text(17f, if (label == R.string.device_connect) android.R.color.white else R.color.ink, R.font.archivo_bold).apply {
             setText(label)
             minHeight = dp(52)
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(24), dp(8), dp(24), dp(8))
-            setBackgroundResource(TypedValue().also { activity.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }.resourceId)
+            if (label == R.string.device_connect) {
+                gravity = Gravity.CENTER
+                background = roundedButton(activity.getColor(R.color.accent), dp(18).toFloat())
+            } else setBackgroundResource(TypedValue().also { activity.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }.resourceId)
             setOnClickListener {
                 dialog.dismiss()
                 action()
             }
-        })
+        }, LinearLayout.LayoutParams(-1, -2).apply { if (label == R.string.device_connect) setMargins(dp(24), dp(10), dp(24), dp(6)) })
         dialog.setOnDismissListener { main.removeCallbacks(measure) }
         refresh()
     }

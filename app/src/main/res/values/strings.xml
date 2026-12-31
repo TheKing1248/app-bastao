@@ -1,15 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Bastão</string>
-    <string name="connect">Conectar</string>
     <string name="disconnect">Desconectar</string>
-    <string name="status_connecting">Procurando…</string>
-    <string name="status_connected">Conectado</string>
-    <string name="status_battery">%1$d%%</string>
-    <string name="set_clock">Acertar data e hora do bastão</string>
     <string name="clock_done">Data e hora do bastão acertadas</string>
     <string name="clock_unavailable">Conecte o bastão RFID_UART no modo BLE para acertar a hora</string>
-    <string name="battery_description">Bastão %1$s conectado, bateria em %2$d%%</string>
     <string name="clock_failed">Não foi possível acertar a hora do bastão</string>
     <string name="add">Incluir</string>
     <string name="delete_reading">Apagar a leitura de %1$s? O que ela mudou é desfeito.</string>
@@ -483,7 +477,6 @@
         <item quantity="other">%1$s atrasado %2$d dias</item>
     </plurals>
     <string name="sound">Som a cada leitura</string>
-    <string name="reader_dropped">Sem bastão</string>
     <string name="status_low_battery">Bateria %1$d%%</string>
     <plurals name="missed_errors">
         <item quantity="one">%1$d leitura com erro com a tela apagada. Leia de novo.</item>
@@ -611,15 +604,11 @@
     <string name="receive_open_sale">Finalize a venda antes de receber o rebanho</string>
 
     <!-- Balança -->
-    <string name="scale_connect">Conectar a balança</string>
     <string name="scale_searching">Procurando a balança…</string>
     <string name="scale_silent">Balança ligada, sem peso ainda</string>
     <string name="scale_unknown">Digite o peso do visor: o app está aprendendo</string>
     <string name="scale">Balança</string>
-    <string name="scale_searching_short">Procurando…</string>
     <string name="scale_on_short">Ligada</string>
-    <string name="scale_description">Balança: %1$s</string>
-    <string name="scale_connect_menu">Conectar a balança</string>
     <string name="scale_check">Confira com o visor da balança</string>
     <string name="scale_learned">O app entendeu a balança</string>
     <string name="scale_learned_ask">Estes pesos que você digitou batem com o que ela manda:\n\n%1$s\n\nQuer que o peso passe a entrar sozinho?</string>
@@ -679,13 +668,22 @@
 
     <!-- O cartão do bastão e o da balança -->
     <string name="device_reader">Bastão</string>
+    <string name="device_connect">Conectar</string>
+    <string name="device_on">Ligado</string>
+    <string name="device_on_percent">Ligado · %1$d%%</string>
+    <string name="device_off_short">Desligado</string>
+    <string name="device_searching_short">Buscando…</string>
+    <string name="device_dropped_short">Caiu</string>
+    <string name="device_button">%1$s, %2$s</string>
+    <string name="scale_off_strip">Balança desligada</string>
+    <string name="nameless">Sem nome, bem perto</string>
     <string name="device_clock">Acertar data e hora</string>
     <string name="device_state">Situação</string>
     <string name="device_battery">Bateria</string>
     <string name="device_signal">Sinal</string>
     <string name="device_last">Última leitura</string>
     <string name="device_weight">Peso</string>
-    <string name="device_off">Desconectado</string>
+    <string name="device_off">Desligado</string>
     <string name="device_searching">Procurando…</string>
     <string name="device_dropped">Caiu, procurando de novo</string>
     <string name="device_not_told">Não informa</string>

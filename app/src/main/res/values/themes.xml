@@ -86,6 +86,21 @@
         <item name="android:stateListAnimator">@null</item>
     </style>
 
+    <!-- O botão do bastão e o da balança. -->
+    <style name="Device" parent="Pill">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+    </style>
+
     <!-- As tarefas do modo; dividem a largura e, se não couberem, rolam para o lado. -->
     <style name="Tab" parent="Pill">
         <item name="android:layout_weight">1</item>
