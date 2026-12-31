@@ -4,6 +4,7 @@
     <color name="accent">#0B8F4D</color>
     <color name="ink">#12201A</color>
     <color name="ink_soft">#5F6C65</color>
+    <color name="alert">#B82616</color>
     <color name="field">#EFF3F1</color>
     <color name="foot_button">#1CFFFFFF</color>
     <color name="window">#07331E</color>

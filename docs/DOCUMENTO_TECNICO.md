@@ -50,6 +50,7 @@ O aplicativo precisa, portanto:
 | `Sale.kt`, `SaleStore.kt` | Venda: preço, conta e banco |
 | `Scale.kt` | O que a balança manda, quando um peso vale e o registro dela |
 | `ScaleLearner.kt` | Descobre o formato da balança pelos pesos digitados, e quando um peso parou de mudar |
+| `DeviceDialog.kt`, `Signal.kt` | O cartão do bastão e o da balança, e o sinal em três degraus |
 | `ScaleConnection.kt`, `ScaleDesk.kt` | Conexão com a balança, separada da do bastão |
 | `FieldPoint.kt` | Pontos da fazenda: tipos, quando uma posição do GPS serve, e banco |
 | `Gps.kt` | O GPS do celular, ligado só com a tela dos pontos à vista |
@@ -120,7 +121,7 @@ Ao conectar no `RFID_UART` por Bluetooth LE, o aplicativo manda dois comandos pe
 - A resposta não diz a que pedido pertence. Por isso vai um comando por vez, com espera de até 2 segundos, e o tamanho da resposta é conferido.
 - As respostas são binárias e chegam pelo mesmo caminho das leituras. Elas são separadas antes da montagem das linhas, porque uma bateria em 13% é o byte `0D`, igual ao fim de linha.
 - O acerto automático é silencioso; se o bastão não aceitar, o aplicativo avisa uma vez e continua lendo.
-- **••• → Acertar data e hora do bastão** repete o acerto e mostra a data e a hora que o bastão aceitou. É sempre a hora do celular: uma hora escolhida à mão seria trocada na conexão seguinte.
+- **Bastão → Acertar data e hora** repete o acerto e mostra a data e a hora que o bastão aceitou. É sempre a hora do celular: uma hora escolhida à mão seria trocada na conexão seguinte.
 - Outros bastões e a conexão SPP não recebem nenhum comando.
 
 **Reconexão.** Se o bastão some, o aplicativo tenta de novo sem parar enquanto alguma tela dele estiver aberta. Por Bluetooth LE, cada tentativa leva cerca de 30 segundos. Fora da tela, desiste depois de 10 minutos seguidos sem conexão (`SearchLimit.kt`): é tempo para o bastão cair e voltar com o celular no bolso, sem gastar bateria a noite toda. Ao voltar ao aplicativo, a procura recomeça na hora. O prazo usa o relógio que não para com o celular dormindo e é conferido a cada tentativa. Quem tocou em desconectar continua desconectado.
@@ -131,7 +132,7 @@ Os comandos foram descobertos e confirmados numa gravação do bastão real, des
 
 O comando `42` não tem volta, e por isso só sai depois de um toque e de uma confirmação:
 
-1. **••• → Apagar as leituras do bastão…** conta as guardadas (`40`). Sem resposta, nada é apagado.
+1. **Bastão → Apagar as leituras do bastão…** conta as guardadas (`40`). Sem resposta, nada é apagado.
 2. O aviso mostra a quantidade e diz que não dá para desfazer.
 3. Depois da confirmação, conta de novo. Se o número mudou, pergunta outra vez.
 4. Manda o `42` uma vez só, com espera de até 10 segundos. Ele nunca é repetido sozinho.
@@ -204,7 +205,7 @@ SQLite, no arquivo `leituras.db`, dentro da área privada do aplicativo.
 - `received` só é marcado quando o arquivo do computador diz que a sessão chegou.
 - As informações extras pertencem ao brinco, e não à leitura.
 - `raw_line` guarda a linha original com o código, e por isso a conferência pode ser refeita a qualquer momento, inclusive no computador.
-- Uma leitura recusada não entra no banco. As últimas 100 linhas recebidas, boas ou não, ficam na memória até o aplicativo fechar, em **••• → Dados recebidos do bastão**.
+- Uma leitura recusada não entra no banco. As últimas 100 linhas recebidas, boas ou não, ficam na memória até o aplicativo fechar, em **Bastão → Dados recebidos do bastão**.
 - `farm` e `animal` são uma cópia do computador, trocada a cada recebimento. Fazendas e animais criados no campo têm número negativo e continuam no celular até o computador confirmar que chegaram.
 - `count_item` guarda a identificação do animal, e não só o número interno. Assim, um rebanho novo não muda contagens antigas.
 - O que foi feito aqui num manejo soma ao que veio do computador até ele confirmar, pela `key`, que recebeu. O animal criado no celular passa então a ter o número de lá.
@@ -284,6 +285,7 @@ As regras são as de `inventario/venda.py` e `inventario/preco.py`, descritas em
 - **Conexão:** Bluetooth LE, separada da do bastão. Liga nas telas que pesam. Ligada pelo botão **Balança**, no alto de todas as telas, continua ligada até sair do aplicativo ou desconectar. O aplicativo **só escuta**: assina os avisos, lê o que é legível e não manda comando nenhum.
 - **Formato:** `[402.5]` é peso firme e `[U402.5]` é ainda balançando. É o que a S3 responde **pelo cabo**, segundo código aberto testado por outros. **O que ela manda por Bluetooth não foi visto.** Outro formato não vira peso sozinho, porque um palpite errado entraria calado na venda: a tela pede para digitar, e o aplicativo aprende.
 - **Aprender** (`ScaleLearner`): cada peso digitado é comparado com a última mensagem de cada canal. Uma regra (canal, jeito de escrever, posição, divisor) só é proposta se explica três pesos a 5 kg ou mais um do outro e dois terços das amostras, com até 0,5 kg de diferença. Guardam-se todas as que empatam; onde elas discordam, não há peso. Só vale depois do sim da pessoa, para aquela balança (`regra <endereço>` nas preferências), e o texto guardado é igual ao do computador. O formato aprendido não diz se o peso está firme: firme é não mudar mais que 1 kg por 2 segundos.
+- **Bateria e sinal:** a bateria vem da característica padrão `2A19`, se a balança a tiver (a S3 respondeu 0 estando ligada, e por isso 0 vale como "não informa"), e nunca entra na procura do formato. O sinal (`readRemoteRssi`) é medido a cada 2 segundos, só com o cartão aberto. Nada é escrito no aparelho. Limites: forte até -67 dBm, bom até -80, com 3 de folga para não ficar pulando; são os mesmos do computador.
 - **Primeiro peso:** a balança nunca conferida sempre pergunta, mesmo com a confirmação desligada, porque pode estar em outra unidade.
 - **Registro** (`ScaleLog`): serviços, mensagens em hexadecimal e os pesos digitados na mesma hora, que servem para comparar. Fica em `balanca.txt`, na área privada, e só sai se a pessoa compartilhar.
 - **Um peso, um animal** (`Platform`): são precisos dois pesos firmes seguidos, de 20 kg ou mais, com até 2 kg de diferença. Depois de usado, o próximo só vale quando a balança cair abaixo de 20 kg. Um peso digitado também ocupa quem está em cima.

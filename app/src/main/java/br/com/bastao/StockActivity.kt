@@ -145,9 +145,6 @@ class StockActivity : ReaderActivity() {
         menu.item(R.string.receive, ::chooseComputerFile)
         menu.item(R.string.save_file, ::saveFile)
         menu.item(R.string.spreadsheet, ::sendSpreadsheet)
-        menu.item(R.string.set_clock, ::setClock)
-        menu.item(R.string.erase_reader, ::eraseReader)
-        menu.item(R.string.raw_title, ::showRawLines)
         val session = if (mode.hasSessions) app.stock.openSession(mode) else null
         if (session != null) menu.item(R.string.delete_session) { confirmDelete(session) }
     }

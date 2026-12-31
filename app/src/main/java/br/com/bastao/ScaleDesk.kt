@@ -36,7 +36,20 @@ class ScaleDesk(private val context: Context, private val onChange: () -> Unit) 
     private val file by lazy { File(context.noBackupFilesDir, "balanca.txt") }
     private var messages = 0
 
-    private val connection by lazy { ScaleConnection(context, log, ::stateChanged, ::receive) }
+    private val connection by lazy { ScaleConnection(
+            context, log, ::stateChanged, ::receive,
+            onBattery = { battery = it; onChange() },
+            onSignal = { signal = Signal.of(it, signal); onChange() }
+        ) }
+
+    /** Porcentagem da bateria; nulo se a balança não informa. */
+    var battery: Int? = null
+        private set
+    /** Só medido com o cartão da balança aberto. */
+    var signal: Signal? = null
+        private set
+
+    fun askSignal() = connection.askSignal()
 
     /** A última balança escolhida; vazio se a pessoa a desligou. */
     private var address: String
@@ -117,6 +130,8 @@ class ScaleDesk(private val context: Context, private val onChange: () -> Unit) 
     private fun stateChanged(new: ConnectionState) {
         state = new
         if (new != ConnectionState.CONNECTED) {
+            battery = null
+            signal = null
             // O que ela mostrava pode ter mudado enquanto esteve fora.
             platform.reset()
             parsers.clear()

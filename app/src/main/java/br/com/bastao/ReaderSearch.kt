@@ -13,6 +13,7 @@ data class FoundReader(
     val name: String,
     val ble: Boolean,
     val likelyReader: Boolean,
+    val unnamed: Boolean = false,
 )
 
 /** Junta os aparelhos já pareados (Bluetooth clássico) com os Bluetooth LE por perto. */
@@ -21,6 +22,8 @@ class ReaderSearch(
     private val adapter: BluetoothAdapter,
     /** O que aparece primeiro na lista: bastões ou balanças. */
     private val looksRight: (String?) -> Boolean = ::looksLikeReader,
+    /** Como chamar um aparelho sem nome que esteja bem perto; nulo para não mostrar. A balança pode não dizer o nome. */
+    private val nameless: String? = null,
     private val onChange: (List<FoundReader>) -> Unit,
 ) {
     private val found = LinkedHashMap<String, FoundReader>()
@@ -30,7 +33,12 @@ class ReaderSearch(
             val services = result.scanRecord?.serviceUuids.orEmpty()
             val hasService = ParcelUuid(BleConnection.SERVICE) in services
             val name = result.scanRecord?.deviceName ?: result.device.name
-            if (name == null && !hasService) return
+            if (name == null && !hasService) {
+                // O nome pode vir só depois: o que já tem um fica como está.
+                if (nameless != null && result.rssi >= NEAR_DBM && result.device.address !in found)
+                    add(FoundReader(result.device, "$nameless ${result.device.address.takeLast(5)}", true, false, unnamed = true))
+                return
+            }
             add(FoundReader(result.device, name ?: result.device.address, true, hasService || looksRight(name)))
         }
     }
@@ -61,9 +69,10 @@ class ReaderSearch(
         publish()
     }
 
-    private fun publish() = onChange(found.values.sortedByDescending { it.likelyReader })
+    private fun publish() = onChange(found.values.sortedBy { if (it.likelyReader) 0 else if (it.unnamed) 2 else 1 })
 
     companion object {
+        private const val NEAR_DBM = -70
         private val NAMES = listOf(
             "rfid", "uart", "eid", "fdx", "hdx", "reader", "stick", "allflex", "rs420", "awr",
             "tru-test", "xrs", "srs", "gallagher", "agrident", "datamars"

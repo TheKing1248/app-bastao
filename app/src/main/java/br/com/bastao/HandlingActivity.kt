@@ -630,7 +630,6 @@ class HandlingActivity : ReaderActivity() {
         (sheets.lastOrNull() as? Sheet.Job)?.let { open -> pastJobs().firstOrNull { it.key == open.key } }?.takeIf { it.pending }
             ?.let { job -> menu.item(R.string.delete_handling) { deleteJob(job) } }
         confirmMenu(menu)
-        if (weighs) menu.item(R.string.scale_record, ::showScaleRecord)
         commonMenu(menu)
     }
 

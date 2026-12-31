@@ -157,7 +157,6 @@ class WeighingActivity : ReaderActivity() {
         val open = app.weighings.open()
         if (open != null) menu.item(R.string.weighing_name) { askName(open) }
         confirmMenu(menu)
-        menu.item(R.string.scale_record, ::showScaleRecord)
         commonMenu(menu)
         if (open != null) menu.item(R.string.delete_weighing) { confirmDelete(open) }
     }

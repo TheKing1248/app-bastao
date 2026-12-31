@@ -23,6 +23,8 @@ import android.os.Vibrator
 import android.provider.Settings
 import android.text.InputType
 import android.util.TypedValue
+import android.text.SpannableString
+import android.text.style.AbsoluteSizeSpan
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.View
@@ -118,8 +120,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         foot = findViewById(R.id.foot)
         connectButton = findViewById(R.id.connect)
         scaleButton = findViewById(R.id.scale_button)
-        scaleButton.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_scale, 0, 0, 0)
-        scaleButton.setOnClickListener { showScaleMenu(scaleButton) }
+        scaleButton.setOnClickListener { showScaleMenu() }
         panel = findViewById(R.id.panel)
         phrase = findViewById(R.id.phrase)
         prefix = findViewById(R.id.prefix)
@@ -147,13 +148,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             insets
         }
 
-        connectButton.setOnClickListener {
-            when (app.connectionState) {
-                ConnectionState.DISCONNECTED -> chooseReader()
-                ConnectionState.CONNECTING -> app.disconnect()
-                ConnectionState.CONNECTED -> showReaderMenu()
-            }
-        }
+        connectButton.setOnClickListener { showReaderMenu() }
         findViewById<View>(R.id.tabs).addOnLayoutChangeListener { tabs, left, _, right, _, oldLeft, _, oldRight, _ ->
             if (right - left != oldRight - oldLeft) tabs.post { fitTabs(tabs.width - tabs.paddingLeft - tabs.paddingRight) }
         }
@@ -183,14 +178,49 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         if (size < tabs[0].textSize) tabs.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_PX, size) }
     }
 
-    private fun showReaderMenu() {
-        PopupMenu(this, connectButton).apply {
-            menu.item(R.string.set_clock, ::setClock)
-            if (app.readerHasCommands) menu.item(R.string.erase_reader, ::eraseReader)
-            menu.item(R.string.disconnect, app::disconnect)
-            show()
-        }
+    private var deviceDialog: DeviceDialog? = null
+
+    private fun showDevice(title: Int, rows: () -> List<DeviceRow>, actions: List<Pair<Int, () -> Unit>>, ask: () -> Unit) {
+        deviceDialog?.dismiss()
+        deviceDialog = DeviceDialog(this, title, rows, actions, ask).also { it.show() }
     }
+
+    /** O cartão do bastão: situação, bateria, sinal e o que dá para fazer. */
+    private fun showReaderMenu() {
+        val on = app.connectionState == ConnectionState.CONNECTED
+        val off = app.connectionState == ConnectionState.DISCONNECTED
+        showDevice(R.string.device_reader, ::readerRows, listOfNotNull(
+            (R.string.device_connect to { chooseReader() }).takeIf { off },
+            (R.string.device_clock to ::setClock).takeIf { on },
+            (R.string.device_other_reader to { chooseReader() }).takeIf { !off },
+            (R.string.raw_title to ::showRawLines).takeIf { app.rawLines.isNotEmpty() },
+            (R.string.erase_reader to ::eraseReader).takeIf { app.readerHasCommands },
+            ((if (on) R.string.disconnect else R.string.device_stop) to app::disconnect).takeIf { !off }
+        ), app::askSignal)
+    }
+
+    private fun readerRows(): List<DeviceRow> {
+        val on = app.connectionState == ConnectionState.CONNECTED
+        val state = when {
+            on -> R.string.device_on
+            app.readerDropped -> R.string.device_dropped
+            app.connectionState == ConnectionState.CONNECTING -> R.string.device_searching
+            else -> R.string.device_off
+        }
+        val last = app.lastReadAt?.let { SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date(it)) }
+        return listOfNotNull(
+            DeviceRow(R.string.device_state, getString(state), app.readerDropped),
+            batteryRow(app.battery).takeIf { on },
+            signalRow(app.signal).takeIf { on && app.measuresSignal },
+            DeviceRow(R.string.device_last, last ?: getString(R.string.device_none_yet))
+        )
+    }
+
+    private fun batteryRow(level: Int?) =
+        DeviceRow(R.string.device_battery, level?.let { getString(R.string.device_percent, it) } ?: getString(R.string.device_not_told), level != null && level <= LOW_BATTERY)
+
+    private fun signalRow(signal: Signal?) =
+        DeviceRow(R.string.device_signal, getString(signal?.label ?: R.string.device_measuring), signal == Signal.WEAK)
 
     /** A tela inicial fica sempre embaixo, e só uma tarefa por cima dela: o botão Voltar leva aos três botões. */
     protected fun open(target: Mode) {
@@ -231,6 +261,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     override fun onStop() {
+        deviceDialog?.dismiss()
         searchDialog?.dismiss() // encerra a busca, que gasta bateria
         searchDialog = null
         syncLink?.cancel()
@@ -419,9 +450,6 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     /** O que as telas do gado e a inicial têm no "•••". */
     protected fun commonMenu(menu: Menu) {
         menu.item(R.string.exchange, ::sendToComputer)
-        menu.item(R.string.set_clock, ::setClock)
-        menu.item(R.string.erase_reader, ::eraseReader)
-        menu.item(R.string.raw_title, ::showRawLines)
         menu.add(R.string.sound).setCheckable(true).setChecked(app.soundOn).setOnMenuItemClickListener { app.soundOn = !app.soundOn; true }
     }
 
@@ -554,8 +582,11 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
                 paintPill(this, isSelected, tone.text, tone.background)
             }
         }
-        findViewById<Button>(R.id.more).let { paintPill(it, false, tone.text, tone.background) }
-        paintConnect()
+        findViewById<Button>(R.id.more).let {
+            paintPill(it, false, tone.text, tone.background)
+            it.foregroundTintList = it.textColors
+        }
+        paintDevices()
         wakeScale()
         WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = tone.isLight
     }
@@ -749,30 +780,38 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     // --- conexão
 
     override fun onConnectionChanged() {
-        connectButton.text = when (app.connectionState) {
-            ConnectionState.DISCONNECTED -> getString(if (app.readerDropped) R.string.reader_dropped else R.string.connect)
-            ConnectionState.CONNECTING -> getString(R.string.status_connecting)
-            ConnectionState.CONNECTED -> app.battery?.let { getString(if (it <= LOW_BATTERY) R.string.status_low_battery else R.string.status_battery, it) }
-                ?: getString(R.string.status_connected)
-        }
-        connectButton.contentDescription = when (app.connectionState) {
-            ConnectionState.CONNECTED -> app.battery?.let { getString(R.string.battery_description, app.readerName, it) }
-            else -> null
-        }
-        connectButton.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_bluetooth, 0, 0, 0)
-        paintConnect()
+        deviceDialog?.refresh()
+        val battery = app.battery
+        nameDevice(connectButton, R.string.device_reader, when {
+            app.readerDropped -> getString(R.string.device_dropped_short)
+            app.connectionState == ConnectionState.DISCONNECTED -> getString(R.string.device_off_short)
+            app.connectionState == ConnectionState.CONNECTING -> getString(R.string.device_searching_short)
+            battery == null -> getString(R.string.device_on)
+            battery <= LOW_BATTERY -> getString(R.string.status_low_battery, battery)
+            else -> getString(R.string.device_on_percent, battery)
+        })
+        paintDevices()
     }
 
-    /** Sem bastão, o botão chama a atenção; conectado, ele só informa. */
-    private fun paintConnect() {
-        val calls = app.connectionState != ConnectionState.CONNECTED
+    /** O nome do aparelho e, embaixo, como ele está. O tamanho não segue a letra do Android: são sempre dois botões numa linha. */
+    private fun nameDevice(button: Button, name: Int, state: String) {
+        val title = getString(name)
+        button.text = SpannableString("$title\n$state").apply {
+            setSpan(AbsoluteSizeSpan(15, true), 0, title.length, 0)
+            setSpan(AbsoluteSizeSpan(13, true), title.length, length, 0)
+        }
+        button.contentDescription = getString(R.string.device_button, title, state)
+    }
+
+    /** Os dois iguais: letra viva quando ligados, com a letra apagada quando desligados. */
+    private fun paintDevices() {
         // Amarelo quando o bastão caiu sozinho ou está quase sem bateria: é o que mais para o trabalho no curral.
         val alert = app.readerDropped || (app.battery ?: 100) <= LOW_BATTERY
         if (alert && tone.isLight) paintPill(connectButton, true, Tone.REPEATED.text, Tone.REPEATED.background) // no fundo amarelo, invertida
-        else if (alert) paintPill(connectButton, true, Tone.REPEATED.background, Tone.REPEATED.text) else paintPill(connectButton, calls, tone.card, tone.text)
-        connectButton.compoundDrawableTintList = connectButton.textColors
-        paintPill(scaleButton, false, tone.card, tone.text)
-        scaleButton.compoundDrawableTintList = scaleButton.textColors
+        else if (alert) paintPill(connectButton, true, Tone.REPEATED.background, Tone.REPEATED.text)
+        else paintPill(connectButton, true, tone.card, if (app.connectionState == ConnectionState.CONNECTED) tone.text else tone.soft)
+        paintPill(scaleButton, true, tone.card, if (app.scale.state == ConnectionState.CONNECTED) tone.text else tone.soft)
+        for (b in listOf(connectButton, scaleButton)) b.compoundDrawableTintList = b.textColors
     }
 
     // --- balança
@@ -784,6 +823,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     override fun onScale() {
+        deviceDialog?.refresh()
         proposeFormat()
         val box = findViewById<View>(R.id.scale)
         box.visibility = if (weighing) View.VISIBLE else View.GONE
@@ -791,31 +831,30 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val scale = app.scale
         val now = scale.platform.now
         val state = scaleState()
-        scaleButton.text = when {
-            scale.state == ConnectionState.DISCONNECTED -> getString(R.string.scale)
-            scale.state == ConnectionState.CONNECTING -> getString(R.string.scale_searching_short)
+        nameDevice(scaleButton, R.string.scale, when {
+            scale.state == ConnectionState.DISCONNECTED -> getString(R.string.scale_off_short)
+            scale.state == ConnectionState.CONNECTING -> getString(R.string.device_searching_short)
             // Na tela que pesa, o peso já está na faixa grande.
             now == null || weighing -> getString(R.string.scale_on_short)
             else -> getString(R.string.in_kg, SaleWeight.show(now.kg))
-        }
-        scaleButton.contentDescription = getString(R.string.scale_description, getString(state))
+        })
+        paintDevices()
         if (!weighing) return
         val firm = scale.platform.firm != null
         findViewById<TextView>(R.id.scale_state).setText(state)
         findViewById<TextView>(R.id.scale_kg).text = now?.let { getString(R.string.in_kg, SaleWeight.show(it.kg)) }.orEmpty()
-        val calls = scale.state == ConnectionState.DISCONNECTED
         val good = firm && tone != Tone.OK
-        box.background = roundedButton(if (calls) tone.text else if (good) Tone.OK.background else tone.card, dp(18).toFloat())
-        val color = if (calls) tone.background else if (good) Tone.OK.text else tone.text
+        box.background = roundedButton(if (good) Tone.OK.background else tone.card, dp(18).toFloat())
+        val color = if (good) Tone.OK.text else tone.text
         for (id in intArrayOf(R.id.scale_state, R.id.scale_kg)) findViewById<TextView>(id).setTextColor(color)
-        box.setOnClickListener { if (calls) chooseReader(scale = true) else showScaleMenu(box) }
+        box.setOnClickListener { showScaleMenu() }
     }
 
     /** O que dizer da balança agora. */
     private fun scaleState(): Int {
         val scale = app.scale
         return when {
-            scale.state == ConnectionState.DISCONNECTED -> R.string.scale_connect
+            scale.state == ConnectionState.DISCONNECTED -> R.string.scale_off_strip
             scale.state == ConnectionState.CONNECTING -> R.string.scale_searching
             scale.isUnknown -> R.string.scale_unknown
             scale.platform.now == null -> R.string.scale_silent
@@ -837,22 +876,35 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         list.layoutParams = (list.layoutParams as LinearLayout.LayoutParams).apply { weight = if (low) 1.5f else 4f }
     }
 
-    /** O menu da balança, no botão dela e na faixa das telas que pesam. A primeira linha diz como ela está. */
-    private fun showScaleMenu(anchor: View) {
+    /** O cartão da balança, no botão dela e na faixa das telas que pesam. */
+    private fun showScaleMenu() {
         val scale = app.scale
         val off = scale.state == ConnectionState.DISCONNECTED
-        // Nunca houve balança: um toque já procura.
-        if (off && !scale.remembered && scale.record().isEmpty()) return chooseReader(scale = true)
-        PopupMenu(this, anchor).apply {
-            if (!off) menu.add(listOfNotNull(getString(scaleState()), scale.platform.now?.let { getString(R.string.in_kg, SaleWeight.show(it.kg)) }).joinToString(": ")).isEnabled = false
-            if (off) menu.item(R.string.scale_connect_menu) { if (!scale.reconnect()) chooseReader(scale = true) }
-            if (weighing && scale.platform.used) menu.item(R.string.weigh_again, app::weighAgain)
-            if (scale.learned) menu.item(R.string.scale_forget, scale::forget)
-            if (!off || scale.remembered) menu.item(R.string.scale_other) { chooseReader(scale = true) }
-            menu.item(R.string.scale_record, ::showScaleRecord)
-            if (!off) menu.item(R.string.disconnect, scale::disconnect)
-            show()
+        showDevice(R.string.scale, ::scaleRows, listOfNotNull(
+            (R.string.device_connect to { if (!scale.reconnect()) chooseReader(scale = true) }).takeIf { off },
+            (R.string.weigh_again to { app.weighAgain() }).takeIf { weighing && scale.platform.used },
+            (R.string.scale_forget to scale::forget).takeIf { scale.learned },
+            (R.string.scale_other to { chooseReader(scale = true) }).takeIf { scale.remembered },
+            (R.string.scale_record to ::showScaleRecord).takeIf { scale.record().isNotEmpty() },
+            ((if (scale.state == ConnectionState.CONNECTING) R.string.device_stop else R.string.disconnect) to scale::disconnect).takeIf { !off }
+        ), scale::askSignal)
+    }
+
+    private fun scaleRows(): List<DeviceRow> {
+        val scale = app.scale
+        val on = scale.state == ConnectionState.CONNECTED
+        val state = when {
+            scale.state == ConnectionState.DISCONNECTED -> R.string.scale_off_short
+            !on -> R.string.device_searching
+            scale.isUnknown -> R.string.scale_learning_short
+            else -> scaleState()
         }
+        return listOfNotNull(
+            DeviceRow(R.string.device_state, getString(state)),
+            scale.platform.now?.let { DeviceRow(R.string.device_weight, getString(R.string.in_kg, SaleWeight.show(it.kg))) },
+            batteryRow(scale.battery).takeIf { on },
+            signalRow(scale.signal).takeIf { on }
+        )
     }
 
     private var formatDialog: AlertDialog? = null
@@ -1008,7 +1060,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
 
         var readers = emptyList<FoundReader>()
         val names = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1)
-        val search = ReaderSearch(bluetooth, if (scale) ReaderSearch::looksLikeScale else ReaderSearch::looksLikeReader) { all ->
+        val search = ReaderSearch(bluetooth, if (scale) ReaderSearch::looksLikeScale else ReaderSearch::looksLikeReader, if (scale) getString(R.string.nameless) else null) { all ->
             // O que já está ligado como balança não aparece como bastão.
             val found = if (scale) all else all.filterNot { app.scale.isScale(it.device.address) }
             readers = found
