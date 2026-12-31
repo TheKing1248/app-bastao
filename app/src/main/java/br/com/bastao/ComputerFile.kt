@@ -36,6 +36,8 @@ class ComputerFile(
     val deletedPoints: Set<String> = emptySet(),
     /** As chaves das vendas que o computador tem. */
     val receivedSales: Set<String> = emptySet(),
+    /** As chaves das pesagens sem número que o computador tem. */
+    val receivedWeighings: Set<String> = emptySet(),
     /** Todos os manejos que o computador tem, para o Histórico. Nulo: o programa de lá é anterior a isto. */
     val doneHandlings: List<ComputerHandling>? = null,
 ) {
@@ -76,6 +78,7 @@ class ComputerFile(
                 root.getJSONArray("pontos_apagados").strings().toSet(),
                 // Um programa do computador anterior à venda não manda este campo: as vendas daqui continuam à espera.
                 root.optJSONArray("vendas_recebidas")?.strings().orEmpty().toSet(),
+                root.optJSONArray("pesagens_recebidas")?.strings().orEmpty().toSet(),
                 // Um programa do computador anterior ao Histórico não manda este campo: o celular mostra só o que foi feito nele.
                 root.optJSONArray("manejos_feitos")?.let { all -> List(all.length()) { doneHandling(all.getJSONObject(it)) } },
             )

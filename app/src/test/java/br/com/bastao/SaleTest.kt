@@ -74,4 +74,17 @@ class SaleTest {
         assertEquals("77", second.getString("marca_fogo"))
         assertTrue(JSONObject(text).length() > 0)
     }
+
+    @Test fun pesagemSemNumero() {
+        val items = listOf("180", "202,5", "150").mapIndexed { i, kg -> WeighingItem(i + 1L, i + 1, kg, i != 1, 1000L + i) }
+        val sum = WeighingSummary(items)
+        assertEquals("3 532,5 177,5", "${sum.animals} ${SaleWeight.show(sum.kg)} ${SaleWeight.show(checkNotNull(sum.average))}")
+        assertNull(WeighingSummary(emptyList()).average)
+        val text = TransferFile.forComputer(emptyList(), emptyList(), emptyList(), 0, weighings = listOf(Weighing(1, "abc", "", 1000, 2000) to items.reversed()))
+        val sent = Envelope.open(TransferFile.FORMAT, text).getJSONArray("pesagens").getJSONObject(0)
+        assertFalse(sent.has("nome"))
+        val weights = List(3) { sent.getJSONArray("pesos").getJSONObject(it) }
+        assertEquals(listOf("180", "202,5", "150"), weights.map { it.getString("kg") })
+        assertEquals(listOf(true, false, true), weights.map { it.optBoolean("da_balanca") })
+    }
 }

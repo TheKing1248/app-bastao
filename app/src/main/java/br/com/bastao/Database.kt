@@ -6,13 +6,13 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-/** O banco do aplicativo. Quem usa as tabelas é [StockStore] (brincos e sessões), [HerdStore] (rebanho e contagens) , [HandlingStore] (manejos), [PointStore] (pontos) e [SaleStore] (vendas). */
-class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 9) {
+/** O banco do aplicativo. Quem usa as tabelas é [StockStore] (brincos e sessões), [HerdStore] (rebanho e contagens) , [HandlingStore] (manejos), [PointStore] (pontos), [SaleStore] (vendas) e [WeighingStore] (pesagens sem número). */
+class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null, 10) {
 
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     // Um banco novo passa pelas mesmas versões que um antigo, para os dois ficarem iguais.
-    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 9)
+    override fun onCreate(db: SQLiteDatabase) = onUpgrade(db, 0, 10)
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 1) version1(db)
@@ -24,6 +24,7 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
         if (oldVersion < 7) version7(db)
         if (oldVersion < 8) version8(db)
         if (oldVersion < 9) version9(db)
+        if (oldVersion < 10) version10(db)
     }
 
     private fun version1(db: SQLiteDatabase) {
@@ -194,6 +195,20 @@ class Database(context: Context) : SQLiteOpenHelper(context, "leituras.db", null
         db.execSQL("CREATE INDEX computer_handling_item_animal ON computer_handling_item(animal_id)")
         // 1 depois que um arquivo do computador trouxe o histórico: daí em diante, o que ele já recebeu é mostrado como está lá.
         db.execSQL("CREATE TABLE computer_history (sent INTEGER NOT NULL)")
+    }
+
+    /** Pesagens de animais sem número. */
+    private fun version10(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE weighing (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, " +
+                "started_at INTEGER NOT NULL, finished_at INTEGER, sent INTEGER NOT NULL DEFAULT 0, received INTEGER NOT NULL DEFAULT 0)"
+        )
+        db.execSQL(
+            "CREATE TABLE weighing_item (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "weighing_id INTEGER NOT NULL REFERENCES weighing(id) ON DELETE CASCADE, kg TEXT NOT NULL, from_scale INTEGER NOT NULL, " +
+                "weighed_at INTEGER NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX weighing_item_weighing ON weighing_item(weighing_id)")
     }
 
     /** Até a versão 4, uma edição guardava os quatro campos do brinco, mesmo os que ninguém mudou. */

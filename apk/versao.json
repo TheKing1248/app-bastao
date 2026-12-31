@@ -1,16 +1,16 @@
 {
- "codigo": 26,
- "versao": "0.20",
+ "codigo": 27,
+ "versao": "0.21",
  "formato": 7,
- "arquivo": "bastao-0.20.apk",
- "sha256": "f688a73dd3de086fb0afc8c49161e3ae3486f758e75895c3557b5eda11dad07a",
- "tamanho": 3218930,
+ "arquivo": "bastao-0.21.apk",
+ "sha256": "19f958a3cba797655d8b423fe0da95a0caf5ceb5566f1b92928273c78e327321",
+ "tamanho": 3264057,
  "novidades": [
-  "Histórico refeito, como telas: um cartão por dia de curral, com o número de animais em destaque e filtro por tipo (Tudo, Vacina, Pesagem…). Tocar no dia mostra o resumo e os animais; tocar no animal, ou passar o bastão nele, abre a ficha, com o último peso, o ganho e tudo o que já recebeu, por data. Saem as janelas com texto corrido.",
-  "Fim do manejo com resumo: sem pergunta, a tela mostra quantos passaram, o peso médio e quem faltou do lote.",
-  "Falta enviar: faixa amarela na tela inicial, só quando há o que mandar, com o botão Sincronizar. Saem as frases de explicação dos três botões.",
-  "O Histórico mostra também os manejos lançados no computador, que chegam na sincronização (campo opcional manejos_feitos). Com um programa do computador anterior, mostra só o que foi feito no celular.",
-  "••• → Computador… no lugar de \"Enviar, receber e backup…\"; Salvar arquivo no celular não grava mais arquivo vazio.",
-  "Contém a 0.19 (venda de gado e balança S3)."
+  "O app aprende a balança S3 enquanto você trabalha. O formato do peso dela no Bluetooth não é público. Com ela ligada, digite o peso do visor: depois de três animais de pesos diferentes, se o app descobrir onde o peso está, ele mostra os pesos que bateram e pergunta se pode passar a pegá-lo sozinho. Não precisa de teste separado.",
+  "O primeiro peso de uma balança nova é sempre conferido com o visor, porque ela pode estar em libras. Depois do seu sim, segue direto.",
+  "Voltar a digitar o peso, no menu da balança, esquece o que foi aprendido.",
+  "Só pesar: tarefa nova no Manejo com gado, para animais sem brinco nem número. Cada peso, da balança ou digitado, vira o animal 1, 2, 3…, com contagem, total e média. Nenhum animal é criado no cadastro. A pesagem vai para o computador na sincronização.",
+  "Botão Balança no alto de todas as telas, ao lado do botão do bastão: conectar, ver o peso, registro e desconectar, sem começar um trabalho antes.",
+  "Igual no programa do computador 3.1.0. O banco passa para a versão 10, e os dados continuam. O arquivo de troca segue no formato 7, com o campo opcional pesagens. Um programa do computador anterior ignora as pesagens, e elas continuam como não enviadas."
  ]
 }

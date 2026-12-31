@@ -82,6 +82,10 @@ enum class ScanResult(val tone: Tone, val phrase: Int, val good: Boolean = false
     NO_SALE(Tone.ERROR, R.string.no_sale),
     SALE_OUT(Tone.COUNTING, R.string.sale_out, true),
 
+    // Só pesar
+    ONLY_WEIGHED(Tone.OK, R.string.only_weighed, true),
+    TAG_NOT_NEEDED(Tone.REPEATED, R.string.tag_not_needed),
+
     /** Com a confirmação ligada: nada foi gravado ainda. */
     ASK_CONFIRM(Tone.NEW, R.string.ask_confirm, true),
 
@@ -149,6 +153,8 @@ class BastaoApp : Application() {
     lateinit var points: PointStore
         private set
     lateinit var sales: SaleStore
+        private set
+    lateinit var weighings: WeighingStore
         private set
 
     val scale by lazy { ScaleDesk(this, ::scaleChanged) }
@@ -271,6 +277,7 @@ class BastaoApp : Application() {
     /** O trabalho com o gado que ficou aberto, ou nulo. */
     fun openCattle(): Mode? = when {
         sales.open() != null -> Mode.SELLING
+        weighings.open() != null -> Mode.ONLY_WEIGHING
         handlings.open() != null -> Mode.HANDLING
         herd.openCounting() != null -> Mode.COUNTING
         else -> null
@@ -331,6 +338,7 @@ class BastaoApp : Application() {
         handlings = HandlingStore(database, herd, stock, ListStore(database))
         points = PointStore(database)
         sales = SaleStore(database, herd)
+        weighings = WeighingStore(database)
         registerActivityLifecycleCallbacks(screens)
         readRelease()
     }
@@ -352,6 +360,7 @@ class BastaoApp : Application() {
         handlings.replace(file)
         points.replace(it, file)
         sales.replace(file)
+        weighings.replace(file)
     }
 
     fun connect(reader: FoundReader) {
@@ -468,6 +477,7 @@ class BastaoApp : Application() {
             Mode.TAGS, Mode.HOME -> look(key, rawLine)
             Mode.HANDLING -> handle(key, rawLine)
             Mode.SELLING -> sell(key, rawLine)
+            Mode.ONLY_WEIGHING -> publish(Scan(ScanResult.TAG_NOT_NEEDED, Label.ofTag(key), getString(R.string.tag_not_needed_detail)), confirming = confirming)
             Mode.ANIMALS -> lookAnimal(key, rawLine)
             Mode.POINTS -> publish(Scan(ScanResult.UNRECOGNIZED)) // a tela dos pontos só avisa que não gravou
             Mode.ENTRY, Mode.EXIT, Mode.CHECK -> recordInSession(key, chipType, rawLine)
@@ -637,6 +647,7 @@ class BastaoApp : Application() {
     fun confirmYes() {
         val asked = confirming ?: return
         confirming = null
+        if (asked.weight != null) scale.trust()
         asked.onYes()
     }
 
@@ -649,6 +660,7 @@ class BastaoApp : Application() {
         when {
             asked != null -> publishAsk(asked)
             sold != null -> publishSaleWaiting(sold)
+            mode == Mode.ONLY_WEIGHING -> clearLastScan() // o mesmo animal ainda está em cima: não pergunta de novo
             else -> {
                 scale.platform.release()
                 clearLastScan()
@@ -657,6 +669,11 @@ class BastaoApp : Application() {
     }
 
     // --- balança
+
+    /** O primeiro peso de uma balança nova é sempre perguntado: ela pode estar em libras, ou mandar outra coisa. */
+    private val mustCheckWeight get() = confirmEntries || !scale.trusted
+
+    private fun weightLines(weight: String) = listOf("$weight kg") + if (scale.trusted) emptyList() else listOf(getString(R.string.scale_check))
 
     /** O peso firme, se ele serve; a partir daqui ele não vale para outro animal. */
     private fun takeWeight(check: (String) -> String): String? {
@@ -671,7 +688,7 @@ class BastaoApp : Application() {
         if (asked.type != HandlingType.WEIGHING) return false
         asked.weight?.let { save(asked, it); return true }
         val weight = takeWeight(HandlingRules::checkedWeight) ?: return false
-        if (confirmEntries) askConfirm(asked.animal, asked.chip, listOf("$weight kg"), weight, asked) { save(asked, weight) }
+        if (mustCheckWeight) askConfirm(asked.animal, asked.chip, weightLines(weight), weight, asked) { save(asked, weight) }
         else save(asked, weight)
         return true
     }
@@ -680,6 +697,7 @@ class BastaoApp : Application() {
         if (scale.platform.firm != null && confirming == null && swapping == null) when (mode) {
             Mode.HANDLING -> waiting?.let(::weigh)
             Mode.SELLING -> saleWaiting?.let(sales::item)?.let(::weighSale)
+            Mode.ONLY_WEIGHING -> weighOnly()
             else -> Unit
         }
         listener?.onScale()
@@ -689,6 +707,33 @@ class BastaoApp : Application() {
     fun weighAgain() {
         scale.platform.release()
         listener?.onScale()
+    }
+
+    // --- só pesar
+
+    /** Cada peso firme é mais um animal: aqui ninguém lê brinco. */
+    private fun weighOnly() {
+        val open = weighings.open() ?: return
+        val weight = takeWeight(SaleWeight::parse) ?: return
+        if (!mustCheckWeight) return addOnlyWeight(open, weight, true)
+        val label = Label(getString(R.string.animal), (weighings.items(open.id).size + 1).toString())
+        val lines = weightLines(weight)
+        publish(Scan(ScanResult.ASK_CONFIRM, label, lines.joinToString(" · ")), confirming = Confirming(label, lines.joinToString("\n"), weight) { addOnlyWeight(open, weight, true) })
+    }
+
+    /** O peso digitado. Lança [HandlingRefused] se não serve. */
+    fun typeOnlyWeight(text: String) {
+        val open = weighings.open() ?: return
+        val kg = SaleWeight.parse(text)
+        scale.typed(kg)
+        addOnlyWeight(open, kg, false)
+    }
+
+    private fun addOnlyWeight(open: Weighing, kg: String, fromScale: Boolean) {
+        val item = weighings.add(open, kg, fromScale, System.currentTimeMillis())
+        val average = checkNotNull(WeighingSummary(weighings.items(open.id)).average)
+        val detail = "${getString(R.string.animal_n, item.number)} · ${getString(R.string.mean_kg, SaleWeight.show(average))}"
+        publish(Scan(ScanResult.ONLY_WEIGHED, Label("kg", kg), detail))
     }
 
     // --- venda
@@ -742,7 +787,7 @@ class BastaoApp : Application() {
     /** O animal da venda que está à espera recebe o peso da balança. Devolve false se ela ainda não tem um. */
     private fun weighSale(item: SaleItem, notes: List<String> = emptyList()): Boolean {
         val weight = takeWeight(SaleWeight::parse) ?: return false
-        if (confirmEntries) askConfirm(herd.animal(item.animalId), item.chip, listOf("$weight kg"), weight) { finishSaleWeight(item, weight, true, notes) }
+        if (mustCheckWeight) askConfirm(herd.animal(item.animalId), item.chip, weightLines(weight), weight) { finishSaleWeight(item, weight, true, notes) }
         else finishSaleWeight(item, weight, true, notes)
         return true
     }

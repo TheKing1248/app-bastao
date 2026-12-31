@@ -63,6 +63,12 @@ class Platform {
         if (weight.kg < EMPTY) used = false
     }
 
+    /** A balança mandou algo que não se entende: não há peso agora, mas quem está em cima continua o mesmo. */
+    fun lose() {
+        now = null
+        before = null
+    }
+
     /** Esquece o que viu: a balança caiu ou foi trocada. */
     fun reset() {
         now = null

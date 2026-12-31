@@ -93,6 +93,14 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="stateHidden|adjustResize" />
 
+        <activity
+            android:name=".WeighingActivity"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
         <!-- Sempre em pé: deitada, os botões grandes não deixam lugar para o painel. -->
         <activity
             android:name=".PointsActivity"

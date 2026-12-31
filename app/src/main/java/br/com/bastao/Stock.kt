@@ -10,6 +10,8 @@ enum class Mode(val key: String) {
     HANDLING(""),
     /** Venda de gado, com a balança. */
     SELLING(""),
+    /** Pesar animais sem número: só a lista de pesos. */
+    ONLY_WEIGHING(""),
     /** Consulta dos animais. */
     ANIMALS(""),
     /** Pontos da fazenda, marcados com o GPS. */
@@ -23,7 +25,7 @@ enum class Mode(val key: String) {
     /** O botão da tela inicial que leva a esta tarefa. As abas mostram só as do mesmo botão. */
     val area get() = when (this) {
         ENTRY, EXIT, CHECK, TAGS -> Area.STOCK
-        COUNTING, HANDLING, SELLING, ANIMALS -> Area.CATTLE
+        COUNTING, HANDLING, SELLING, ONLY_WEIGHING, ANIMALS -> Area.CATTLE
         POINTS -> Area.FIELD
         HOME -> Area.HOME
     }

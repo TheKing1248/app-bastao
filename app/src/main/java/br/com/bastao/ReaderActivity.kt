@@ -70,6 +70,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     private lateinit var root: View
     private lateinit var foot: View
     private lateinit var connectButton: Button
+    private lateinit var scaleButton: Button
     protected lateinit var panel: View
         private set
     private lateinit var phrase: TextView
@@ -116,6 +117,9 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         root = findViewById(R.id.root)
         foot = findViewById(R.id.foot)
         connectButton = findViewById(R.id.connect)
+        scaleButton = findViewById(R.id.scale_button)
+        scaleButton.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_scale, 0, 0, 0)
+        scaleButton.setOnClickListener { showScaleMenu(scaleButton) }
         panel = findViewById(R.id.panel)
         phrase = findViewById(R.id.phrase)
         prefix = findViewById(R.id.prefix)
@@ -196,6 +200,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             Mode.COUNTING -> CountActivity::class.java
             Mode.HANDLING -> HandlingActivity::class.java
             Mode.SELLING -> SaleActivity::class.java
+            Mode.ONLY_WEIGHING -> WeighingActivity::class.java
             Mode.ANIMALS -> AnimalsActivity::class.java
             Mode.POINTS -> PointsActivity::class.java
             else -> StockActivity::class.java
@@ -230,8 +235,10 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         searchDialog = null
         syncLink?.cancel()
         closeConfirming()
-        app.scale.depart()
-        if (app.listener === this) app.listener = null
+        if (app.listener === this) { // senão, outra tela do app já tomou o lugar desta
+            app.scale.depart()
+            app.listener = null
+        }
         super.onStop()
     }
 
@@ -764,37 +771,37 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         if (alert && tone.isLight) paintPill(connectButton, true, Tone.REPEATED.text, Tone.REPEATED.background) // no fundo amarelo, invertida
         else if (alert) paintPill(connectButton, true, Tone.REPEATED.background, Tone.REPEATED.text) else paintPill(connectButton, calls, tone.card, tone.text)
         connectButton.compoundDrawableTintList = connectButton.textColors
+        paintPill(scaleButton, false, tone.card, tone.text)
+        scaleButton.compoundDrawableTintList = scaleButton.textColors
     }
 
     // --- balança
 
     /** Mostra a balança e a liga, se esta tela pesa agora. */
     private fun wakeScale() {
-        if (weighing) app.scale.arrive() else app.scale.depart()
+        if (weighing || app.scale.held) app.scale.arrive() else app.scale.depart()
         onScale()
     }
 
     override fun onScale() {
+        proposeFormat()
         val box = findViewById<View>(R.id.scale)
         box.visibility = if (weighing) View.VISIBLE else View.GONE
         makeRoomForScale(box)
-        if (!weighing) return
         val scale = app.scale
         val now = scale.platform.now
+        val state = scaleState()
+        scaleButton.text = when {
+            scale.state == ConnectionState.DISCONNECTED -> getString(R.string.scale)
+            scale.state == ConnectionState.CONNECTING -> getString(R.string.scale_searching_short)
+            // Na tela que pesa, o peso já está na faixa grande.
+            now == null || weighing -> getString(R.string.scale_on_short)
+            else -> getString(R.string.in_kg, SaleWeight.show(now.kg))
+        }
+        scaleButton.contentDescription = getString(R.string.scale_description, getString(state))
+        if (!weighing) return
         val firm = scale.platform.firm != null
-        findViewById<TextView>(R.id.scale_state).setText(
-            when {
-                scale.state == ConnectionState.DISCONNECTED -> R.string.scale_connect
-                scale.state == ConnectionState.CONNECTING -> R.string.scale_searching
-                scale.isUnknown -> R.string.scale_unknown
-                now == null -> R.string.scale_silent
-                scale.platform.isEmpty -> R.string.scale_empty
-                app.confirming?.weight != null -> R.string.scale_confirm
-                scale.platform.used -> R.string.scale_used
-                firm -> R.string.scale_firm
-                else -> R.string.scale_moving
-            }
-        )
+        findViewById<TextView>(R.id.scale_state).setText(state)
         findViewById<TextView>(R.id.scale_kg).text = now?.let { getString(R.string.in_kg, SaleWeight.show(it.kg)) }.orEmpty()
         val calls = scale.state == ConnectionState.DISCONNECTED
         val good = firm && tone != Tone.OK
@@ -802,6 +809,22 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val color = if (calls) tone.background else if (good) Tone.OK.text else tone.text
         for (id in intArrayOf(R.id.scale_state, R.id.scale_kg)) findViewById<TextView>(id).setTextColor(color)
         box.setOnClickListener { if (calls) chooseReader(scale = true) else showScaleMenu(box) }
+    }
+
+    /** O que dizer da balança agora. */
+    private fun scaleState(): Int {
+        val scale = app.scale
+        return when {
+            scale.state == ConnectionState.DISCONNECTED -> R.string.scale_connect
+            scale.state == ConnectionState.CONNECTING -> R.string.scale_searching
+            scale.isUnknown -> R.string.scale_unknown
+            scale.platform.now == null -> R.string.scale_silent
+            scale.platform.isEmpty -> R.string.scale_empty
+            app.confirming?.weight != null -> R.string.scale_confirm
+            scale.platform.used -> R.string.scale_used
+            scale.platform.firm != null -> R.string.scale_firm
+            else -> R.string.scale_moving
+        }
     }
 
     /** Em tela baixa, a faixa da balança encolhe e a lista cede lugar ao painel, que é o que se lê de longe. */
@@ -814,14 +837,42 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         list.layoutParams = (list.layoutParams as LinearLayout.LayoutParams).apply { weight = if (low) 1.5f else 4f }
     }
 
+    /** O menu da balança, no botão dela e na faixa das telas que pesam. A primeira linha diz como ela está. */
     private fun showScaleMenu(anchor: View) {
+        val scale = app.scale
+        val off = scale.state == ConnectionState.DISCONNECTED
+        // Nunca houve balança: um toque já procura.
+        if (off && !scale.remembered && scale.record().isEmpty()) return chooseReader(scale = true)
         PopupMenu(this, anchor).apply {
-            if (app.scale.platform.used) menu.item(R.string.weigh_again, app::weighAgain)
+            if (!off) menu.add(listOfNotNull(getString(scaleState()), scale.platform.now?.let { getString(R.string.in_kg, SaleWeight.show(it.kg)) }).joinToString(": ")).isEnabled = false
+            if (off) menu.item(R.string.scale_connect_menu) { if (!scale.reconnect()) chooseReader(scale = true) }
+            if (weighing && scale.platform.used) menu.item(R.string.weigh_again, app::weighAgain)
+            if (scale.learned) menu.item(R.string.scale_forget, scale::forget)
+            if (!off || scale.remembered) menu.item(R.string.scale_other) { chooseReader(scale = true) }
             menu.item(R.string.scale_record, ::showScaleRecord)
-            menu.item(R.string.scale_other) { chooseReader(scale = true) }
-            menu.item(R.string.disconnect, app.scale::disconnect)
+            if (!off) menu.item(R.string.disconnect, scale::disconnect)
             show()
         }
+    }
+
+    private var formatDialog: AlertDialog? = null
+
+    /** Os pesos digitados explicaram o que a balança manda: a pessoa decide se eles passam a entrar sozinhos. */
+    private fun proposeFormat() {
+        if (app.scale.proposal == null) {
+            formatDialog?.dismiss()
+            formatDialog = null
+            return
+        }
+        if (formatDialog != null || !weighing || isFinishing) return
+        val proof = app.scale.proof.joinToString("\n") { getString(R.string.in_kg, SaleWeight.show(java.math.BigDecimal.valueOf(it))) }
+        formatDialog = AlertDialog.Builder(this)
+            .setTitle(R.string.scale_learned)
+            .setMessage(getString(R.string.scale_learned_ask, proof))
+            .setCancelable(false)
+            .setPositiveButton(R.string.scale_learned_yes) { _, _ -> app.scale.accept() }
+            .setNegativeButton(R.string.scale_learned_no) { _, _ -> app.scale.refuse() }
+            .show()
     }
 
     /** O que a balança mandou, para descobrir o formato dela. */
@@ -1131,6 +1182,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         return listOf(
             R.plurals.pending_handlings to jobs,
             R.plurals.pending_sales to app.sales.toSend().size,
+            R.plurals.pending_weighings to app.weighings.toSend().size,
             R.plurals.pending_countings to app.herd.countingsToSend().size,
             R.plurals.pending_sessions to app.stock.sessionsToSend().size,
             R.plurals.pending_points to app.points.toSend().size,
@@ -1221,16 +1273,18 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val lists = app.handlings.lists.toSend()
         val points = app.points.toSend()
         val sales = app.sales.toSend()
-        if (!evenIfEmpty && listOf(sessions, edits, countings, handlings, profiles, lists.first, lists.second, points, sales).all { it.isEmpty() }) return null
+        val weighings = app.weighings.toSend()
+        if (!evenIfEmpty && listOf(sessions, edits, countings, handlings, profiles, lists.first, lists.second, points, sales, weighings).all { it.isEmpty() }) return null
         // Antes de sair: se a confirmação se perder, uma sessão que já chegou lá não pode ser continuada aqui.
         app.stock.markSent(sessions)
         app.handlings.markSent(handlings)
         app.points.markSent(points)
         app.sales.markSent(sales)
+        app.weighings.markSent(weighings)
         return TransferFile.forComputer(
             sessions.map { it to app.stock.readings(it.id) }, edits, countings.map { it to app.herd.items(it.id) },
             System.currentTimeMillis(), handlings.map { it to app.handlings.items(it.id) }, profiles, lists, points,
-            sales.map { it to app.sales.items(it.id) }
+            sales.map { it to app.sales.items(it.id) }, weighings.map { it to app.weighings.items(it.id) }
         )
     }
 
@@ -1352,6 +1406,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
             Mode.COUNTING -> R.string.mode_counting
             Mode.HANDLING -> R.string.mode_handling
             Mode.SELLING -> R.string.mode_selling
+            Mode.ONLY_WEIGHING -> R.string.mode_only_weighing
             Mode.ANIMALS -> R.string.mode_animals
             Mode.POINTS -> R.string.mode_points
             Mode.HOME -> R.string.mode_home
@@ -1366,7 +1421,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         val TABS = listOf(
             R.id.mode_home to Mode.HOME, R.id.mode_entry to Mode.ENTRY, R.id.mode_exit to Mode.EXIT, R.id.mode_check to Mode.CHECK,
             R.id.mode_tags to Mode.TAGS, R.id.mode_counting to Mode.COUNTING, R.id.mode_handling to Mode.HANDLING,
-            R.id.mode_selling to Mode.SELLING, R.id.mode_animals to Mode.ANIMALS, R.id.mode_points to Mode.POINTS
+            R.id.mode_selling to Mode.SELLING, R.id.mode_only_weighing to Mode.ONLY_WEIGHING, R.id.mode_animals to Mode.ANIMALS, R.id.mode_points to Mode.POINTS
         )
         const val MIN_TAB_TEXT_DP = 11
         const val LONG_PHRASE = 34 // letras: menor que isso cabe em duas linhas grandes

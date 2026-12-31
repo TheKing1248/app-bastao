@@ -2,7 +2,7 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Abre com os mesmos três botões: **Estoque de brincos**, para o que ainda não está no gado, **Manejo com gado**, para tudo que se faz no animal, e **Pontos da fazenda**, para marcar cochos, porteiras e cercas com o GPS. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.19)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.19.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.21)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.21.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
@@ -10,7 +10,7 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.20.** Ela refaz o **Histórico de manejos** como telas (dias de curral, o dia e a ficha do animal), mostra o **resumo ao finalizar** com quem faltou do lote, e avisa na tela inicial **o que falta enviar** ao computador. Contém a 0.19: **venda de gado** e a **balança Datamars / Tru-Test S3** ligada ao mesmo tempo que o bastão, com o peso entrando sozinho. O formato do peso no Bluetooth da S3 ainda não é conhecido: até a primeira ligação com a balança de verdade, conte com o peso digitado. Veja [Usar a balança](#usar-a-balança). Os pontos por GPS, o mapa, a tela inicial, os registros novos, o Manejo, as listas e a escolha entre celular e computador só foram testados em simulação. A 0.9 foi instalada e abriu num celular realme, e a 0.5 já leu brincos com o bastão de verdade nele.
+**Versão atual: 0.21.** O aplicativo **aprende a ler a balança Datamars / Tru-Test S3** pelos pesos que você digita no trabalho, e só passa a pegar o peso sozinho depois do seu sim. Tem o botão **Balança** em todas as telas e a tarefa **Só pesar**, para animais sem número. Contém a 0.20 (Histórico de manejos como telas) e a 0.19 (venda de gado). O formato do peso da S3 no Bluetooth não é público, e nada disso foi provado ainda com a balança de verdade. O que mudou em cada versão está em [VERSOES.md](VERSOES.md).
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
@@ -35,6 +35,7 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 - **Listas de manejos:** cada animal que passa recebe a lista toda, como "Compra de gado". Dá para mudar a lista no meio do trabalho.
 - **Vende o gado:** cada animal lido entra na venda com o peso, e o app soma quilos, arrobas e valor. O computador dá a baixa.
 - **Liga na balança Datamars / Tru-Test S3** junto com o bastão: lê o brinco, pega o peso firme e segue para o próximo, na venda e na pesagem do manejo.
+- **Só pesa**, sem brinco nem número: um peso depois do outro, com contagem, total e média.
 - **Pede confirmação antes de gravar**, se você ligar essa opção.
 - **Troca o brinco** perdido ou estragado, e o animal continua com o mesmo histórico.
 - **Marca os pontos da fazenda com o GPS:** cocho de água, cocho de ração, cocho de sal, porteira, curral, represa, poço, cerca e o que mais você escrever. Eles vão para o mapa do computador.
@@ -64,6 +65,7 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 | **Contagem** | Conta os **animais do rebanho**, de uma fazenda ou lote. |
 | **Manejo** | Registra o que foi feito em cada animal. |
 | **Vender** | Vende o gado, com o peso da balança. |
+| **Só pesar** | Pesa animais sem brinco nem número. Não mexe no cadastro. |
 | **Animais** | Diz de quem é o brinco, mostra o rebanho e troca brinco. Ler só consulta. |
 
 Um brinco lido na tela inicial só é consultado: o app abre **Animais** se ele está num animal, ou **Brincos** se não está.
@@ -141,15 +143,27 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 - Preço, comprador, data e documento mudam em **Combinado da venda**. O rendimento de carcaça começa em 50%.
 - Venda finalizada que ainda não foi enviada pode ser corrigida ou apagada.
 
+### Só pesar, sem número
+
+![Telas da pesagem sem número](docs/imagens/pesar.png)
+
+1. Em **Manejo com gado → Só pesar**, toque em **Nova pesagem**. O nome é opcional.
+2. Suba o animal. Quando o peso firmar, ele vira o **animal 1**, e a tela fica verde. Deixe a balança esvaziar e suba o próximo. Sem balança, toque em **Digitar o peso**.
+3. Toque em **Finalizar** e, quando puder, sincronize. A pesagem aparece no computador, em **Só pesar → Pesagens feitas**.
+
+- Um brinco lido aqui não é gravado. Para pesar com brinco, use **Manejo**.
+
 ### Usar a balança
 
-1. Deixe a balança em **quilos** e ligada. Numa venda ou num manejo com pesagem, toque em **Conectar a balança** e escolha a S3. O bastão continua ligado: os dois funcionam juntos.
-2. Leia o brinco. Quando o peso firmar, o app grava e fica pronto para o próximo animal, sem você tocar no celular.
+1. Deixe a balança em **quilos** e ligada. Toque em **Balança**, no alto de qualquer tela, e escolha a S3. No mesmo botão ficam o peso, o registro e **Desconectar**. O bastão continua ligado: os dois funcionam juntos.
+2. Numa venda ou num manejo com pesagem, leia o brinco. Quando o peso firmar, o app grava e fica pronto para o próximo animal, sem você tocar no celular.
 3. **Um peso serve para um animal só.** O próximo só vale depois que a balança esvaziar.
 
 **Pedir confirmação**, no **•••**, liga ou desliga a pergunta antes de gravar cada animal. Desligada, o app grava direto.
 
-**Se aparecer "o app ainda não entende o peso dela":** digite o peso do visor e siga trabalhando. O app guarda o que a balança mandou. Em **••• → Registro da balança**, toque em **Compartilhar**: é com isso que a leitura automática pode ser acertada para a S3.
+**Na primeira vez**, o app pode ainda não saber ler a balança, e aparece "Digite o peso do visor: o app está aprendendo". Trabalhe normalmente, digitando o peso. Depois de três animais com pesos diferentes, ele mostra os pesos que bateram e pergunta se pode passar a pegá-los sozinho. Se um peso vier errado, toque na balança e em **Voltar a digitar o peso**.
+
+O primeiro peso que o app lê de uma balança nova sempre pede a sua conferência com o visor. Se ele não conseguir aprender, **••• → Registro da balança → Compartilhar** manda o que ela enviou, para o app ser acertado.
 
 ### Marcar os pontos da fazenda
 
