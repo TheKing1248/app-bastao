@@ -7,7 +7,9 @@ Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova
 - **O app aprende a balança S3 enquanto você trabalha.** O formato do peso dela no Bluetooth não é público. Com ela ligada, digite o peso do visor: depois de três animais de pesos diferentes, se o app descobrir onde o peso está, ele mostra os pesos que bateram e pergunta se pode passar a pegá-lo sozinho. Não precisa de teste separado.
 - **O primeiro peso de uma balança nova é sempre conferido** com o visor, porque ela pode estar em libras. Depois do seu sim, segue direto.
 - **Voltar a digitar o peso**, no menu da balança, esquece o que foi aprendido.
-- Igual no programa do computador 3.1.0. Banco e arquivo de troca não mudam.
+- **Só pesar:** tarefa nova no Manejo com gado, para animais sem brinco nem número. Cada peso, da balança ou digitado, vira o animal 1, 2, 3…, com contagem, total e média. Nenhum animal é criado no cadastro. A pesagem vai para o computador na sincronização.
+- **Botão Balança** no alto de todas as telas, ao lado do botão do bastão: conectar, ver o peso, registro e desconectar, sem começar um trabalho antes.
+- Igual no programa do computador 3.1.0. O banco passa para a versão 10, e os dados continuam. O arquivo de troca segue no formato 7, com o campo opcional `pesagens`. Um programa do computador anterior ignora as pesagens, e elas continuam como não enviadas.
 - **Falta provar com a balança de verdade.**
 
 ## 0.20 (30/12/2026)

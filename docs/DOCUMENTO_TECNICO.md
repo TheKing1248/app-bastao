@@ -193,6 +193,8 @@ SQLite, no arquivo `leituras.db`, dentro da área privada do aplicativo.
 | `point` (ponto da fazenda) | `key`, `type`, `note`, `farm`, `farm_new`, `latitude`, `longitude`, `accuracy`, `taken_at`, `sent`, `from_computer` |
 | `sale` (venda) | `id`, `key`, `farm_id`, `farm_name`, `buyer`, `price`, `date`, `document`, `note`, `started_at`, `finished_at`, `sent`, `received` |
 | `sale_item` (animal da venda) | `id`, `sale_id`, `animal_id`, `chip`, `visual`, `brand`, `kg`, `from_scale`, `passed_at`, `raw_line` |
+| `weighing` (pesagem sem número) | `id`, `key`, `name`, `started_at`, `finished_at`, `sent`, `received` |
+| `weighing_item` | `id`, `weighing_id`, `kg`, `from_scale`, `weighed_at` |
 | `counting` (contagem) | `id`, `name`, `farm_id`, `farm_name`, `lot`, `responsible`, `started_at`, `finished_at`, `registers`, `received` |
 | `count_item` (item da contagem) | `id`, `counting_id`, `animal_id`, `chip`, `visual`, `brand`, `label`, `read_at`, `result`, `detail`, `raw_line` |
 
@@ -279,13 +281,19 @@ As regras são as de `inventario/venda.py` e `inventario/preco.py`, descritas em
 
 ### Balança
 
-- **Conexão:** Bluetooth LE, separada da do bastão. Só existe com uma tela que pesa aberta, porque a balança pode estar sendo esperada pelo computador. O aplicativo **só escuta**: assina os avisos, lê o que é legível e não manda comando nenhum.
+- **Conexão:** Bluetooth LE, separada da do bastão. Liga nas telas que pesam. Ligada pelo botão **Balança**, no alto de todas as telas, continua ligada até sair do aplicativo ou desconectar. O aplicativo **só escuta**: assina os avisos, lê o que é legível e não manda comando nenhum.
 - **Formato:** `[402.5]` é peso firme e `[U402.5]` é ainda balançando. É o que a S3 responde **pelo cabo**, segundo código aberto testado por outros. **O que ela manda por Bluetooth não foi visto.** Outro formato não vira peso sozinho, porque um palpite errado entraria calado na venda: a tela pede para digitar, e o aplicativo aprende.
 - **Aprender** (`ScaleLearner`): cada peso digitado é comparado com a última mensagem de cada canal. Uma regra (canal, jeito de escrever, posição, divisor) só é proposta se explica três pesos a 5 kg ou mais um do outro e dois terços das amostras, com até 0,5 kg de diferença. Guardam-se todas as que empatam; onde elas discordam, não há peso. Só vale depois do sim da pessoa, para aquela balança (`regra <endereço>` nas preferências), e o texto guardado é igual ao do computador. O formato aprendido não diz se o peso está firme: firme é não mudar mais que 1 kg por 2 segundos.
 - **Primeiro peso:** a balança nunca conferida sempre pergunta, mesmo com a confirmação desligada, porque pode estar em outra unidade.
 - **Registro** (`ScaleLog`): serviços, mensagens em hexadecimal e os pesos digitados na mesma hora, que servem para comparar. Fica em `balanca.txt`, na área privada, e só sai se a pessoa compartilhar.
 - **Um peso, um animal** (`Platform`): são precisos dois pesos firmes seguidos, de 20 kg ou mais, com até 2 kg de diferença. Depois de usado, o próximo só vale quando a balança cair abaixo de 20 kg. Um peso digitado também ocupa quem está em cima.
 - **Pedir confirmação** (`confirmEntries`): com ela ligada, nada é gravado na venda nem no manejo antes de **Gravar**. Uma leitura ruim no meio não fecha a pergunta.
+
+### Só pesar
+
+- `Weighing.kt` tem as regras e `WeighingActivity` a tela, no modo `ONLY_WEIGHING`. O número do animal é a ordem do peso na pesagem.
+- Usa a mesma regra da balança: um peso por animal, e o primeiro peso de uma balança nova é conferido. Nenhum animal é criado, e um brinco lido só gera um aviso.
+- Só há uma pesagem aberta por vez, e ela continua aberta se o aplicativo fechar.
 
 ### Pontos da fazenda
 
@@ -397,6 +405,7 @@ Formato `celular-para-o-computador`, com as sessões finalizadas, as informaçõ
 
 - `vendas` é opcional e não mudou a versão do formato. Só vão as finalizadas, e o computador responde com as chaves em `vendas_recebidas`. Um computador sem a venda ignora o campo, e ela continua como não recebida no celular. Os campos estão em [Integração com o celular](https://github.com/TheKing1248/inventario-brincos/blob/main/docs/INTEGRACAO_COM_O_CELULAR.md).
 - `manejos_feitos`, na ida, também é opcional: os manejos finalizados no computador, para o Histórico. `ComputerFile` os lê em `ComputerHandling`, e `HandlingStore.replace` troca a cópia inteira (tabelas `computer_handling` e `computer_handling_item`, banco na versão 9). O Histórico (`Past.kt`) junta essa cópia com o que foi feito no celular e o computador ainda não recebeu; as regras de "quem faltou", do dia falado ("Hoje", "Seg 28/12") e do ganho de peso estão em `PastRules` e são as mesmas de `inventario/historico.py`, no programa do computador.
+- `pesagens`, na volta, é opcional: as pesagens sem número finalizadas, com `chave`, `nome`, `inicio`, `fim` e `pesos` (`kg`, `pesado_em`, `da_balanca`). O computador responde com as chaves em `pesagens_recebidas`, e só então a pesagem consta como enviada (banco na versão 10).
 - As telas de consulta (Histórico, dia de curral, ficha do animal) são uma pilha (`Sheet.kt`) sobre a tarefa, dentro da mesma tela: `ReaderActivity.refresh()` desenha a de cima ou, sem nenhuma, a tarefa (`refreshTask()`). Voltar desce uma, e a pilha sobrevive quando o Android recria a tela.
 - `temperatura`, em °C, aparece na leitura quando o chip mede. O valor também está em `linha_do_bastao`.
 - Um campo sem dado não aparece.
