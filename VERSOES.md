@@ -2,6 +2,15 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.22 (31/12/2026)
+
+- **Bastão e Balança, um menu para cada um:** no alto ficam dois botões iguais, que mostram se cada aparelho está ligado, a bateria do bastão e o peso da balança. **Conectar** passou para dentro do menu.
+- **Situação, bateria e sinal** em cada menu, mudando na hora. A bateria da balança só aparece se ela informar.
+- As opções do bastão (hora, apagar as leituras, dados recebidos) saíram do **•••** e foram para o menu dele.
+- **Ícones com o mesmo traço** em todo o app, e ícones novos para o bastão e a balança.
+- Na busca da balança, um aparelho sem nome também aparece, se estiver bem perto.
+- Igual no programa do computador 3.2.0. O banco e o arquivo de troca não mudam.
+
 ## 0.21 (31/12/2026)
 
 - **O app aprende a balança S3 enquanto você trabalha.** O formato do peso dela no Bluetooth não é público. Com ela ligada, digite o peso do visor: depois de três animais de pesos diferentes, se o app descobrir onde o peso está, ele mostra os pesos que bateram e pergunta se pode passar a pegá-lo sozinho. Não precisa de teste separado.

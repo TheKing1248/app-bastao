@@ -2,7 +2,7 @@
 
 Aplicativo Android que é a extensão de campo do [Inventário de Brincos](https://github.com/TheKing1248/inventario-brincos), o programa do computador. Abre com os mesmos três botões: **Estoque de brincos**, para o que ainda não está no gado, **Manejo com gado**, para tudo que se faz no animal, e **Pontos da fazenda**, para marcar cochos, porteiras e cercas com o GPS. O que é feito no campo fica no celular e depois vai para o computador, que é o principal e decide o que entra.
 
-## ⬇️ [Baixar o aplicativo (versão 0.21)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.21.apk)
+## ⬇️ [Baixar o aplicativo (versão 0.22)](https://github.com/TheKing1248/app-bastao/raw/main/apk/bastao-0.22.apk)
 
 Abra este link no celular Android. Depois toque no arquivo baixado e autorize a instalação. Ele entra por cima da versão anterior, e os dados continuam.
 
@@ -10,7 +10,7 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 
 ![Telas do aplicativo](docs/imagens/telas.png)
 
-**Versão atual: 0.21.** O aplicativo **aprende a ler a balança Datamars / Tru-Test S3** pelos pesos que você digita no trabalho, e só passa a pegar o peso sozinho depois do seu sim. Tem o botão **Balança** em todas as telas e a tarefa **Só pesar**, para animais sem número. Contém a 0.20 (Histórico de manejos como telas) e a 0.19 (venda de gado). O formato do peso da S3 no Bluetooth não é público, e nada disso foi provado ainda com a balança de verdade. O que mudou em cada versão está em [VERSOES.md](VERSOES.md).
+**Versão atual: 0.22.** O alto das telas tem dois botões iguais, **Bastão** e **Balança**, cada um com o seu menu, com situação, bateria e sinal. O aplicativo **aprende a ler a balança Datamars / Tru-Test S3** pelos pesos que você digita no trabalho, e só passa a pegar o peso sozinho depois do seu sim. Tem o botão **Balança** em todas as telas e a tarefa **Só pesar**, para animais sem número. Contém a 0.20 (Histórico de manejos como telas) e a 0.19 (venda de gado). O formato do peso da S3 no Bluetooth não é público, e nada disso foi provado ainda com a balança de verdade. O que mudou em cada versão está em [VERSOES.md](VERSOES.md).
 
 **Testado com o bastão PecFort CT, azul e branco:** leitura dos brincos por Bluetooth. As tarefas novas, a troca com o computador e o apagamento da memória do bastão só foram testados em simulação.
 
