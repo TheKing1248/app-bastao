@@ -21,16 +21,13 @@ class WeighingActivity : ReaderActivity() {
         val open = app.weighings.open()
         if (open == null) showPrevious() else showOpen(open)
         showPanel(open?.name?.ifEmpty { null } ?: getString(R.string.task_only_weighing), if (open == null) R.string.mode_only_weighing else R.string.weigh_next)
+        showRow(open?.let(::totals).orEmpty())
     }
 
     private fun showOpen(open: Weighing) {
         val items = app.weighings.items(open.id)
         val sum = WeighingSummary(items)
         showCount(sum.animals.toString(), getString(if (sum.animals == 1) R.string.animal_one else R.string.count_animals))
-        showRow(listOfNotNull(
-            sum.average?.let { getString(R.string.mean_kg, SaleWeight.show(it)) },
-            if (sum.animals > 0) getString(R.string.total_kg, SaleWeight.show(sum.kg)) else null
-        ).map { Choosable(it) { showSummary(open) } })
         cards.show(items.map { i -> Card("${i.kg} kg", getString(R.string.animal_n, i.number), TIME.format(Date(i.weighedAt))) { showItem(i) } })
         optionAction.visibility = View.GONE
         if (showConfirming()) return
@@ -38,6 +35,13 @@ class WeighingActivity : ReaderActivity() {
         val scale = app.scale.platform.now != null
         button(if (scale) sideAction else mainAction, R.string.type_weight) { askWeight(null) }
         button(if (scale) mainAction else sideAction, R.string.finish) { confirmFinish(open) }
+    }
+
+    private fun totals(open: Weighing): List<Choosable> {
+        val sum = WeighingSummary(app.weighings.items(open.id))
+        val average = sum.average ?: return emptyList()
+        return listOf(getString(R.string.mean_kg, SaleWeight.show(average)), getString(R.string.total_kg, SaleWeight.show(sum.kg)))
+            .map { Choosable(it) { showSummary(open) } }
     }
 
     /** O peso de mais um animal ou, com [item], a correção do que já passou. */
@@ -66,7 +70,7 @@ class WeighingActivity : ReaderActivity() {
             .show()
     }
 
-    private fun title(w: Weighing) = w.name.ifEmpty { getString(R.string.weighing_of, formatDay(w.startedAt)) }
+    private fun title(w: Weighing) = w.name.ifEmpty { getString(R.string.weighing_of, formatDay(w.startedAt).take(5)) }
 
     private fun summaryLines(w: Weighing): List<String> {
         val sum = WeighingSummary(app.weighings.items(w.id))
@@ -111,7 +115,6 @@ class WeighingActivity : ReaderActivity() {
 
     private fun showPrevious() {
         showCount("", "")
-        showRow(emptyList())
         val previous = app.weighings.finished()
         cards.show(previous.map { w ->
             val sum = WeighingSummary(app.weighings.items(w.id))
