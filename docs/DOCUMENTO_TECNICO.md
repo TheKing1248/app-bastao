@@ -49,6 +49,7 @@ O aplicativo precisa, portanto:
 | `Profile.kt` | Perfil do animal: categoria, sexo, nascimento e idade |
 | `Sale.kt`, `SaleStore.kt` | Venda: preço, conta e banco |
 | `Scale.kt` | O que a balança manda, quando um peso vale e o registro dela |
+| `ScaleLearner.kt` | Descobre o formato da balança pelos pesos digitados, e quando um peso parou de mudar |
 | `ScaleConnection.kt`, `ScaleDesk.kt` | Conexão com a balança, separada da do bastão |
 | `FieldPoint.kt` | Pontos da fazenda: tipos, quando uma posição do GPS serve, e banco |
 | `Gps.kt` | O GPS do celular, ligado só com a tela dos pontos à vista |
@@ -279,7 +280,9 @@ As regras são as de `inventario/venda.py` e `inventario/preco.py`, descritas em
 ### Balança
 
 - **Conexão:** Bluetooth LE, separada da do bastão. Só existe com uma tela que pesa aberta, porque a balança pode estar sendo esperada pelo computador. O aplicativo **só escuta**: assina os avisos, lê o que é legível e não manda comando nenhum.
-- **Formato:** `[402.5]` é peso firme e `[U402.5]` é ainda balançando. É o que a S3 responde **pelo cabo**, segundo código aberto testado por outros. **O que ela manda por Bluetooth não foi visto.** Outro formato nunca vira peso, porque um palpite errado entraria calado na venda: a tela pede para digitar, e os bytes vão para o registro.
+- **Formato:** `[402.5]` é peso firme e `[U402.5]` é ainda balançando. É o que a S3 responde **pelo cabo**, segundo código aberto testado por outros. **O que ela manda por Bluetooth não foi visto.** Outro formato não vira peso sozinho, porque um palpite errado entraria calado na venda: a tela pede para digitar, e o aplicativo aprende.
+- **Aprender** (`ScaleLearner`): cada peso digitado é comparado com a última mensagem de cada canal. Uma regra (canal, jeito de escrever, posição, divisor) só é proposta se explica três pesos a 5 kg ou mais um do outro e dois terços das amostras, com até 0,5 kg de diferença. Guardam-se todas as que empatam; onde elas discordam, não há peso. Só vale depois do sim da pessoa, para aquela balança (`regra <endereço>` nas preferências), e o texto guardado é igual ao do computador. O formato aprendido não diz se o peso está firme: firme é não mudar mais que 1 kg por 2 segundos.
+- **Primeiro peso:** a balança nunca conferida sempre pergunta, mesmo com a confirmação desligada, porque pode estar em outra unidade.
 - **Registro** (`ScaleLog`): serviços, mensagens em hexadecimal e os pesos digitados na mesma hora, que servem para comparar. Fica em `balanca.txt`, na área privada, e só sai se a pessoa compartilhar.
 - **Um peso, um animal** (`Platform`): são precisos dois pesos firmes seguidos, de 20 kg ou mais, com até 2 kg de diferença. Depois de usado, o próximo só vale quando a balança cair abaixo de 20 kg. Um peso digitado também ocupa quem está em cima.
 - **Pedir confirmação** (`confirmEntries`): com ela ligada, nada é gravado na venda nem no manejo antes de **Gravar**. Uma leitura ruim no meio não fecha a pergunta.

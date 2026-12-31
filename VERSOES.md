@@ -2,6 +2,14 @@
 
 Cada versão tem um número, um instalador (APK) e uma entrada aqui. A mais nova vem primeiro.
 
+## 0.21 (31/12/2026)
+
+- **O app aprende a balança S3 enquanto você trabalha.** O formato do peso dela no Bluetooth não é público. Com ela ligada, digite o peso do visor: depois de três animais de pesos diferentes, se o app descobrir onde o peso está, ele mostra os pesos que bateram e pergunta se pode passar a pegá-lo sozinho. Não precisa de teste separado.
+- **O primeiro peso de uma balança nova é sempre conferido** com o visor, porque ela pode estar em libras. Depois do seu sim, segue direto.
+- **Voltar a digitar o peso**, no menu da balança, esquece o que foi aprendido.
+- Igual no programa do computador 3.1.0. Banco e arquivo de troca não mudam.
+- **Falta provar com a balança de verdade.**
+
 ## 0.20 (30/12/2026)
 
 - **Histórico refeito, como telas:** um cartão por dia de curral, com o número de animais em destaque e filtro por tipo (Tudo, Vacina, Pesagem…). Tocar no dia mostra o resumo e os animais; tocar no animal, ou passar o bastão nele, abre a ficha, com o último peso, o ganho e tudo o que já recebeu, por data. Saem as janelas com texto corrido.
