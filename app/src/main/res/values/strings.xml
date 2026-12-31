@@ -583,7 +583,13 @@
     <string name="scale_connect">Conectar a balança</string>
     <string name="scale_searching">Procurando a balança…</string>
     <string name="scale_silent">Balança ligada, sem peso ainda</string>
-    <string name="scale_unknown">Balança ligada, mas o app ainda não entende o peso dela. Digite.</string>
+    <string name="scale_unknown">Digite o peso do visor: o app está aprendendo</string>
+    <string name="scale_check">Confira com o visor da balança</string>
+    <string name="scale_learned">O app entendeu a balança</string>
+    <string name="scale_learned_ask">Estes pesos que você digitou batem com o que ela manda:\n\n%1$s\n\nQuer que o peso passe a entrar sozinho?</string>
+    <string name="scale_learned_yes">Sim, entrar sozinho</string>
+    <string name="scale_learned_no">Não, continuo digitando</string>
+    <string name="scale_forget">Voltar a digitar o peso</string>
     <string name="scale_empty">Balança vazia</string>
     <string name="scale_used">Peso já gravado</string>
     <string name="scale_confirm">Confirme o peso</string>

@@ -775,6 +775,7 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
     }
 
     override fun onScale() {
+        proposeFormat()
         val box = findViewById<View>(R.id.scale)
         box.visibility = if (weighing) View.VISIBLE else View.GONE
         makeRoomForScale(box)
@@ -818,10 +819,31 @@ abstract class ReaderActivity : Activity(), BastaoApp.Listener {
         PopupMenu(this, anchor).apply {
             if (app.scale.platform.used) menu.item(R.string.weigh_again, app::weighAgain)
             menu.item(R.string.scale_record, ::showScaleRecord)
+            if (app.scale.learned) menu.item(R.string.scale_forget, app.scale::forget)
             menu.item(R.string.scale_other) { chooseReader(scale = true) }
             menu.item(R.string.disconnect, app.scale::disconnect)
             show()
         }
+    }
+
+    private var formatDialog: AlertDialog? = null
+
+    /** Os pesos digitados explicaram o que a balança manda: a pessoa decide se eles passam a entrar sozinhos. */
+    private fun proposeFormat() {
+        if (app.scale.proposal == null) {
+            formatDialog?.dismiss()
+            formatDialog = null
+            return
+        }
+        if (formatDialog != null || !weighing || isFinishing) return
+        val proof = app.scale.proof.joinToString("\n") { getString(R.string.in_kg, SaleWeight.show(java.math.BigDecimal.valueOf(it))) }
+        formatDialog = AlertDialog.Builder(this)
+            .setTitle(R.string.scale_learned)
+            .setMessage(getString(R.string.scale_learned_ask, proof))
+            .setCancelable(false)
+            .setPositiveButton(R.string.scale_learned_yes) { _, _ -> app.scale.accept() }
+            .setNegativeButton(R.string.scale_learned_no) { _, _ -> app.scale.refuse() }
+            .show()
     }
 
     /** O que a balança mandou, para descobrir o formato dela. */

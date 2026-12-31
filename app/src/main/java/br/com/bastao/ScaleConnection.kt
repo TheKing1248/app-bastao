@@ -24,7 +24,7 @@ class ScaleConnection(
     private val context: Context,
     private val log: ScaleLog,
     private val onState: (ConnectionState) -> Unit,
-    private val onBytes: (ByteArray) -> Unit,
+    private val onBytes: (source: String, ByteArray) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var link: Link? = null
@@ -152,7 +152,7 @@ class ScaleConnection(
 
         private fun received(g: BluetoothGatt, c: BluetoothGattCharacteristic, bytes: ByteArray) = on(g) {
             log.received(short(c.uuid), bytes)
-            onBytes(bytes)
+            onBytes(short(c.uuid), bytes)
         }
     }
 

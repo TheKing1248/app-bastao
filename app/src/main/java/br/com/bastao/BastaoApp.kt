@@ -637,6 +637,7 @@ class BastaoApp : Application() {
     fun confirmYes() {
         val asked = confirming ?: return
         confirming = null
+        if (asked.weight != null) scale.trust()
         asked.onYes()
     }
 
@@ -658,6 +659,11 @@ class BastaoApp : Application() {
 
     // --- balança
 
+    /** O primeiro peso de uma balança nova é sempre perguntado: ela pode estar em libras, ou mandar outra coisa. */
+    private val mustCheckWeight get() = confirmEntries || !scale.trusted
+
+    private fun weightLines(weight: String) = listOf("$weight kg") + if (scale.trusted) emptyList() else listOf(getString(R.string.scale_check))
+
     /** O peso firme, se ele serve; a partir daqui ele não vale para outro animal. */
     private fun takeWeight(check: (String) -> String): String? {
         val kg = scale.platform.firm ?: return null
@@ -671,7 +677,7 @@ class BastaoApp : Application() {
         if (asked.type != HandlingType.WEIGHING) return false
         asked.weight?.let { save(asked, it); return true }
         val weight = takeWeight(HandlingRules::checkedWeight) ?: return false
-        if (confirmEntries) askConfirm(asked.animal, asked.chip, listOf("$weight kg"), weight, asked) { save(asked, weight) }
+        if (mustCheckWeight) askConfirm(asked.animal, asked.chip, weightLines(weight), weight, asked) { save(asked, weight) }
         else save(asked, weight)
         return true
     }
@@ -742,7 +748,7 @@ class BastaoApp : Application() {
     /** O animal da venda que está à espera recebe o peso da balança. Devolve false se ela ainda não tem um. */
     private fun weighSale(item: SaleItem, notes: List<String> = emptyList()): Boolean {
         val weight = takeWeight(SaleWeight::parse) ?: return false
-        if (confirmEntries) askConfirm(herd.animal(item.animalId), item.chip, listOf("$weight kg"), weight) { finishSaleWeight(item, weight, true, notes) }
+        if (mustCheckWeight) askConfirm(herd.animal(item.animalId), item.chip, weightLines(weight), weight) { finishSaleWeight(item, weight, true, notes) }
         else finishSaleWeight(item, weight, true, notes)
         return true
     }
