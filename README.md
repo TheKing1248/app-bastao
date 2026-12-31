@@ -24,7 +24,7 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 
 - **Atualiza-se pelo GitHub:** avisa quando sai versão nova, baixa, confere o arquivo e abre a instalação para você confirmar.
 - Conecta ao bastão por Bluetooth e reconecta sozinho. Fora da tela, desiste depois de 10 minutos sem o bastão, para poupar a bateria, e procura de novo quando você volta ao aplicativo.
-- A cada conexão, **acerta a hora do bastão** pela do celular e mostra a **bateria** dele. Para acertar na hora que quiser e ver o resultado: **••• → Acertar data e hora do bastão**.
+- A cada conexão, **acerta a hora do bastão** pela do celular e mostra a **bateria** dele. Para acertar na hora que quiser e ver o resultado: **Bastão → Acertar data e hora**.
 - Mostra e guarda a **temperatura** do animal, quando o chip mede.
 - Confere o **código de verificação** de cada leitura e recusa as que chegaram com erro.
 - **Entrada, Saída e Conferência** de brincos, com as mesmas regras do programa do computador.
@@ -50,7 +50,7 @@ Depois de instalado, **o aplicativo se atualiza sozinho pelo GitHub**: quando sa
 ## Como usar
 
 1. Instale o APK da pasta [apk](apk/), que tem sempre a versão atual, e autorize a instalação de fora da Play Store.
-2. Deixe o bastão no modo **BLE** e ligado. Toque em **Conectar** e escolha o bastão na lista. Não precisa parear. Até o Android 11, a localização do celular precisa estar ligada para a busca funcionar.
+2. Deixe o bastão no modo **BLE** e ligado. Toque em **Bastão**, no alto, depois em **Conectar**, e escolha o bastão na lista. Não precisa parear. Até o Android 11, a localização do celular precisa estar ligada para a busca funcionar.
 3. Escolha um dos botões, depois a tarefa no alto, e passe o bastão. **Início** volta aos botões. Os **Pontos da fazenda** não usam o bastão. O que estiver aberto continua aberto.
 
 | Estoque de brincos | O que faz |
@@ -155,7 +155,7 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 
 ### Usar a balança
 
-1. Deixe a balança em **quilos** e ligada. Toque em **Balança**, no alto de qualquer tela, e escolha a S3. No mesmo botão ficam o peso, o registro e **Desconectar**. O bastão continua ligado: os dois funcionam juntos.
+1. Deixe a balança em **quilos** e ligada. Toque em **Balança**, no alto de qualquer tela, depois em **Conectar**, e escolha a S3. O botão mostra se ela está ligada e o peso. No menu ficam a situação, a bateria (se ela informar), o sinal, o registro e **Desconectar**. O bastão continua ligado: os dois funcionam juntos.
 2. Numa venda ou num manejo com pesagem, leia o brinco. Quando o peso firmar, o app grava e fica pronto para o próximo animal, sem você tocar no celular.
 3. **Um peso serve para um animal só.** O próximo só vale depois que a balança esvaziar.
 
@@ -163,7 +163,7 @@ O chip que mede temperatura mostra o valor junto com o número. O que se usa men
 
 **Na primeira vez**, o app pode ainda não saber ler a balança, e aparece "Digite o peso do visor: o app está aprendendo". Trabalhe normalmente, digitando o peso. Depois de três animais com pesos diferentes, ele mostra os pesos que bateram e pergunta se pode passar a pegá-los sozinho. Se um peso vier errado, toque na balança e em **Voltar a digitar o peso**.
 
-O primeiro peso que o app lê de uma balança nova sempre pede a sua conferência com o visor. Se ele não conseguir aprender, **••• → Registro da balança → Compartilhar** manda o que ela enviou, para o app ser acertado.
+O primeiro peso que o app lê de uma balança nova sempre pede a sua conferência com o visor. Se ele não conseguir aprender, **Balança → Registro da balança → Compartilhar** manda o que ela enviou, para o app ser acertado.
 
 ### Marcar os pontos da fazenda
 
@@ -238,7 +238,7 @@ O que foi feito no celular e ainda não chegou ao computador continua no celular
 
 ### Apagar as leituras do bastão
 
-**••• → Apagar as leituras do bastão…** mostra quantas leituras estão guardadas na memória do bastão e pede confirmação. **Não dá para desfazer**, e o app não copia essas leituras antes. O que já está no app continua nele.
+**Bastão → Apagar as leituras do bastão…** mostra quantas leituras estão guardadas na memória do bastão e pede confirmação. **Não dá para desfazer**, e o app não copia essas leituras antes. O que já está no app continua nele.
 
 ## Atualizar o aplicativo
 
