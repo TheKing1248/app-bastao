@@ -10,7 +10,7 @@ android {
         applicationId = "br.com.bastao"
         minSdk = 23
         targetSdk = 36
-        versionCode = 28
+        versionCode = 29
         versionName = "0.22"
     }
     signingConfigs {
