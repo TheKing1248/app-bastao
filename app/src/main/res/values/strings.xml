@@ -676,4 +676,27 @@
     <string name="brand_named">marca %1$s</string>
     <string name="animal_status">Consta como %1$s</string>
     <string name="edit">Editar</string>
+
+    <!-- O cartão do bastão e o da balança -->
+    <string name="device_reader">Bastão</string>
+    <string name="device_clock">Acertar data e hora</string>
+    <string name="device_state">Situação</string>
+    <string name="device_battery">Bateria</string>
+    <string name="device_signal">Sinal</string>
+    <string name="device_last">Última leitura</string>
+    <string name="device_weight">Peso</string>
+    <string name="device_off">Desconectado</string>
+    <string name="device_searching">Procurando…</string>
+    <string name="device_dropped">Caiu, procurando de novo</string>
+    <string name="device_not_told">Não informa</string>
+    <string name="device_measuring">Medindo…</string>
+    <string name="device_none_yet">Nenhuma ainda</string>
+    <string name="device_percent">%1$d%%</string>
+    <string name="device_stop">Parar de procurar</string>
+    <string name="device_other_reader">Escolher outro bastão</string>
+    <string name="scale_learning_short">Aprendendo: digite o peso</string>
+    <string name="scale_off_short">Desligada</string>
+    <string name="link_strong">Forte</string>
+    <string name="link_good">Bom</string>
+    <string name="link_weak">Fraco, chegue mais perto</string>
 </resources>

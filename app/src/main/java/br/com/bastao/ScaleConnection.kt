@@ -12,6 +12,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import java.util.UUID
 
 /**
@@ -24,7 +25,10 @@ class ScaleConnection(
     private val context: Context,
     private val log: ScaleLog,
     private val onState: (ConnectionState) -> Unit,
-    private val onBytes: (source: String, ByteArray) -> Unit,
+    private val onBytes: (source: String, bytes: ByteArray) -> Unit,
+    /** A bateria em %, só das balanças que a informam do jeito padrão do Bluetooth. */
+    private val onBattery: (Int) -> Unit,
+    private val onSignal: (Int) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var link: Link? = null
@@ -40,11 +44,20 @@ class ScaleConnection(
         onState(ConnectionState.DISCONNECTED)
     }
 
+    /** Mede o sinal e, se ela informa, lê a bateria de novo. Nada é escrito na balança. */
+    fun askSignal() = link?.askSignal() ?: Unit
+
     private inner class Link(private val device: BluetoothDevice) : BluetoothGattCallback() {
         private var cancelled = false
         private var gatt: BluetoothGatt? = null
         /** O que falta fazer ao conectar: o Android só aceita uma operação por vez. Devolve false se não começou nada. */
         private val steps = ArrayDeque<(BluetoothGatt) -> Boolean>()
+
+        private var ready = false
+        private var battery: BluetoothGattCharacteristic? = null
+        private var batteryAt = 0L
+        /** O último nível lido: ele chega antes de a conexão ficar pronta. */
+        private var level: Int? = null
 
         private val open = Runnable { open() }
         private val timeout = Runnable { retry() }
@@ -67,6 +80,9 @@ class ScaleConnection(
             gatt?.disconnect()
             gatt?.close()
             gatt = null
+            ready = false
+            battery = null
+            level = null
         }
 
         private fun retry(after: Long = RETRY_MS) {
@@ -96,6 +112,7 @@ class ScaleConnection(
                 log.service("serviço ${short(s.uuid)}")
                 s.characteristics.onEach { c -> log.service("  ${short(c.uuid)} ${properties(c)}") }
             }
+            battery = all.firstOrNull { short(it.uuid) == BATTERY && it.has(BluetoothGattCharacteristic.PROPERTY_READ) }
             // Primeiro o que avisa: é de lá que vem o peso.
             all.filter { it.has(NOTIFY) || it.has(INDICATE) }.forEach { c -> steps += { subscribe(it, c) } }
             all.filter { it.has(BluetoothGattCharacteristic.PROPERTY_READ) }.forEach { c -> steps += { it.readCharacteristic(c) } }
@@ -107,8 +124,32 @@ class ScaleConnection(
                 val step = steps.removeFirstOrNull() ?: break
                 if (step(g)) return
             }
+            if (ready) return // era só a bateria, lida de novo
             main.removeCallbacks(timeout)
+            ready = true
+            batteryAt = SystemClock.elapsedRealtime()
             onState(ConnectionState.CONNECTED)
+            level?.let(onBattery)
+        }
+
+        private fun batteryRead(value: ByteArray) {
+            level = value.firstOrNull()?.toInt()?.takeIf { it in 0..100 } ?: return
+            if (ready) level?.let(onBattery)
+        }
+
+        @Suppress("DEPRECATION") // no Android 13 ou mais novo a resposta vem na chamada nova
+        fun askSignal() {
+            val g = gatt ?: return
+            if (!ready) return
+            g.readRemoteRssi()
+            val now = SystemClock.elapsedRealtime()
+            if (now - batteryAt < BATTERY_INTERVAL_MS) return
+            batteryAt = now
+            battery?.let(g::readCharacteristic)
+        }
+
+        override fun onReadRemoteRssi(g: BluetoothGatt, rssi: Int, status: Int) = on(g) {
+            if (ready && status == BluetoothGatt.GATT_SUCCESS) onSignal(rssi)
         }
 
         @Suppress("DEPRECATION")
@@ -138,7 +179,10 @@ class ScaleConnection(
 
         /** O que foi lido só vai para o registro: pode ser um peso antigo. */
         private fun read(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) = on(g) {
-            if (status == BluetoothGatt.GATT_SUCCESS) log.received("lido ${short(c.uuid)}", value)
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                log.received("lido ${short(c.uuid)}", value)
+                if (short(c.uuid) == BATTERY) batteryRead(value)
+            }
             next(g)
         }
 
@@ -152,13 +196,17 @@ class ScaleConnection(
 
         private fun received(g: BluetoothGatt, c: BluetoothGattCharacteristic, bytes: ByteArray) = on(g) {
             log.received(short(c.uuid), bytes)
-            onBytes(short(c.uuid), bytes)
+            // A bateria não é peso: não pode entrar na conta de quem procura o formato.
+            if (short(c.uuid) == BATTERY) batteryRead(bytes) else onBytes(short(c.uuid), bytes)
         }
     }
 
     private companion object {
         const val NOTIFY = BluetoothGattCharacteristic.PROPERTY_NOTIFY
         const val INDICATE = BluetoothGattCharacteristic.PROPERTY_INDICATE
+        /** O nível de bateria, no número padrão do Bluetooth. */
+        const val BATTERY = "2a19"
+        const val BATTERY_INTERVAL_MS = 60_000L
         const val RETRY_MS = 2000L
         const val PAIRING_MS = 15_000L
         const val SETUP_TIMEOUT_MS = 35_000L

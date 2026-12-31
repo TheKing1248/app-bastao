@@ -29,6 +29,8 @@ class BleConnection(
     private val onLine: (String) -> Unit,
     private val onUnsupported: () -> Unit,
     private val onBattery: (Int) -> Unit,
+    /** A força do sinal em dBm, pedida em [askSignal]. */
+    private val onSignal: (Int) -> Unit,
     /** A hora que o bastão aceitou, ou nulo se ele não aceitou. */
     private val onClock: (Calendar?) -> Unit,
 ) {
@@ -48,6 +50,9 @@ class BleConnection(
 
     /** Acerta a hora agora; o resultado chega em onClock. Devolve false se este bastão não tem o comando. */
     fun setClock(): Boolean = link?.setClock() ?: false
+
+    /** Mede o sinal. Quem mede é o celular: nada é enviado ao bastão. */
+    fun askSignal() = link?.askSignal() ?: Unit
 
     /** Este bastão conhece os comandos e está conectado. */
     val hasCommands: Boolean get() = link?.hasCommands ?: false
@@ -194,6 +199,14 @@ class BleConnection(
             if (!hasCommands) return false
             send(ReaderCommand.SET_CLOCK) { data -> onClock(sentAt.takeIf { data != null }) }
             return true
+        }
+
+        fun askSignal() {
+            if (ready) gatt?.readRemoteRssi()
+        }
+
+        override fun onReadRemoteRssi(g: BluetoothGatt, rssi: Int, status: Int) = on(g) {
+            if (ready && status == BluetoothGatt.GATT_SUCCESS) onSignal(rssi)
         }
 
         private fun askBattery() {

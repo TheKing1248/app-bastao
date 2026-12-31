@@ -175,6 +175,16 @@ class BastaoApp : Application() {
     var battery: Int? = null
         private set
 
+    /** Só medido com o cartão do bastão aberto, e só em Bluetooth LE. */
+    var signal: Signal? = null
+        private set
+    /** Quando chegou a última leitura, desde que o app abriu. */
+    var lastReadAt: Long? = null
+        private set
+
+    val measuresSignal get() = reader?.ble == true
+    fun askSignal() { if (measuresSignal) ble.askSignal() }
+
     private val main = Handler(Looper.getMainLooper())
     private val searchLimit = SearchLimit()
     private var visibleScreens = 0
@@ -262,6 +272,7 @@ class BastaoApp : Application() {
             this, ::stateChanged, ::receive,
             onUnsupported = { listener?.onUnsupportedReader() },
             onBattery = { battery = it; listener?.onConnectionChanged() },
+            onSignal = { signal = Signal.of(it, signal); listener?.onConnectionChanged() },
             onClock = ::clockDone
         )
     }
@@ -444,6 +455,7 @@ class BastaoApp : Application() {
         connectionState = state
         if (state != ConnectionState.CONNECTED) {
             battery = null
+            signal = null
             if (clockAsked) clockDone(null)
         }
         listener?.onConnectionChanged()
@@ -455,6 +467,7 @@ class BastaoApp : Application() {
         rawLines.addFirst(line)
         while (rawLines.size > 100) rawLines.removeLast()
         if (line == "ERROR") return // o bastão manda isto depois de algumas leituras; não é um chip
+        lastReadAt = System.currentTimeMillis()
 
         val tag = TagParser.parse(line)
         when {
